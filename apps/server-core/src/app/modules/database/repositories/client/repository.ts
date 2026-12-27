@@ -94,7 +94,10 @@ export class ClientRepositoryAdapter extends EntityRepositoryAdapter<Client> imp
         });
     }
 
-    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+    override withManager(
+        manager: EntityManager,
+        lock: EntityRepositoryLockMode = this.options.lock ?? 'none',
+    ): this {
         const instance = new ClientRepositoryAdapter({
             repository: manager.getRepository(ClientEntity),
             realmRepository: manager.getRepository(RealmEntity),

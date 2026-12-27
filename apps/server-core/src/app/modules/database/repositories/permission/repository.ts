@@ -29,7 +29,10 @@ export class PermissionRepositoryAdapter extends EntityRepositoryAdapter<Permiss
         });
     }
 
-    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+    override withManager(
+        manager: EntityManager,
+        lock: EntityRepositoryLockMode = this.options.lock ?? 'none',
+    ): this {
         const instance = new PermissionRepositoryAdapter({
             repository: manager.getRepository(PermissionEntity),
             realmRepository: manager.getRepository(RealmEntity),

@@ -29,7 +29,10 @@ export class TrustAnchorRepositoryAdapter extends EntityRepositoryAdapter<TrustA
             .countBy({ trustAnchorId: id });
     }
 
-    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+    override withManager(
+        manager: EntityManager,
+        lock: EntityRepositoryLockMode = this.options.lock ?? 'none',
+    ): this {
         const instance = new TrustAnchorRepositoryAdapter(manager) as this;
 
         instance.options = { ...this.options, lock };

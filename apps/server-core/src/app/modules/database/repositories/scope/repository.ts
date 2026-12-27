@@ -29,7 +29,10 @@ export class ScopeRepositoryAdapter extends EntityRepositoryAdapter<Scope> imple
         });
     }
 
-    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+    override withManager(
+        manager: EntityManager,
+        lock: EntityRepositoryLockMode = this.options.lock ?? 'none',
+    ): this {
         const instance = new ScopeRepositoryAdapter({
             repository: manager.getRepository(ScopeEntity),
             realmRepository: manager.getRepository(RealmEntity),

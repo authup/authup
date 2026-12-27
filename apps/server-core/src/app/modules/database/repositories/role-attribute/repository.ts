@@ -8,9 +8,8 @@
 import type { RoleAttribute } from '@authup/core-kit';
 import { isUUID } from '@authup/kit';
 import { TypeormAttributeRepository } from '@repoly/typeorm';
-import { EntityValidationError } from 'repoly';
+import { EntityRelationError } from 'repoly';
 import type { Repository } from 'typeorm';
-import { EntityRelationLookupError } from 'typeorm-extension';
 import type { IRoleAttributeRepository } from '../../../../../core/index.ts';
 import { RoleAttributeEntity } from '../../../../../adapters/database/domains/index.ts';
 import { ROLE_ATTRIBUTE_STORE } from '../attribute/index.ts';
@@ -31,9 +30,9 @@ export class RoleAttributeRepositoryAdapter extends TypeormAttributeRepository<R
         // a non-uuid owner can reference no row: refuse it the way the lookup
         // does on every dialect, before postgres fails to parse the bind
         if (typeof data.roleId === 'string' && !isUUID(data.roleId)) {
-            throw new EntityValidationError({
+            throw new EntityRelationError({
                 message: 'The role of the role attribute does not exist.',
-                cause: EntityRelationLookupError.notFound('role', ['roleId']),
+                relation: 'role',
             });
         }
 

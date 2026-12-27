@@ -5,9 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { EntityRepositoryLookupOptions } from 'repoly';
+import type { EntityRepositoryLookupOptions, EntityRepositoryTransactionOptions } from 'repoly';
 import type { EntityManager, ObjectLiteral, Repository } from 'typeorm';
 import { TypeormEntityRepository } from '@repoly/typeorm';
+import { isRowLockSupported } from 'typeorm-extension';
 import type { IRealmRepository } from '../../../../../core/index.ts';
 import { buildQueryOptions } from '../query.ts';
 import { removeAuditedEntityDependents } from './dependents.ts';
@@ -35,6 +36,19 @@ export abstract class EntityRepositoryAdapter<
         });
 
         this.realmRepository = realmRepository;
+    }
+
+    /**
+     * better-sqlite3 has no row lock: the callback gets a repository without
+     * one there, since a bespoke read asks `options.lock` before `setLock`.
+     */
+    override async transaction<O>(
+        fn: (repository: this) => Promise<O>,
+        options: EntityRepositoryTransactionOptions = {},
+    ): Promise<O> {
+        return super.transaction(fn, isRowLockSupported(this.dataSource) ?
+            options :
+            { ...options, lock: 'none' });
     }
 
     protected override async resolveLookupOptions(

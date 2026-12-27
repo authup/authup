@@ -126,7 +126,10 @@ export class PathRepositoryAdapter extends EntityRepositoryAdapter<Path> impleme
         return runPathTransaction(this.repository.manager, (manager) => fn(this.withManager(manager, lock)));
     }
 
-    protected override withManager(manager: EntityManager, lock: EntityRepositoryLockMode): this {
+    override withManager(
+        manager: EntityManager,
+        lock: EntityRepositoryLockMode = this.options.lock ?? 'none',
+    ): this {
         const instance = new PathRepositoryAdapter({
             repository: manager.getRepository(PathEntity),
             realmRepository: manager.getRepository(RealmEntity),
