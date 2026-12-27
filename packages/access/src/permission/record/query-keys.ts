@@ -235,6 +235,25 @@ async function readFieldVerdicts(
 }
 
 /**
+ * The reach of the rows of a query whose fields are settled one by one:
+ * compiled with the keys the query filters and sorts by as the only names
+ * left to judge. Undefined when its fields do not name its keys
+ * ({@link isQueryGateable}), so they can not be settled.
+ */
+async function compileQueryFieldReach(
+    query: IQuery,
+    evaluator: IPermissionEvaluator,
+    ctx: PermissionCompileContext,
+    options: QueryFieldsGateOptions,
+): Promise<PermissionCompileResult | undefined> {
+    if (!isQueryGateable(query, options.schema, options.registry)) {
+        return undefined;
+    }
+
+    return evaluator.compile(withAttributeNames(ctx, readQueryKeys(query)));
+}
+
+/**
  * Settle the attribute names policies of the grants field by field, for a
  * reach that compiled to `post` (any other verdict holds no pending policy).
  * Such a policy is a predicate over the names a read asks for, not over a
@@ -259,15 +278,11 @@ export async function gateQueryFields(
     ctx: PermissionCompileContext,
     options: QueryFieldsGateOptions,
 ): Promise<PermissionCompileResult | undefined> {
-    if (!isQueryGateable(query, options.schema, options.registry)) {
-        return undefined;
-    }
+    const reach = await compileQueryFieldReach(query, evaluator, ctx, options);
 
     // still `post` with the names settled: another policy does not lower,
     // and the check of a row reads the whole row
-    const reach = await evaluator.compile(withAttributeNames(ctx, readQueryKeys(query)));
-
-    if (reach.verdict === 'post') {
+    if (!reach || reach.verdict === 'post') {
         return undefined;
     }
 
