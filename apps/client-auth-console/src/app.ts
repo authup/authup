@@ -170,11 +170,21 @@ export function createApp(payload: HydrationPayload, options: CreateAppOptions =
     // `auto` against the browser language and bridges the resolved value
     // into vuecs's `Config['locale']` (timeago & friends).
     const localeSource = createCookieRef(LOCALE_COOKIE, payload?.config?.locale, LOCALE_UNSET);
-    const languages = payload?.config?.languages;
+    const languages = shallowRef<readonly string[]>(payload?.config?.languages ?? []);
+
+    if (isClient && languages.value.length > 0) {
+        const syncLanguages = () => {
+            languages.value = navigator.languages;
+        };
+
+        window.addEventListener('languagechange', syncLanguages);
+        app.onUnmount(() => window.removeEventListener('languagechange', syncLanguages));
+    }
+
     const localeHandles = installLocale(app, {
         source: localeSource,
         // what the server rendered with, or the hydration would not match
-        navigatorLanguage: languages?.length ? shallowRef(languages) : undefined,
+        navigatorLanguage: languages.value.length > 0 ? languages : undefined,
         supported: LOCALE_CODES,
         fallback: DEFAULT_LOCALE,
     });
