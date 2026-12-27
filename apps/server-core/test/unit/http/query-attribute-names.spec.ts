@@ -63,6 +63,12 @@ function readCertificate(name: string): string {
 /** The lists anyone may read (the login surface): no grant decides their fields. */
 const PUBLIC: string[] = [EntityType.REALM, EntityType.IDENTITY_PROVIDER];
 
+/**
+ * The lists judged by the owner's grant and the name of the attribute a row
+ * holds (`attributes.<name>`), not by the columns of the row.
+ */
+const OWNER_JUDGED: string[] = [EntityType.USER_ATTRIBUTE, EntityType.ROLE_ATTRIBUTE];
+
 /** The schemas no list of the client reads. */
 const UNLISTED: string[] = [EntityType.EVENT_REFERENCE];
 
@@ -123,7 +129,7 @@ describe('the attribute names of a list read', () => {
 
     const listed = () => schemaRegistry.getAll()
         .map((schema) => [`${schema.name}`, schema] as const)
-        .filter(([name]) => !UNLISTED.includes(name) && !PUBLIC.includes(name));
+        .filter(([name]) => !UNLISTED.includes(name) && !PUBLIC.includes(name) && !OWNER_JUDGED.includes(name));
 
     // a reader of every list, in every realm, under one attribute names policy
     const createReader = async (policy: Record<string, any>): Promise<[HTTPClient, string]> => {
