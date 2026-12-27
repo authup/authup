@@ -36,7 +36,7 @@ import {
     createAuthorizationEvaluator,
     narrowScopedQuery,
     readScoped,
-    redactQueryReachFields,
+    redactGatedFields,
     scopeQuery,
 } from '../../../src/index.ts';
 
@@ -888,8 +888,8 @@ describe('readScoped', () => {
     });
 });
 
-describe('redactQueryReachFields', () => {
-    it('judges a field by the row as it was fetched, then removes what is hidden', () => {
+describe('redactGatedFields', () => {
+    it('judges a field by the row as it was fetched, then removes what is excluded', () => {
         const rows = [
             {
                 id: 'a',
@@ -903,28 +903,14 @@ describe('redactQueryReachFields', () => {
             },
         ];
 
-        redactQueryReachFields({
-            verdict: 'allow',
-            query: new Query({
-                fields: new Fields([
-                    new Field('id'),
-                    new Field('name', undefined, eq('realmId', 'r1')),
-                    new Field('realmId', FieldOperator.EXCLUDE),
-                ]),
-            }),
-        }, rows);
+        redactGatedFields(new Query({
+            fields: new Fields([
+                new Field('id'),
+                new Field('name', undefined, eq('realmId', 'r1')),
+                new Field('realmId', FieldOperator.EXCLUDE),
+            ]),
+        }), rows);
 
         expect(rows).toEqual([{ id: 'a', name: 'A' }, { id: 'b' }]);
-    });
-
-    it('leaves the rows of a reach decided per row', () => {
-        const rows = [{ id: 'a', name: 'A' }];
-
-        redactQueryReachFields({
-            verdict: 'post',
-            query: new Query({ fields: new Fields([new Field('name', FieldOperator.EXCLUDE)]) }),
-        }, rows);
-
-        expect(rows).toEqual([{ id: 'a', name: 'A' }]);
     });
 });

@@ -8,11 +8,11 @@
 import type { ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
-    compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
+    gateQueryFields,
     reachesRecordOneOf,
-    redactQueryReachFields,
+    redactGatedFields,
     scopeQuery,
 } from '@authup/access';
 import { ValidatorGroup, isUUID } from '@authup/kit';
@@ -200,14 +200,16 @@ export class UserService extends AbstractEntityService implements IUserService {
             actor,
         });
 
-        // which fields of the record the actor may read; the record itself
-        // is checked on its whole row first
-        const reach = await compileQueryReach(
-            decoded,
-            actor.permissionEvaluator,
-            { name: permissionNames },
-            { schema: userSchema, ownership: actor.identity && actor.identity.type === 'user' ? eq('id', actor.identity.data.id) : null },
-        );
+        // which fields of the record the actor may read (an attribute names
+        // policy never lowers, so only a `post` reach holds one); the record
+        // itself is checked on its whole row first
+        const reach = await actor.permissionEvaluator.compile({ name: permissionNames });
+        const gated = reach.verdict === 'post' ?
+            await gateQueryFields(decoded, actor.permissionEvaluator, { name: permissionNames }, {
+                schema: userSchema,
+                ownership: actor.identity && actor.identity.type === 'user' ? eq('id', actor.identity.data.id) : null,
+            }) :
+            undefined;
 
         const parsed = widenSparseRootProjection(decoded, userSchema, ['realmId', 'id']);
         const entity = await this.repository.findOne(idOrName, parsed, buildRealmLookupOptions(options));
@@ -227,11 +229,13 @@ export class UserService extends AbstractEntityService implements IUserService {
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: reach.verdict === 'post' ? readRequestAttributeNames(entity, parsed) : [],
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: gated ? [] : readRequestAttributeNames(entity, parsed),
                 },
             });
 
-            redactQueryReachFields(reach, [entity]);
+            if (gated) {
+                redactGatedFields(gated, [entity]);
+            }
         }
 
         trimReachCheckFields([entity], parsed);

@@ -9,12 +9,12 @@ import { eq } from '@rapiq/core';
 import type { ScopeQueryOptions, ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
-    compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
+    gateQueryFields,
     hasUnboundedReach,
     readScoped,
-    redactQueryReachFields,
+    redactGatedFields,
     scopeQuery,
 } from '@authup/access';
 import { OAuth2TokenGrant } from '@authup/specs';
@@ -220,14 +220,16 @@ export class ClientService extends AbstractEntityService implements IClientServi
             actor,
         });
 
-        // which fields of the record the actor may read; the record itself
-        // is checked on its whole row first
-        const reach = await compileQueryReach(
-            decoded,
-            actor.permissionEvaluator,
-            { name: CLIENT_READ_PERMISSIONS },
-            { schema: clientSchema, ownership: actor.identity && actor.identity.type === 'client' ? eq('id', actor.identity.data.id) : null },
-        );
+        // which fields of the record the actor may read (an attribute names
+        // policy never lowers, so only a `post` reach holds one); the record
+        // itself is checked on its whole row first
+        const reach = await actor.permissionEvaluator.compile({ name: CLIENT_READ_PERMISSIONS });
+        const gated = reach.verdict === 'post' ?
+            await gateQueryFields(decoded, actor.permissionEvaluator, { name: CLIENT_READ_PERMISSIONS }, {
+                schema: clientSchema,
+                ownership: actor.identity && actor.identity.type === 'client' ? eq('id', actor.identity.data.id) : null,
+            }) :
+            undefined;
 
         const parsed = widenSparseRootProjection(decoded, clientSchema, ['realmId', 'id']);
         const entity = await this.repository.findOne(idOrName, parsed, buildRealmLookupOptions(options));
@@ -249,11 +251,13 @@ export class ClientService extends AbstractEntityService implements IClientServi
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: reach.verdict === 'post' ? readRequestAttributeNames(entity, parsed) : [],
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: gated ? [] : readRequestAttributeNames(entity, parsed),
                 },
             });
 
-            redactQueryReachFields(reach, [entity]);
+            if (gated) {
+                redactGatedFields(gated, [entity]);
+            }
         }
 
         await this.revealSecret(entity);

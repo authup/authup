@@ -9,7 +9,7 @@ import { Query, inArray, or } from '@rapiq/core';
 import type { ICondition, IQuery } from '@rapiq/core';
 import type { IPermissionEvaluator } from '../evaluator/index.ts';
 import { reachesRecordOneOf } from './module.ts';
-import { compileQueryReach } from './query-keys.ts';
+import { compileQueryReach, gateQueryFields } from './query-keys.ts';
 import type {
     ScopeQueryOptions,
     ScopedQuery,
@@ -102,29 +102,42 @@ async function lowerScope(
         };
     }
 
-    const compiled = await compileQueryReach(query, evaluator, {
+    const ctx = {
         name: options.names,
         ...readDefinitionOwner(options),
         ...(options.realmAttributeName ? { realmAttributeName: options.realmAttributeName } : {}),
         ...(options.clientAttributeName ? { clientAttributeName: options.clientAttributeName } : {}),
         ...(typeof options.realm !== 'undefined' ? { realm: options.realm } : {}),
-    }, {
-        schema: options.schema,
-        registry: options.registry,
-        ownership,
-    });
+    };
+
+    let scoped = query;
+    let compiled = await compileQueryReach(query, evaluator, ctx);
+
+    // an attribute names policy never lowers: settle it field by field
+    if (compiled.verdict === 'post' && options.schema) {
+        const gated = await gateQueryFields(query, evaluator, ctx, {
+            schema: options.schema,
+            registry: options.registry,
+            ownership,
+        });
+
+        if (gated) {
+            scoped = gated;
+            compiled = await compileQueryReach(gated, evaluator, ctx, { fieldsGated: true });
+        }
+    }
 
     switch (compiled.verdict) {
         case 'allow':
             return {
-                query: compiled.query,
+                query: scoped,
                 post: false,
                 ownership,
             };
         case 'conditional':
             return {
                 query: appendQueryConditions(
-                    compiled.query,
+                    scoped,
                     ownership ? or(ownership, compiled.condition) : compiled.condition,
                 ),
                 post: false,
@@ -133,7 +146,7 @@ async function lowerScope(
             };
         case 'deny':
             return {
-                query: appendQueryConditions(compiled.query, ownership ?? inArray('id', [])),
+                query: appendQueryConditions(scoped, ownership ?? inArray('id', [])),
                 post: false,
                 ownership,
             };
@@ -145,7 +158,7 @@ async function lowerScope(
             ];
 
             return {
-                query: options.widen ? options.widen(compiled.query, retain) : compiled.query,
+                query: options.widen ? options.widen(scoped, retain) : scoped,
                 post: true,
                 ownership,
             };

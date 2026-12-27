@@ -12,7 +12,7 @@ import type {
     SchemaRegistry,
 } from '@rapiq/core';
 import type { PolicyData, PolicyInput } from '../../policy/index.ts';
-import type { PermissionCompileResult, PermissionEvaluationOptions } from '../evaluator/index.ts';
+import type { PermissionEvaluationOptions } from '../evaluator/index.ts';
 
 /**
  * The realm of the record a check is evaluated against: a realm id, `null`
@@ -77,14 +77,12 @@ export type RecordUpdateEvaluationContext = RecordPermission & {
     next: RecordTarget;
 };
 
-export type QueryReachOptions = {
+export type QueryFieldsGateOptions = {
     /**
-     * The schema of the rows. With it the attribute names policies of the
-     * grants are settled field by field. A whole map it allows
-     * (`'attributes.*'`) holds keys only a row tells, so a query projecting
-     * one is decided per row.
+     * The schema of the rows. A whole map it allows (`'attributes.*'`) holds
+     * keys only a row tells, so a query projecting one is not gated.
      */
-    schema?: Schema<any>,
+    schema: Schema<any>,
     /**
      * Resolves the schemas of the relations of `schema`, so that the whole
      * map of a related row (`user.attributes`) is recognized as one too.
@@ -94,14 +92,6 @@ export type QueryReachOptions = {
     /** The rows the actor may always read, with every field. */
     ownership?: ICondition | null,
 };
-
-/**
- * The reach of a list read with the query to read it by: the query given,
- * or with its fields narrowed to what the actor may read. Any verdict but
- * `post` settles the attribute names policies of the grants, so a check of
- * a row then judges no name.
- */
-export type QueryReach = PermissionCompileResult & { query: IQuery };
 
 export type ScopeQueryOptions = {
     /**
@@ -150,7 +140,7 @@ export type ScopeQueryOptions = {
     realm?: RecordRealm | false,
     /**
      * The schema of the rows. With it the attribute names policies of the
-     * grants are settled field by field (see `compileQueryReach`): a field
+     * grants are settled field by field (see `gateQueryFields`): a field
      * the actor may not read is left out of a row, and the rows are counted
      * and paged exactly. Absent, such a policy is decided per row.
      */

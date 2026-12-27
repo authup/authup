@@ -11,6 +11,7 @@ import {
     compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
+    gateQueryFields,
     reachesRecordOneOf,
 } from '@authup/access';
 import {
@@ -68,14 +69,19 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
 
         let parsed = await decodeQuery(query, { schema: clientTokenExchangeCapabilitySchema, actor });
 
-        const compiled = await compileQueryReach(
-            parsed,
-            actor.permissionEvaluator,
-            { name: READ_PERMISSION_NAMES },
-            { schema: clientTokenExchangeCapabilitySchema },
-        );
+        const reach = { name: READ_PERMISSION_NAMES };
 
-        parsed = compiled.query;
+        let compiled = await compileQueryReach(parsed, actor.permissionEvaluator, reach);
+
+        // an attribute names policy never lowers: settle it field by field
+        if (compiled.verdict === 'post') {
+            const gated = await gateQueryFields(parsed, actor.permissionEvaluator, reach, { schema: clientTokenExchangeCapabilitySchema });
+
+            if (gated) {
+                parsed = gated;
+                compiled = await compileQueryReach(gated, actor.permissionEvaluator, reach, { fieldsGated: true });
+            }
+        }
 
         if (compiled.verdict === 'deny') {
             parsed = appendQueryConditions(parsed, inArray('id', []));

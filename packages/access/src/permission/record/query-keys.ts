@@ -28,7 +28,7 @@ import type {
 import { BuiltInPolicyType, PolicyData } from '../../policy/index.ts';
 import { isPermissionError } from '../error/index.ts';
 import type { IPermissionEvaluator, PermissionCompileContext, PermissionCompileResult } from '../evaluator/index.ts';
-import type { QueryReach, QueryReachOptions } from './types.ts';
+import type { QueryFieldsGateOptions } from './types.ts';
 
 function collectFilterKeys(node: ICondition, prefix: string, output: Set<string>): void {
     if (isFilter(node)) {
@@ -193,7 +193,7 @@ async function compileFieldReach(
  * the query it holds for can not be expressed on it), or when the rows a
  * field is readable on are not decided without the row.
  */
-async function gateQueryFields(
+async function narrowQueryFields(
     query: IQuery,
     evaluator: IPermissionEvaluator,
     ctx: PermissionCompileContext,
@@ -245,61 +245,78 @@ async function gateQueryFields(
 }
 
 /**
+ * Settle the attribute names policies of the grants field by field, for a
+ * reach that compiled to `post`: answers the query with every projected
+ * field narrowed to the rows the actor may read it on
+ * ({@link narrowQueryFields}). Such a policy is a predicate over the names a
+ * read asks for, not over a row, so it then decides which fields a row
+ * shows, never whether the row is read. The query given is left as it is.
+ *
+ * Undefined when the fields can not be settled before the rows are known:
+ * the query projects a whole map or is grouped, a field of a related row is
+ * withheld, or another policy keeps the reach or a field from lowering. The
+ * rows are then checked one by one, as without this step.
+ *
+ * Compile the reach of the query answered again, with `fieldsGated`. Only a
+ * `post` reach needs the step: any other verdict holds no pending policy.
+ */
+export async function gateQueryFields(
+    query: IQuery,
+    evaluator: IPermissionEvaluator,
+    ctx: PermissionCompileContext,
+    options: QueryFieldsGateOptions,
+): Promise<IQuery | undefined> {
+    if (!isQueryGateable(query, options.schema, options.registry)) {
+        return undefined;
+    }
+
+    // still `post` with the names settled: another policy does not lower,
+    // and the check of a row reads the whole row
+    const reach = await evaluator.compile(withAttributeNames(ctx, readQueryKeys(query)));
+
+    if (reach.verdict === 'post') {
+        return undefined;
+    }
+
+    return narrowQueryFields(
+        query,
+        evaluator,
+        ctx,
+        options.ownership ?? null,
+        options.schema,
+    );
+}
+
+/**
  * Compile the reach of a list read, given the query it serves.
  *
- * An attribute names policy is a predicate over the names a read asks for,
- * not over a row, so it leaves the reach undecided (`post`). With `schema`
- * it is settled field by field instead ({@link gateQueryFields}): the
- * policy then decides which fields a row shows, never whether the row is
- * read, and the reach lowers like any other. The keys the query filters and
- * sorts by still narrow the rows, since a match tells their value: a grant
- * that withholds one reaches no row.
+ * With `fieldsGated` the fields of the query were settled by
+ * {@link gateQueryFields}, so the attribute names policies only judge the
+ * keys the query filters and sorts by (a match tells their value: a grant
+ * that withholds one reaches no row) and the reach lowers like any other.
  *
- * Without `schema`, for a query whose fields do not name its keys (a whole
- * map, a grouped query), when a field of a related row is withheld, or when
- * another policy does not lower either, the reach stays `post` and the
- * rows are checked one by one, unless no grant lets the actor read every key
- * of the query: the reach is `deny` then, as every row of a page would be
+ * Without it such a policy leaves the reach undecided (`post`) and the rows
+ * are checked one by one, unless no grant lets the actor read every key of
+ * the query: the reach is `deny` then, as every row of a page would be
  * dropped while its total still counted them.
  */
 export async function compileQueryReach(
     query: IQuery,
     evaluator: IPermissionEvaluator,
     ctx: PermissionCompileContext,
-    options: QueryReachOptions = {},
-): Promise<QueryReach> {
+    options: { fieldsGated?: boolean } = {},
+): Promise<PermissionCompileResult> {
+    if (options.fieldsGated) {
+        return evaluator.compile(withAttributeNames(ctx, readQueryKeys(query)));
+    }
+
     const compiled = await evaluator.compile(ctx);
 
-    // an attribute names policy never lowers, any other verdict holds none
-    if (compiled.verdict !== 'post') {
-        return { ...compiled, query };
+    if (compiled.verdict !== 'post' || await areQueryKeysReadable(query, evaluator, ctx)) {
+        return compiled;
     }
 
-    if (options.schema && isQueryGateable(query, options.schema, options.registry)) {
-        const reach = await evaluator.compile(withAttributeNames(ctx, readQueryKeys(query)));
-
-        // still `post`: another policy does not lower, and the check of a
-        // row reads the whole row, so the fields stay as they are
-        const gated = reach.verdict === 'post' ?
-            undefined :
-            await gateQueryFields(
-                query,
-                evaluator,
-                ctx,
-                options.ownership ?? null,
-                options.schema,
-            );
-
-        if (gated) {
-            return { ...reach, query: gated };
-        }
-    }
-
-    if (await areQueryKeysReadable(query, evaluator, ctx)) {
-        return { ...compiled, query };
-    }
-
-    return { verdict: 'deny', query };
+    return { verdict: 'deny' };
 }
 
 function removePath(value: unknown, segments: string[]): void {
@@ -327,20 +344,15 @@ function removePath(value: unknown, segments: string[]): void {
 }
 
 /**
- * Apply the field verdicts of a reach to rows fetched without them (a record
- * read checks the whole row first): removes, in place, what the actor may
- * not read of each row.
+ * Apply the field verdicts of a query {@link gateQueryFields} answered to
+ * rows fetched without them (a record read checks the whole row first):
+ * removes, in place, what the actor may not read of each row.
  */
-export function redactQueryReachFields(reach: QueryReach, rows: unknown[]): void {
-    // a `post` reach left the fields as they were: the check of a row judges them
-    if (reach.verdict === 'post') {
-        return;
-    }
-
+export function redactGatedFields(query: IQuery, rows: unknown[]): void {
     // the conditions first: one may read a column that is excluded itself
-    redactFieldConditions(reach.query.fields, rows);
+    redactFieldConditions(query.fields, rows);
 
-    for (const field of reach.query.fields.value) {
+    for (const field of query.fields.value) {
         if (field.operator === FieldOperator.EXCLUDE) {
             removePath(rows, field.name.split('.'));
         }

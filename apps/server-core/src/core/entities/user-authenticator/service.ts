@@ -11,6 +11,7 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
+    gateQueryFields,
     reachesRecord,
 } from '@authup/access';
 import { ValidatorGroup } from '@authup/kit';
@@ -221,24 +222,29 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             eq('userId', actor.identity.data.id) :
             null;
 
-        const compiled = isSelf ?
-            {
-                verdict: 'allow' as const,
-                query: decoded,
-            } :
-            await compileQueryReach(
-                decoded,
-                actor.permissionEvaluator,
-                { name: PermissionName.USER_AUTHENTICATOR_READ },
-                {
-                    schema: userAuthenticatorSchema,
-                    // an included user holds a map
-                    registry: schemaRegistry,
-                    ownership,
-                },
-            );
+        const reach = { name: PermissionName.USER_AUTHENTICATOR_READ };
 
-        const parsed = compiled.query;
+        let parsed = decoded;
+
+        // the own devices are read whole
+        let compiled = isSelf ?
+            { verdict: 'allow' as const } :
+            await compileQueryReach(decoded, actor.permissionEvaluator, reach);
+
+        // an attribute names policy never lowers: settle it field by field
+        if (compiled.verdict === 'post') {
+            const gated = await gateQueryFields(decoded, actor.permissionEvaluator, reach, {
+                schema: userAuthenticatorSchema,
+                // an included user holds a map
+                registry: schemaRegistry,
+                ownership,
+            });
+
+            if (gated) {
+                parsed = gated;
+                compiled = await compileQueryReach(gated, actor.permissionEvaluator, reach, { fieldsGated: true });
+            }
+        }
 
         if (compiled.verdict !== 'post') {
             let scoped = parsed;
