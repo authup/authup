@@ -145,6 +145,33 @@ function withAttributeNames(ctx: PermissionCompileContext, names: string[]): Per
 }
 
 /**
+ * A compiled reach as it is compared: its verdict, and its condition
+ * written out once.
+ */
+type ReachSignature = {
+    verdict: PermissionCompileResult['verdict'],
+    condition?: string,
+};
+
+function readReachSignature(compiled: PermissionCompileResult): ReachSignature {
+    return compiled.verdict === 'conditional' ?
+        { verdict: compiled.verdict, condition: serialize(compiled.condition) } :
+        { verdict: compiled.verdict };
+}
+
+/**
+ * Whether a compiled reach holds for the same rows as another. Only two
+ * conditions are written out to tell.
+ */
+function isSameReach(compiled: PermissionCompileResult, other: ReachSignature): boolean {
+    if (compiled.verdict !== other.verdict) {
+        return false;
+    }
+
+    return compiled.verdict !== 'conditional' || serialize(compiled.condition) === other.condition;
+}
+
+/**
  * The rows on which the actor may read the attribute `name`, given the
  * reach of the `rows` when no name is withheld: `true` for every row the
  * actor reaches, `false` for none, else their condition. Undefined when
@@ -155,7 +182,7 @@ async function compileFieldReach(
     ctx: PermissionCompileContext,
     name: string,
     ownership: ICondition | null,
-    rows: PermissionCompileResult,
+    rows: ReachSignature,
 ): Promise<ICondition | boolean | undefined> {
     const compiled = await evaluator.compile(withAttributeNames(ctx, [name]));
 
@@ -163,7 +190,7 @@ async function compileFieldReach(
     // withholds it, so the field needs no condition of its own. One that
     // only repeated the reach of the rows would make every field of an
     // included relation look withheld.
-    if (serialize(compiled) === serialize(rows)) {
+    if (isSameReach(compiled, rows)) {
         return true;
     }
 
@@ -198,9 +225,19 @@ async function readFieldVerdicts(
     ownership: ICondition | null,
     schema: Schema<any>,
 ): Promise<IField[] | undefined> {
-    const fields: IField[] = [];
+    const rows = readReachSignature(await evaluator.compile(withAttributeNames(ctx, [])));
 
-    const rows = await evaluator.compile(withAttributeNames(ctx, []));
+    // Every field at once: a grant that allows them all allows each, so the
+    // reach no name narrows means that no grant withholds any of them.
+    const names = query.fields.value
+        .filter((field) => !field.internal)
+        .map((field) => field.name);
+
+    if (isSameReach(await evaluator.compile(withAttributeNames(ctx, names)), rows)) {
+        return [...query.fields.value];
+    }
+
+    const fields: IField[] = [];
 
     for (const field of query.fields.value) {
         if (field.internal) {

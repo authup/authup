@@ -23,7 +23,12 @@ import {
     or,
 } from '@rapiq/core';
 import type { ICondition, IQuery } from '@rapiq/core';
-import { describe, expect, it } from 'vitest';
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 import type {
     IPermissionEvaluator,
     PermissionCompileContext,
@@ -699,6 +704,19 @@ describe('scopeQuery', () => {
                 registry,
             })).post).toBe(true);
             expect((await scopeQuery(query, evaluator, { names, schema: comment })).post).toBe(false);
+        });
+
+        it('settles every field with one compile when the policy withholds none of them', async () => {
+            const evaluator = await create([['withheld']]);
+            const compile = vi.spyOn(evaluator, 'compile');
+
+            const query = project('id', 'title', 'attributes.color', 'attributes.size', 'attributes.shape');
+            const scope = await scopeQuery(query, evaluator, { names, schema });
+
+            expect(scope.post).toBe(false);
+            expect(read(scope.query).every(([, verdict]) => Array.isArray(verdict) && verdict.length === 0)).toBe(true);
+            // the pending reach, the settled one, the one no name narrows and all fields at once
+            expect(compile).toHaveBeenCalledTimes(4);
         });
 
         it('decides per row without the option', async () => {
