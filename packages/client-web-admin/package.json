@@ -81,11 +81,11 @@
         "cross-env": "^10.1.0",
         "happy-dom": "^21.0.4",
         "pinia": "^4.1.1",
-        "unplugin-vue": "^8.0.1",
-        "vitest": "^5.1.1",
+        "unplugin-vue": "^8.1.0",
+        "vitest": "^5.1.2",
         "vue": "^3.5.48",
-        "vue-router": "^5.7.6",
-        "vue-tsc": "^3.4.4"
+        "vue-router": "^5.7.7",
+        "vue-tsc": "^3.4.5"
     },
     "peerDependencies": {
         "@ilingo/vue": "^6.3.0",
@@ -99,7 +99,7 @@
         "@vuecs/overlays": "^1.6.0",
         "pinia": "^4.1.1",
         "vue": "^3.5.48",
-        "vue-router": "^5.7.6"
+        "vue-router": "^5.7.7"
     },
     "publishConfig": {
         "access": "public"

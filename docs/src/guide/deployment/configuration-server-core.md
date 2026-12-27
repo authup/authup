@@ -940,8 +940,8 @@ resolved against the working directory of the process. Setting a variable togeth
 `_FILE` variable, or naming a file that cannot be read, refuses the start. The `DB_*` variables
 have no `_FILE` form.
 
-`USER_ADMIN_PASSWORD` and `CLIENT_SYSTEM_SECRET` also refuse the start when they are set but
-blank, so an empty secret never falls back to the default.
+`USER_ADMIN_PASSWORD` and `CLIENT_SYSTEM_SECRET` also refuse the start when they, or their `_FILE`
+variables, are set but blank, so an empty secret never falls back to the default.
 :::
 
 ::: tip File-only options
