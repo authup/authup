@@ -95,16 +95,20 @@ export type QueryReachOptions = {
     ownership?: ICondition | null,
 };
 
-/**
- * The reach of a list read and the query to run it with. `gated` tells that
- * the fields of the query were narrowed to what the actor may read, so the
- * attribute names policies are settled.
- */
-export type QueryReach = PermissionCompileResult & {
+/** What `compileQueryReach` answers for a list read. */
+export type QueryReach = {
+    /** The reach of the rows. */
+    compiled: PermissionCompileResult,
+    /**
+     * The query to read them with: the one given, or with its fields
+     * narrowed to what the actor may read (`gated`).
+     */
     query: IQuery,
+    /**
+     * Whether the fields were narrowed, which settles the attribute names
+     * policies: the check of a row then judges no name.
+     */
     gated: boolean,
-    /** The fields a gated reach left out of the query. */
-    hidden?: string[],
 };
 
 export type ScopeQueryOptions = {

@@ -7,6 +7,7 @@
 
 import {
     Field,
+    FieldOperator,
     Fields,
     FilterCompoundOperator,
     Query,
@@ -541,17 +542,20 @@ describe('scopeQuery', () => {
 
         const names = ['post_read'];
         const project = (...fields: string[]) => new Query({ fields: new Fields(fields.map((field) => new Field(field))) });
-        const read = (query: IQuery) => query.fields.value.map((field) => [
-            field.name,
-            field.internal ? 'hidden' : collect(field.condition ?? and()),
-        ]);
+        const read = (query: IQuery) => query.fields.value.map((field) => {
+            if (field.internal) {
+                return [field.name, 'internal'];
+            }
+
+            return [field.name, field.operator === FieldOperator.EXCLUDE ? 'excluded' : collect(field.condition ?? and())];
+        });
 
         it('hides a field every grant withholds and keeps the rows', async () => {
             const scope = await scopeQuery(project('id', 'salary'), await create([['withheld']]), { names, schema });
 
             expect(scope.post).toBe(false);
             expect(collect(scope.query.filters)).toEqual([['realmId', realmId]]);
-            expect(read(scope.query)).toEqual([['id', []]]);
+            expect(read(scope.query)).toEqual([['id', []], ['salary', 'excluded']]);
         });
 
         it('still fetches a withheld column the schema forces, for the server alone', async () => {
@@ -562,7 +566,7 @@ describe('scopeQuery', () => {
 
             const scope = await scopeQuery(project('id', 'salary'), await create([['withheld']]), { names, schema: forced });
 
-            expect(read(scope.query)).toEqual([['id', []], ['salary', 'hidden']]);
+            expect(read(scope.query)).toEqual([['id', []], ['salary', 'internal']]);
         });
 
         it('shows the field on the rows another grant allows it for', async () => {
@@ -588,7 +592,7 @@ describe('scopeQuery', () => {
                 schema,
             });
 
-            expect(read(scope.query)).toEqual([['id', []], ['attributes.color', []]]);
+            expect(read(scope.query)).toEqual([['id', []], ['attributes.level', 'excluded'], ['attributes.color', []]]);
         });
 
         it('reaches no row for a key the query filters by, since a match tells its value', async () => {
@@ -900,10 +904,15 @@ describe('redactQueryReachFields', () => {
         ];
 
         redactQueryReachFields({
-            verdict: 'allow',
+            compiled: { verdict: 'allow' },
             gated: true,
-            hidden: ['realmId'],
-            query: new Query({ fields: new Fields([new Field('id'), new Field('name', undefined, eq('realmId', 'r1'))]) }),
+            query: new Query({
+                fields: new Fields([
+                    new Field('id'),
+                    new Field('name', undefined, eq('realmId', 'r1')),
+                    new Field('realmId', FieldOperator.EXCLUDE),
+                ]),
+            }),
         }, rows);
 
         expect(rows).toEqual([{ id: 'a', name: 'A' }, { id: 'b' }]);
@@ -913,7 +922,7 @@ describe('redactQueryReachFields', () => {
         const rows = [{ id: 'a', name: 'A' }];
 
         redactQueryReachFields({
-            verdict: 'post',
+            compiled: { verdict: 'post' },
             gated: false,
             query: new Query({}),
         }, rows);

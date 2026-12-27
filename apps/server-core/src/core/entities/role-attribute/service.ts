@@ -71,7 +71,7 @@ export class RoleAttributeService extends AbstractEntityService implements IRole
         // A grant policy is written against the role, not this row, so
         // naming the realm column keeps it off the attribute table: such a
         // grant is decided per row, its reach still pushes down.
-        const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
+        const { compiled } = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: permissionNames,
             realmAttributeName: 'realmId',
         });

@@ -68,14 +68,16 @@ export class ClientTokenExchangeCapabilityService extends AbstractEntityService 
 
         let parsed = await decodeQuery(query, { schema: clientTokenExchangeCapabilitySchema, actor });
 
-        const compiled = await compileQueryReach(
+        const reach = await compileQueryReach(
             parsed,
             actor.permissionEvaluator,
             { name: READ_PERMISSION_NAMES },
             { schema: clientTokenExchangeCapabilitySchema },
         );
 
-        parsed = compiled.query;
+        const { compiled } = reach;
+
+        parsed = reach.query;
 
         if (compiled.verdict === 'deny') {
             parsed = appendQueryConditions(parsed, inArray('id', []));

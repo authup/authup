@@ -7,6 +7,7 @@
 
 import {
     Field,
+    FieldOperator,
     Fields,
     Query,
     and,
@@ -14,6 +15,7 @@ import {
     isFilters,
     isGroupedQuery,
     or,
+    serialize,
 } from '@rapiq/core';
 import { redactFieldConditions } from '@rapiq/adapter-memory';
 import type {
@@ -25,7 +27,7 @@ import type {
 } from '@rapiq/core';
 import { BuiltInPolicyType, PolicyData } from '../../policy/index.ts';
 import { isPermissionError } from '../error/index.ts';
-import type { IPermissionEvaluator, PermissionCompileContext } from '../evaluator/index.ts';
+import type { IPermissionEvaluator, PermissionCompileContext, PermissionCompileResult } from '../evaluator/index.ts';
 import type { QueryReach, QueryReachOptions } from './types.ts';
 
 function collectFilterKeys(node: ICondition, prefix: string, output: Set<string>): void {
@@ -145,21 +147,25 @@ function withAttributeNames(ctx: PermissionCompileContext, names: string[]): Per
 }
 
 /**
- * The rows on which the actor may read the attribute `name`: `true` for
- * every row it reaches, `false` for none, else their condition. Undefined
- * when they are not decided without the row.
+ * The rows on which the actor may read the attribute `name`, given the
+ * reach of the `rows` when no name is withheld: `true` for every row the
+ * actor reaches, `false` for none, else their condition. Undefined when
+ * they are not decided without the row.
  */
 async function compileFieldReach(
     evaluator: IPermissionEvaluator,
     ctx: PermissionCompileContext,
     name: string,
     ownership: ICondition | null,
-    open: string,
+    rows: PermissionCompileResult,
 ): Promise<ICondition | boolean | undefined> {
     const compiled = await evaluator.compile(withAttributeNames(ctx, [name]));
 
-    // no grant withholds the name: every row the actor reaches shows it
-    if (JSON.stringify(compiled) === open) {
+    // The name is read on the very rows the actor reaches: no grant
+    // withholds it, so the field needs no condition of its own. One that
+    // only repeated the reach of the rows would make every field of an
+    // included relation look withheld.
+    if (serialize(compiled) === serialize(rows)) {
         return true;
     }
 
@@ -178,7 +184,7 @@ async function compileFieldReach(
 
 /**
  * The query with every projected field narrowed to the rows the actor may
- * read it on: a field no grant allows is left out (one the schema forces is
+ * read it on: a field no grant allows is excluded (one the schema forces is
  * fetched for the server alone, `internal`), one a grant allows for some
  * rows carries their condition.
  *
@@ -193,12 +199,10 @@ async function gateQueryFields(
     ctx: PermissionCompileContext,
     ownership: ICondition | null,
     schema: Schema<any>,
-): Promise<{ query: IQuery, hidden: string[] } | undefined> {
+): Promise<IQuery | undefined> {
     const fields: IField[] = [];
-    const hidden: string[] = [];
 
-    // the reach when no name is withheld, to tell the fields it holds for
-    const open = JSON.stringify(await evaluator.compile(withAttributeNames(ctx, [])));
+    const rows = await evaluator.compile(withAttributeNames(ctx, []));
 
     for (const field of query.fields.value) {
         if (field.internal) {
@@ -207,19 +211,18 @@ async function gateQueryFields(
             continue;
         }
 
-        const reach = await compileFieldReach(evaluator, ctx, field.name, ownership, open);
+        const reach = await compileFieldReach(evaluator, ctx, field.name, ownership, rows);
 
         if (reach === true) {
             fields.push(field);
         } else if (typeof reach === 'undefined' || schema.hasRelationDeclaration(field.name.split('.')[0]!)) {
             return undefined;
         } else if (reach === false) {
-            hidden.push(field.name);
-
-            // a column the schema forces is still fetched, for the server alone
-            if (schema.fields.required.includes(field.name)) {
-                fields.push(new Field(field.name, field.operator, undefined, undefined, true));
-            }
+            // excluded, or for a column the schema forces fetched for the
+            // server alone
+            fields.push(schema.fields.required.includes(field.name) ?
+                new Field(field.name, field.operator, undefined, undefined, true) :
+                new Field(field.name, FieldOperator.EXCLUDE));
         } else {
             fields.push(new Field(
                 field.name,
@@ -230,18 +233,15 @@ async function gateQueryFields(
         }
     }
 
-    return {
-        query: new Query({
-            fields: new Fields(fields),
-            filters: query.filters,
-            relations: query.relations,
-            pagination: query.pagination,
-            sorts: query.sorts,
-            groups: query.groups,
-            aggregates: query.aggregates,
-        }),
-        hidden,
-    };
+    return new Query({
+        fields: new Fields(fields),
+        filters: query.filters,
+        relations: query.relations,
+        pagination: query.pagination,
+        sorts: query.sorts,
+        groups: query.groups,
+        aggregates: query.aggregates,
+    });
 }
 
 /**
@@ -273,7 +273,7 @@ export async function compileQueryReach(
     // an attribute names policy never lowers, any other verdict holds none
     if (compiled.verdict !== 'post') {
         return {
-            ...compiled,
+            compiled,
             query,
             gated: false,
         };
@@ -296,23 +296,15 @@ export async function compileQueryReach(
 
         if (gated) {
             return {
-                ...reach,
-                ...gated,
+                compiled: reach,
+                query: gated,
                 gated: true,
             };
         }
     }
 
-    if (await areQueryKeysReadable(query, evaluator, ctx)) {
-        return {
-            ...compiled,
-            query,
-            gated: false,
-        };
-    }
-
     return {
-        verdict: 'deny',
+        compiled: await areQueryKeysReadable(query, evaluator, ctx) ? compiled : { verdict: 'deny' },
         query,
         gated: false,
     };
@@ -352,10 +344,12 @@ export function redactQueryReachFields(reach: QueryReach, rows: unknown[]): void
         return;
     }
 
-    // the conditions first: one may read a column that is hidden itself
+    // the conditions first: one may read a column that is excluded itself
     redactFieldConditions(reach.query.fields, rows);
 
-    for (const name of reach.hidden ?? []) {
-        removePath(rows, name.split('.'));
+    for (const field of reach.query.fields.value) {
+        if (field.operator === FieldOperator.EXCLUDE) {
+            removePath(rows, field.name.split('.'));
+        }
     }
 }

@@ -221,9 +221,9 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             eq('userId', actor.identity.data.id) :
             null;
 
-        const compiled = isSelf ?
+        const { compiled, query: parsed } = isSelf ?
             {
-                verdict: 'allow' as const,
+                compiled: { verdict: 'allow' as const },
                 query: decoded,
             } :
             await compileQueryReach(
@@ -237,8 +237,6 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                     ownership,
                 },
             );
-
-        const parsed = compiled.query;
 
         if (compiled.verdict !== 'post') {
             let scoped = parsed;

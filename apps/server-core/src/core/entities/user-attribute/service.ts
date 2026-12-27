@@ -113,7 +113,7 @@ export class UserAttributeService extends AbstractEntityService implements IUser
         // A grant policy is written against the user, not this row, so
         // naming the realm column keeps it off the attribute table: such a
         // grant is decided per row, its reach still pushes down.
-        const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
+        const { compiled } = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: READ_PERMISSION_NAMES,
             realmAttributeName: 'realmId',
         });
