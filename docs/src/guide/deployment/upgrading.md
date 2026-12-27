@@ -21,19 +21,39 @@ tokens issued earlier behave as before.
 users in with their password. Extend the policy to the users who should keep
 access. To end the access of a user admitted before, revoke the user's session.
 
-### An `attributeNames` policy covers the keys a list filters and sorts by
+### An `attributeNames` policy decides the fields of a list, not its records
 
-**Breaking.** A list read whose permission carries an `attributeNames` policy is
-judged by the keys of its `filter` and `sort` too, not by the returned fields
-alone. A key the policy withholds answers `400`; where another grant allows it
-for some records, the other records are left out. The lists that serve a caller
-its own records without a permission (sessions, session tokens, events,
-consents, linked accounts, and a user's attributes) answer those of them that
-match instead of the `400`.
+**Breaking.** A list read whose permission carries an `attributeNames` policy
+answered a record only when the policy allowed every field of it, and
+`meta.total` counted the records it left out. The policy now decides field by
+field:
 
-**Action required:** an allowlist policy must name every key its callers filter
-or sort by, also when their requests project other `fields`. The same holds for
-an application that calls `scopeQuery` or `readScoped` of `@authup/access`.
+- A field the policy withholds is left out of each record. The record itself
+  is answered, also by a read without `fields`.
+- A field another permission of the caller allows is shown on the records that
+  permission reaches.
+- A `filter` or `sort` key the policy withholds selects no record through that
+  permission. Before, it was not judged at all.
+- `page[limit]`, `page[offset]` and `meta.total` are exact.
+- A column that stores a document (an event's `data`, an identity provider's
+  `tls`) is one field. A policy withholds it by the name of the column, no
+  longer by a key inside the document (`data.changed`).
+
+The same holds for a single user or client record: a withheld field is left
+out, where the read was refused with a `403` before. Other record reads still
+refuse a record that carries a withheld field.
+
+Still decided per record, with every key of it: a read of the whole
+`attributes` map, a withheld field of an included
+relation, lists of policies, session tokens and consents, and of user and role
+attributes. A statistic (`@stats`) is not decided per record: for such a caller
+it counts the caller's own records alone, as before.
+
+**Action required:** a client that relied on a record being left out, or on a
+`403`, to learn that it may not read a field must check for the field instead.
+An allowlist policy must name every key its callers filter or sort by. An
+application that calls `scopeQuery` or `readScoped` of `@authup/access` keeps
+the per record check unless it passes the `schema` of its rows.
 
 ### The `tls` setting of an LDAP identity provider accepts a fixed set of keys
 

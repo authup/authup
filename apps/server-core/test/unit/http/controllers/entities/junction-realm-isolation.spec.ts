@@ -18,6 +18,7 @@ import {
 import { createTestApplication } from '../../../../app/index.ts';
 import {
     createFakeClient,
+    createFakeNonLowerablePolicy,
     createFakeOAuth2IdentityProvider,
     createFakePermission,
     createFakeRealm,
@@ -271,12 +272,7 @@ describe('junction entities (realm isolation)', () => {
         // `compile()` answers `post` and the gate runs per row. Inverted over a
         // name no entity carries, it always passes, leaving the realm reach as the
         // only thing deciding a row.
-        const { data: postPolicy } = await suite.client.policy.create({
-            name: 'junction-iso-non-lowerable',
-            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-            invert: true,
-            names: ['aFieldNoEntityCarries'],
-        } as any);
+        const { data: postPolicy } = await suite.client.policy.create(createFakeNonLowerablePolicy('junction-iso-non-lowerable') as any);
 
         const { data: postReaderClient } = await suite.client.client.create({
             ...createFakeClient(),

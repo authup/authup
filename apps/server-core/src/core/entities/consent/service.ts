@@ -116,7 +116,6 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
             parsed,
             actor.permissionEvaluator,
             { name: PermissionName.CONSENT_READ },
-            { selfService: !!ownership },
         );
 
         if (compiled.verdict !== 'post') {

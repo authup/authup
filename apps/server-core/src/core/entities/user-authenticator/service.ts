@@ -104,6 +104,7 @@ import {
     decodeQuery,
     readRequestAttributeNames,
     redactUnreachedRelations,
+    schemaRegistry,
     widenSparseRootProjection,
 } from '../../query/index.ts';
 import { userAuthenticatorSchema } from './schema.ts';
@@ -216,15 +217,26 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         // the compiled USER_AUTHENTICATOR_READ condition (#3286 phase 3) — the
         // whole gate runs as WHERE and pagination/totals stay exact. A
         // non-expressible policy falls back to the per-row loop below.
+        const ownership = actor.identity && actor.identity.type === IdentityType.USER && this.mayActOnOwnAccount(actor) ?
+            eq('userId', actor.identity.data.id) :
+            null;
+
+        // the own devices are read whole
         const compiled = isSelf ?
             { verdict: 'allow' as const } :
-            await compileQueryReach(parsed, actor.permissionEvaluator, { name: PermissionName.USER_AUTHENTICATOR_READ });
+            await compileQueryReach(
+                parsed,
+                actor.permissionEvaluator,
+                { name: PermissionName.USER_AUTHENTICATOR_READ },
+                {
+                    schema: userAuthenticatorSchema,
+                    // an included user holds a map
+                    registry: schemaRegistry,
+                    ownership,
+                },
+            );
 
         if (compiled.verdict !== 'post') {
-            const ownership = actor.identity && actor.identity.type === IdentityType.USER && this.mayActOnOwnAccount(actor) ?
-                eq('userId', actor.identity.data.id) :
-                null;
-
             let scoped = parsed;
 
             if (compiled.verdict === 'deny') {

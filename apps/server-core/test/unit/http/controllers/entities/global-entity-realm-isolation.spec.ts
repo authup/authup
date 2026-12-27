@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { BuiltInPolicyType, RealmScope } from '@authup/access';
+import { RealmScope } from '@authup/access';
 import { PermissionName, REALM_MASTER_NAME, ROLE_REALM_ADMIN_NAME } from '@authup/core-kit';
 import { Client as HTTPClient } from '@authup/core-http-kit';
 import {
@@ -18,6 +18,7 @@ import {
 import { createTestApplication } from '../../../../app/index.ts';
 import {
     createFakeClient,
+    createFakeNonLowerablePolicy,
     createFakePermission,
     createFakeRealm,
     createFakeRole,
@@ -178,12 +179,7 @@ describe('global-capable entities (realm isolation)', () => {
         // built-in type that pends (it wants row attributes) and defines no
         // `toCondition`; inverted over a name no entity carries, it always passes,
         // so the realm reach is the only thing deciding a row.
-        const { data: postPolicy } = await suite.client.policy.create({
-            name: 'global-entity-iso-non-lowerable',
-            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-            invert: true,
-            names: ['aFieldNoEntityCarries'],
-        } as any);
+        const { data: postPolicy } = await suite.client.policy.create(createFakeNonLowerablePolicy('global-entity-iso-non-lowerable') as any);
 
         const { data: postReaderClient } = await suite.client.client.create({
             ...createFakeClient(),

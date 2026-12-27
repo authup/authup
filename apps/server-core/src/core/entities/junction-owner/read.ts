@@ -12,6 +12,7 @@ import {
     decodeQuery,
     readRequestAttributeNames,
     redactUnreachedRelations,
+    schemaRegistry,
     widenToSchema,
 } from '../../query/index.ts';
 import { loadJunctionOwners, readJunctionOwner } from './module.ts';
@@ -36,6 +37,9 @@ export async function readJunctionCollection<T extends Record<string, any>>(
             names: options.names,
             realmAttributeName: options.ownerRealmKey,
             widen: widenToSchema(schema),
+            schema,
+            // an included user or role holds a map
+            registry: schemaRegistry,
             execute: (parsed) => options.repository.findMany(parsed),
             prepare: definition ? (rows) => loadJunctionOwners(rows, definition) : undefined,
             recordTarget: (row, scope, owners) => ({

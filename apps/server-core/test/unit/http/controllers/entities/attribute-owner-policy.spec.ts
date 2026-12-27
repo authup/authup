@@ -179,7 +179,7 @@ describe.each(['user', 'role'] as const)('policy of a %s grant on its custom att
         const query = { filters: { [ownerKey]: owner.id, name: 'color' } };
 
         expect((await attributes(suite.client).getMany(query)).data).toHaveLength(1);
-        await expectClientError(() => actor.getMany(query), { status: 400 });
+        expect((await actor.getMany(query)).data).toEqual([]);
     });
 
     it('allows exactly the attribute an allowlist names', async () => {

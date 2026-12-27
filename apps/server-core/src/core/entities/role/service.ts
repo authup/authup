@@ -60,6 +60,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(roleSchema),
+    schema: roleSchema,
     clientAttributeName: 'clientId',
 };
 

@@ -7,13 +7,15 @@
 
 import {
     Field,
+    FieldOperator,
     Fields,
     FilterCompoundOperator,
-    ParseError,
     Query,
+    SchemaRegistry,
     Sort,
     Sorts,
     and,
+    defineSchema,
     eq,
     inArray,
     isFilter,
@@ -21,7 +23,12 @@ import {
     or,
 } from '@rapiq/core';
 import type { ICondition, IQuery } from '@rapiq/core';
-import { describe, expect, it } from 'vitest';
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 import type {
     IPermissionEvaluator,
     PermissionCompileContext,
@@ -34,6 +41,7 @@ import {
     createAuthorizationEvaluator,
     narrowScopedQuery,
     readScoped,
+    redactGatedFields,
     scopeQuery,
 } from '../../../src/index.ts';
 
@@ -452,25 +460,20 @@ describe('scopeQuery', () => {
             ['filter', new Query({ filters: and(eq('salary', 1)) })],
             ['nested filter', new Query({ filters: or(eq('title', 'a'), eq('salary', 1)) })],
             ['sort', new Query({ sorts: new Sorts([new Sort('salary', 'DESC')]) })],
-        ])('refuses a %s by it', async (_name, query) => {
-            await expect(scopeQuery(query, await create([restricted]), { names })).rejects.toBeInstanceOf(ParseError);
+        ])('reaches no row for a %s by it', async (_name, query) => {
+            const scope = await scopeQuery(query, await create([restricted]), { names });
+
+            expect(scope.post).toBe(false);
+            expect(collect(scope.query.filters)).toContainEqual(['id', []]);
         });
 
-        it('narrows a self-service list to the ownership term', async () => {
+        it('narrows to the ownership term', async () => {
             const query = new Query({ filters: and(eq('salary', 1)) });
-            const evaluator = await create([restricted]);
 
-            const scope = await scopeQuery(query, evaluator, {
-                names,
-                ownership,
-                selfService: true,
-            });
+            const scope = await scopeQuery(query, await create([restricted]), { names, ownership });
 
             expect(scope.post).toBe(false);
             expect(collect(scope.query.filters)).toEqual([['salary', 1], ['id', 'u1']]);
-
-            await expect(scopeQuery(query, evaluator, { names, ownership })).rejects.toBeInstanceOf(ParseError);
-            await expect(scopeQuery(query, evaluator, { names, selfService: true })).rejects.toBeInstanceOf(ParseError);
         });
 
         it('serves any other key', async () => {
@@ -491,6 +494,240 @@ describe('scopeQuery', () => {
             const evaluator = await create([{ realmScope: 'own', policies: [] }]);
 
             expect((await scopeQuery(query, evaluator, { names })).post).toBe(false);
+        });
+    });
+
+    describe('the fields of a query under an attribute names policy', () => {
+        const realmId = 'c641912c-21e5-4cb4-84b6-169e2b2bb023';
+
+        const create = (grants: string[][], realmScope = 'own') => createAuthorizationEvaluator({
+            catalog: {
+                policies: {
+                    binding: { type: 'permissionBinding' },
+                    withheld: {
+                        type: 'attributeNames',
+                        names: ['salary', 'attributes.level'],
+                        invert: true,
+                    },
+                    published: { type: 'attributes', query: { published: { $eq: true } } },
+                    undecided: {
+                        type: 'composite',
+                        decisionStrategy: 'consensus',
+                        children: [{ type: 'attributes', query: { published: { $eq: true } } }],
+                    },
+                },
+                permissions: [{
+                    name: 'post_read',
+                    realmId: null,
+                    clientId: null,
+                    decisionStrategy: null,
+                    policies: ['binding'],
+                }],
+            },
+            grants: grants.map((policies) => ({
+                name: 'post_read',
+                realm_id: null,
+                client_id: null,
+                realm_scope: realmScope,
+                policies,
+            })),
+            identity: {
+                id: '245e3c5d-5747-4fbd-8554-c33d34780c58',
+                type: 'user',
+                realmId,
+                realmName: 'master',
+                clientId: null,
+            },
+        });
+
+        const schema = defineSchema<Record<string, any>>({
+            name: 'post',
+            fields: { default: ['id', 'title', 'salary'], allowed: ['attributes.*'] },
+        });
+
+        const names = ['post_read'];
+        const project = (...fields: string[]) => new Query({ fields: new Fields(fields.map((field) => new Field(field))) });
+        const read = (query: IQuery) => query.fields.value.map((field) => {
+            if (field.internal) {
+                return [field.name, 'internal'];
+            }
+
+            return [field.name, field.operator === FieldOperator.EXCLUDE ? 'excluded' : collect(field.condition ?? and())];
+        });
+
+        it('hides a field every grant withholds and keeps the rows', async () => {
+            const query = project('id', 'salary');
+            const scope = await scopeQuery(query, await create([['withheld']]), { names, schema });
+
+            expect(scope.post).toBe(false);
+            expect(collect(scope.query.filters)).toEqual([['realmId', realmId]]);
+            expect(read(scope.query)).toEqual([['id', []], ['salary', 'excluded']]);
+            // narrowed in place
+            expect(scope.query.fields).toBe(query.fields);
+        });
+
+        it('still fetches a withheld column the schema forces, for the server alone', async () => {
+            const forced = defineSchema<Record<string, any>>({
+                name: 'post',
+                fields: { default: ['id', 'salary'], required: ['salary'] },
+            });
+
+            const scope = await scopeQuery(project('id', 'salary'), await create([['withheld']]), { names, schema: forced });
+
+            expect(read(scope.query)).toEqual([['id', []], ['salary', 'internal']]);
+        });
+
+        it('shows the field on the rows another grant allows it for', async () => {
+            const scope = await scopeQuery(project('id', 'salary'), await create([['withheld'], ['published']]), { names, schema });
+
+            expect(scope.post).toBe(false);
+            expect(read(scope.query)).toEqual([['id', []], ['salary', [['realmId', realmId], ['published', true]]]]);
+        });
+
+        it('shows the field on the own rows', async () => {
+            const scope = await scopeQuery(project('id', 'salary'), await create([['withheld']]), {
+                names,
+                ownership,
+                schema,
+            });
+
+            expect(read(scope.query)).toEqual([['id', []], ['salary', [['id', 'u1']]]]);
+        });
+
+        it('judges a key below a map by its own name', async () => {
+            const scope = await scopeQuery(project('id', 'attributes.level', 'attributes.color'), await create([['withheld']]), {
+                names,
+                schema,
+            });
+
+            expect(read(scope.query)).toEqual([['id', []], ['attributes.level', 'excluded'], ['attributes.color', []]]);
+        });
+
+        it('reaches no row for a key the query filters by, since a match tells its value', async () => {
+            const query = new Query({ fields: new Fields([new Field('id')]), filters: and(eq('salary', 1)) });
+
+            const scope = await scopeQuery(query, await create([['withheld']]), { names, schema });
+
+            expect(scope.post).toBe(false);
+            expect(collect(scope.query.filters)).toEqual([['salary', 1], ['id', []]]);
+        });
+
+        it.each([
+            ['a whole map', project('id', 'attributes')],
+            ['no field', new Query({})],
+        ])('decides per row when the query projects %s', async (_name, query) => {
+            const scope = await scopeQuery(query, await create([['withheld']]), { names, schema });
+
+            expect(scope.post).toBe(true);
+            expect(scope.query).toBe(query);
+        });
+
+        it('decides per row when a field of a related row is withheld', async () => {
+            const related = defineSchema<Record<string, any>>({
+                name: 'comment',
+                fields: { default: ['id', 'post.id', 'post.salary'] },
+                relations: { allowed: ['post'] },
+            });
+            const evaluator = await create([['withheld']]);
+
+            const query = project('id', 'post.id');
+
+            expect((await scopeQuery(query, evaluator, { names, schema: related })).post).toBe(false);
+
+            // the policy withholds `salary`, and the allowlist names no `post.id`
+            const withheld = await createAuthorizationEvaluator({
+                catalog: {
+                    policies: {
+                        binding: { type: 'permissionBinding' },
+                        named: { type: 'attributeNames', names: ['id'] },
+                    },
+                    permissions: [{
+                        name: 'post_read',
+                        realmId: null,
+                        clientId: null,
+                        decisionStrategy: null,
+                        policies: ['binding'],
+                    }],
+                },
+                grants: [{
+                    name: 'post_read',
+                    realm_id: null,
+                    client_id: null,
+                    realm_scope: 'own',
+                    policies: ['named'],
+                }],
+                identity: {
+                    id: '245e3c5d-5747-4fbd-8554-c33d34780c58',
+                    type: 'user',
+                    realmId,
+                    realmName: 'master',
+                    clientId: null,
+                },
+            });
+
+            const scope = await scopeQuery(query, withheld, { names, schema: related });
+
+            expect(scope.post).toBe(true);
+            expect(scope.query).toBe(query);
+        });
+
+        it('decides per row when a field is left undecided, though the rows are not', async () => {
+            const query = project('id', 'salary');
+
+            // every row is reached without `salary`; with it only through a
+            // grant whose policy does not lower
+            const scope = await scopeQuery(query, await create([['withheld'], ['undecided']], 'any'), { names, schema });
+
+            expect(scope.post).toBe(true);
+            expect(scope.query).toBe(query);
+            // no field was changed on the way
+            expect(read(query)).toEqual([['id', []], ['salary', []]]);
+        });
+
+        it('recognizes the whole map of a related row with a registry, and reads it as one field without', async () => {
+            const comment = defineSchema<Record<string, any>>({
+                name: 'comment',
+                fields: { default: ['id', 'post.attributes'] },
+                relations: { allowed: ['post'] },
+            });
+            const registry = new SchemaRegistry();
+
+            registry.add(schema);
+            registry.add(comment);
+
+            const evaluator = await create([['withheld']]);
+            const query = project('id', 'post.attributes');
+
+            expect((await scopeQuery(query, evaluator, {
+                names,
+                schema: comment,
+                registry,
+            })).post).toBe(true);
+            expect((await scopeQuery(query, evaluator, { names, schema: comment })).post).toBe(false);
+        });
+
+        it('settles every field with one compile when the policy withholds none of them', async () => {
+            const evaluator = await create([['withheld']]);
+            const compile = vi.spyOn(evaluator, 'compile');
+
+            const query = project('id', 'title', 'attributes.color', 'attributes.size', 'attributes.shape');
+            const scope = await scopeQuery(query, evaluator, { names, schema });
+
+            expect(scope.post).toBe(false);
+            expect(read(scope.query).every(([, verdict]) => Array.isArray(verdict) && verdict.length === 0)).toBe(true);
+            // the pending reach, the settled one, the one no name narrows and all fields at once
+            expect(compile).toHaveBeenCalledTimes(4);
+        });
+
+        it('decides per row without the option', async () => {
+            expect((await scopeQuery(project('id', 'salary'), await create([['withheld']]), { names })).post).toBe(true);
+        });
+
+        it('leaves the fields of an actor without such a policy as they are', async () => {
+            const query = project('id', 'salary');
+            const scope = await scopeQuery(query, await create([[]]), { names, schema });
+
+            expect(scope.query.fields).toBe(query.fields);
         });
     });
 
@@ -671,5 +908,32 @@ describe('readScoped', () => {
         await expect(result).rejects.toBeInstanceOf(PermissionError);
         expect(resolved).toBe(false);
         expect(calls.executed).toEqual([]);
+    });
+});
+
+describe('redactGatedFields', () => {
+    it('judges a field by the row as it was fetched, then removes what is excluded', () => {
+        const rows = [
+            {
+                id: 'a',
+                name: 'A',
+                realmId: 'r1',
+            },
+            {
+                id: 'b',
+                name: 'B',
+                realmId: 'r2',
+            },
+        ];
+
+        redactGatedFields(new Query({
+            fields: new Fields([
+                new Field('id'),
+                new Field('name', undefined, eq('realmId', 'r1')),
+                new Field('realmId', FieldOperator.EXCLUDE),
+            ]),
+        }), rows);
+
+        expect(rows).toEqual([{ id: 'a', name: 'A' }, { id: 'b' }]);
     });
 });

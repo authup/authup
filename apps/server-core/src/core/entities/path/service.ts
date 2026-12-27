@@ -58,6 +58,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(pathSchema),
+    schema: pathSchema,
 };
 
 export class PathService extends AbstractEntityService implements IPathService {

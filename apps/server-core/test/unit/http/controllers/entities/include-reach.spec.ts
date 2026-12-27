@@ -18,6 +18,7 @@ import {
 import { createTestApplication } from '../../../../app/index.ts';
 import {
     createFakeClient,
+    createFakeNonLowerablePolicy,
     createFakeRealm,
     createFakeRole,
     createFakeUser,
@@ -141,12 +142,7 @@ describe('http/controllers (include reach)', () => {
 
         // inverted over a name no entity carries: always passes, but cannot be
         // lowered, so every gate takes its per-row branch
-        const { data: postPolicy } = await suite.client.policy.create({
-            name: `include-reach-non-lowerable-${Date.now()}`,
-            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-            invert: true,
-            names: ['aFieldNoEntityCarries'],
-        } as any);
+        const { data: postPolicy } = await suite.client.policy.create(createFakeNonLowerablePolicy(`include-reach-non-lowerable-${Date.now()}`) as any);
 
         postReader = await createReader(
             [PermissionName.USER_ROLE_READ, PermissionName.ROLE_READ],

@@ -79,6 +79,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(keySchema),
+    schema: keySchema,
 };
 
 export class KeyService extends AbstractEntityService implements IKeyService {

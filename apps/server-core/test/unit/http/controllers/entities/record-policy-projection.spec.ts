@@ -22,6 +22,7 @@ import {
 import { createTestApplication } from '../../../../app/index.ts';
 import {
     createFakeClient,
+    createFakeNonLowerablePolicy,
     createFakePermission,
     createFakeRole,
     createFakeUser,
@@ -130,12 +131,7 @@ describe('record policy (field projection)', () => {
                         invert: false,
                         query: { name: { $ne: withheld.name } },
                     },
-                    {
-                        name: 'record-policy-projection-role-names',
-                        type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-                        invert: true,
-                        names: ['aFieldNoEntityCarries'],
-                    },
+                    createFakeNonLowerablePolicy('record-policy-projection-role-names'),
                 ],
             });
         });
@@ -272,9 +268,21 @@ describe('record policy (field projection)', () => {
                 expect((await complete.getOne(id)).data.id).toEqual(id);
             });
 
-            it('should omit the row from a list without the folder names and contain it with them', async () => {
-                expect((await without.getMany({ filters: { id } })).data).toEqual([]);
-                expect((await complete.getMany({ filters: { id } })).data.map((row) => row.id)).toEqual([id]);
+            it('should leave the folder out of a list without the folder names and contain it with them', async () => {
+                const { data } = await without.getMany({ filters: { id } });
+
+                if (type === 'policy') {
+                    // a policy row carries the options of its type, so its list is decided per row
+                    expect(data).toEqual([]);
+                } else {
+                    expect(data.map((row) => row.id)).toEqual([id]);
+                    expect(data[0]).not.toHaveProperty('pathId');
+                }
+
+                const { data: [row] } = await complete.getMany({ filters: { id } });
+
+                expect(row).toHaveProperty('id', id);
+                expect(row).toHaveProperty('pathId');
             });
         });
 
@@ -328,12 +336,7 @@ describe('record policy (field projection)', () => {
                         invert: false,
                         query: { roleId: { $ne: withheldRole.id } },
                     },
-                    {
-                        name: 'record-policy-projection-user-role-names',
-                        type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-                        invert: true,
-                        names: ['aFieldNoEntityCarries'],
-                    },
+                    createFakeNonLowerablePolicy('record-policy-projection-user-role-names'),
                 ],
             });
         });
@@ -472,12 +475,7 @@ describe('record policy (field projection)', () => {
                         invert: false,
                         query: { name: { $ne: 'a-name-no-client-carries' } },
                     },
-                    {
-                        name: 'record-policy-projection-client-secret-names',
-                        type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-                        invert: true,
-                        names: ['aFieldNoEntityCarries'],
-                    },
+                    createFakeNonLowerablePolicy('record-policy-projection-client-secret-names'),
                 ],
             });
         });
@@ -504,12 +502,7 @@ describe('record policy (field projection)', () => {
     });
 
     describe('user policy on a column outside the default row', () => {
-        const nonLowerable = (name: string) => ({
-            name,
-            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-            invert: true,
-            names: ['aFieldNoEntityCarries'],
-        });
+        const nonLowerable = createFakeNonLowerablePolicy;
 
         let withheld: User;
         let readable: User;

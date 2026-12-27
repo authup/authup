@@ -9,6 +9,7 @@ export * from './client.ts';
 export * from './identity-provider.ts';
 export * from './path.ts';
 export * from './permission.ts';
+export * from './policy.ts';
 export * from './realm.ts';
 export * from './role.ts';
 export * from './scope.ts';

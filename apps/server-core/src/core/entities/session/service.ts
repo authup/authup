@@ -36,6 +36,7 @@ import {
     decodeQuery,
     readRequestAttributeNames,
     redactUnreachedRelations,
+    schemaRegistry,
     widenToSchema,
 } from '../../query/index.ts';
 import { sessionSchema } from './schema.ts';
@@ -75,6 +76,9 @@ export class SessionService extends AbstractEntityService implements ISessionSer
                 null,
             selfService: true,
             widen: widenToSchema(sessionSchema),
+            schema: sessionSchema,
+            // an included user holds a map
+            registry: schemaRegistry,
             retain: ['sub', 'subKind'],
         });
     }

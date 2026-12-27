@@ -119,16 +119,16 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
         const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
             realmAttributeName: 'userRealmId',
-        }, { selfService: !!self });
+        }, { schema: identityProviderAccountSchema, ownership: self });
 
         if (compiled.verdict !== 'post') {
             let scoped = parsed;
 
             if (compiled.verdict === 'deny') {
-                scoped = appendQueryConditions(parsed, self ?? inArray('id', []));
+                scoped = appendQueryConditions(scoped, self ?? inArray('id', []));
             } else if (compiled.verdict === 'conditional') {
                 scoped = appendQueryConditions(
-                    parsed,
+                    scoped,
                     self ? or(self, compiled.condition) : compiled.condition,
                 );
             }

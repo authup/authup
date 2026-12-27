@@ -102,13 +102,19 @@ async function lowerScope(
         };
     }
 
-    const compiled = await compileQueryReach(query, evaluator, {
+    const ctx = {
         name: options.names,
         ...readDefinitionOwner(options),
         ...(options.realmAttributeName ? { realmAttributeName: options.realmAttributeName } : {}),
         ...(options.clientAttributeName ? { clientAttributeName: options.clientAttributeName } : {}),
         ...(typeof options.realm !== 'undefined' ? { realm: options.realm } : {}),
-    }, { selfService: !!options.selfService && !!ownership });
+    };
+
+    const compiled = await compileQueryReach(query, evaluator, ctx, {
+        schema: options.schema,
+        registry: options.registry,
+        ownership,
+    });
 
     switch (compiled.verdict) {
         case 'allow':

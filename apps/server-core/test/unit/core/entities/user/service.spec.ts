@@ -452,18 +452,20 @@ describe('core/entities/user/service', () => {
                 expect(result).not.toHaveProperty('lastName');
             });
 
-            it('should refuse a read that asks for a withheld field', async () => {
+            it('should leave a withheld field out of a read that asks for it', async () => {
                 const entity = seedUser();
+                const result = await service.getOne(entity.id, buildActor(), { fields: 'id,lastName' });
 
-                await expect(service.getOne(entity.id, buildActor(), { fields: 'id,lastName' }))
-                    .rejects.toMatchObject({ code: ErrorCode.PERMISSION_EVALUATION_FAILED });
+                expect(result.id).toEqual(entity.id);
+                expect(result).not.toHaveProperty('lastName');
             });
 
-            it('should refuse an unprojected read of a row carrying a withheld field', async () => {
+            it('should leave a withheld field out of an unprojected read', async () => {
                 const entity = seedUser();
+                const result = await service.getOne(entity.id, buildActor());
 
-                await expect(service.getOne(entity.id, buildActor()))
-                    .rejects.toMatchObject({ code: ErrorCode.PERMISSION_EVALUATION_FAILED });
+                expect(result.name).toEqual(entity.name);
+                expect(result).not.toHaveProperty('lastName');
             });
 
             it('should evaluate the whole row and answer the projection', async () => {

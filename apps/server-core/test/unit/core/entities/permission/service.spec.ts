@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { DecisionStrategy } from '@authup/kit';
 import {
     PermissionName,
     ROLE_ADMIN_NAME,
@@ -896,14 +897,9 @@ describe('core/entities/permission/service', () => {
                 names,
                 policy: {
                     type: BuiltInPolicyType.COMPOSITE,
-                    children: [
-                        { type: BuiltInPolicyType.CLIENT_MATCH },
-                        {
-                            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
-                            invert: true,
-                            names: ['secret'],
-                        },
-                    ],
+                    // a consensus is never lowered to a row condition
+                    decisionStrategy: DecisionStrategy.CONSENSUS,
+                    children: [{ type: BuiltInPolicyType.CLIENT_MATCH }],
                 },
             });
             const scope = await service.scopeRead(await decodeQuery({ fields: 'name' }, { schema: permissionSchema, actor }), actor);

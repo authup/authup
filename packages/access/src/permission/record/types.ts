@@ -5,7 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ICondition, IQuery } from '@rapiq/core';
+import type {
+    ICondition,
+    IQuery,
+    Schema,
+    SchemaRegistry,
+} from '@rapiq/core';
 import type { PolicyData, PolicyInput } from '../../policy/index.ts';
 import type { PermissionEvaluationOptions } from '../evaluator/index.ts';
 
@@ -72,6 +77,22 @@ export type RecordUpdateEvaluationContext = RecordPermission & {
     next: RecordTarget;
 };
 
+export type QueryFieldsGateOptions = {
+    /**
+     * The schema of the rows. A whole map it allows (`'attributes.*'`) holds
+     * keys only a row tells, so a query projecting one is not gated.
+     */
+    schema: Schema<any>,
+    /**
+     * Resolves the schemas of the relations of `schema`, so that the whole
+     * map of a related row (`user.attributes`) is recognized as one too.
+     * Without it such a map is one field, judged by its name.
+     */
+    registry?: SchemaRegistry,
+    /** The rows the actor may always read, with every field. */
+    ownership?: ICondition | null,
+};
+
 export type ScopeQueryOptions = {
     /**
      * The read permissions, pre-gated as a disjunction and compiled into
@@ -117,6 +138,19 @@ export type ScopeQueryOptions = {
      * See `PermissionCompileContext.realm`.
      */
     realm?: RecordRealm | false,
+    /**
+     * The schema of the rows. With it the attribute names policies of the
+     * grants are settled field by field (see `compileQueryReach`): a field
+     * the actor may not read is left out of a row, and the rows are counted
+     * and paged exactly. The fields of the query given are narrowed in
+     * place. Absent, such a policy is decided per row.
+     */
+    schema?: Schema<any>,
+    /**
+     * Resolves the schemas of the relations of `schema`: see
+     * `QueryReachOptions.registry`.
+     */
+    registry?: SchemaRegistry,
     /**
      * Widens the query of a `post` verdict, so the per-row check the caller
      * runs sees the whole row rather than the requested projection. It

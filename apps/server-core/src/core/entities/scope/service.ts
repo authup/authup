@@ -49,6 +49,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(scopeSchema),
+    schema: scopeSchema,
 };
 
 export class ScopeService extends AbstractEntityService implements IScopeService {

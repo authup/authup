@@ -5,13 +5,20 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import {
+    Fields,
+    Query,
+    eq,
+} from '@rapiq/core';
 import type { ScopeQueryOptions, ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
+    compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
     hasUnboundedReach,
     readScoped,
+    redactGatedFields,
     scopeQuery,
 } from '@authup/access';
 import { OAuth2TokenGrant } from '@authup/specs';
@@ -114,6 +121,7 @@ export type ClientServiceContext = {
 const READ_SCOPE: ScopeQueryOptions = {
     names: CLIENT_READ_PERMISSIONS,
     widen: widenToSchema(clientSchema),
+    schema: clientSchema,
 };
 
 export class ClientService extends AbstractEntityService implements IClientService {
@@ -210,15 +218,23 @@ export class ClientService extends AbstractEntityService implements IClientServi
 
         // the record check below reads the whole default row, also when the
         // key turns out not to name the actor's own row
-        const parsed = widenSparseRootProjection(
-            await decodeQuery(query, {
-                schema: clientSchema,
-                parameters: ['fields', 'relations'],
-                actor,
-            }),
-            clientSchema,
-            ['realmId', 'id'],
-        );
+        const decoded = await decodeQuery(query, {
+            schema: clientSchema,
+            parameters: ['fields', 'relations'],
+            actor,
+        });
+
+        // Which fields of the record the actor may read, settled on a copy
+        // of the fields: the record is fetched and checked whole first. Any
+        // reach but `post` settles the attribute names policies.
+        const gated = new Query({ fields: new Fields([...decoded.fields.value]) });
+        const reach = await compileQueryReach(gated, actor.permissionEvaluator, { name: CLIENT_READ_PERMISSIONS }, {
+            schema: clientSchema,
+            ownership: actor.identity && actor.identity.type === 'client' ? eq('id', actor.identity.data.id) : null,
+        });
+        const isGated = reach.verdict !== 'post';
+
+        const parsed = widenSparseRootProjection(decoded, clientSchema, ['realmId', 'id']);
         const entity = await this.repository.findOne(idOrName, parsed, buildRealmLookupOptions(options));
 
         if (!entity) {
@@ -238,9 +254,13 @@ export class ClientService extends AbstractEntityService implements IClientServi
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: isGated ? [] : readRequestAttributeNames(entity, parsed),
                 },
             });
+
+            if (isGated) {
+                redactGatedFields(gated, [entity]);
+            }
         }
 
         await this.revealSecret(entity);

@@ -189,11 +189,27 @@ and decoding, adapters only execute.
 - The API is public, so the surface is wider than the consoles use: a column
   may become filterable when it is readable (never a secret), leads a real
   index, and compares correctly once bound.
-- **A key a query filters or sorts by is read** (#4206). A list compiles its
-  reach with `compileQueryReach` (`@authup/access`, used by `scopeQuery`),
-  never `evaluator.compile`: it refuses a key no grant allows, or narrows a
-  self-service list to the own rows, so a grant never takes them away.
-  `readRequestAttributeNames` adds the keys to the names each row is judged by.
+- **An attribute names policy decides the fields of a row, not whether the
+  row is read** (#4206). A list hands its `schema` to
+  `scopeQuery` / `compileQueryReach` (never `evaluator.compile`); the fields
+  of the query are narrowed in place. Where the
+  reach lowers once the names are settled, each projected field is compiled
+  on its own: one no grant allows is left out, one a grant allows for some
+  rows carries their condition (`Field.condition`), and the keys the query
+  filters and sorts by narrow the rows. Totals stay exact. Decided per row
+  instead, by the keys a row carries (`readRequestAttributeNames`): a read of
+  a whole map, a withheld field of an
+  included relation (its condition is read against the related row), a reach
+  that stays `post`. A statistic passes no fields and narrows a `post` reach
+  to the own rows. **A list whose rows carry a key the query
+  does not project (policies, session tokens, consents) passes no `schema`**:
+  no field verdict covers such a key. `query-attribute-names.spec.ts` reads
+  every list under an allowlist and a denylist and fails on a value under a
+  withheld name. A column that stores a document (an event's `data`) is one
+  field: its name is judged, never the keys of the document. A list whose
+  relations reach a row with a map (user, role) passes `registry` as well,
+  or that map is read as one field. Of the record
+  reads, the user and client ones are gated.
 - **A key an attribute store serves declares no type**, so its operand
   decodes as text (`coerce: false`) and the schema's
   `createAttributeFiltersGate` reads it (#4104). Not the store: a compiled

@@ -202,6 +202,7 @@ export class EventService extends AbstractEntityService implements IEventService
                 null,
             selfService: true,
             widen: widenToSchema(eventSchema),
+            schema: eventSchema,
             retain: ['actorId', 'actorType'],
         });
     }
@@ -279,32 +280,35 @@ export class EventService extends AbstractEntityService implements IEventService
 
         const parsed = await decodeQuery(query, { schema: eventSchema, actor });
 
+        // The id order and the bounds are keys of the read like a client's:
+        // set before the reach is settled, a grant that withholds one of them
+        // reaches no event, instead of a page without the id to advance by.
+        const settleSeconds = this.options.feedSettleSeconds ?? EVENT_LOG_FEED_SETTLE_SECONDS_DEFAULT;
+        const sorted = appendQueryConditions(
+            new Query({
+                fields: parsed.fields,
+                filters: parsed.filters,
+                relations: parsed.relations,
+                pagination: parsed.pagination,
+                sorts: new Sorts([new Sort('id', 'ASC')]),
+                groups: parsed.groups,
+                aggregates: parsed.aggregates,
+            }),
+            eq('scope', EventScope.ENTITY),
+            lt('id', buildUUIDv7LowerBound(this.clock() - (settleSeconds * 1000))),
+        );
+
         // A per-row filtered page could drop every row, which reads as
         // "caught up" and leaves the consumer no id to advance past.
-        const scope = await this.scopeRead(parsed, actor);
+        const scope = await this.scopeRead(sorted, actor);
 
         // A `deny` verdict lowers to ownership only, not a refusal: ScopedQuery exposes no verdict.
         if (scope.post) {
             throw new PermissionError({ message: `The event feed requires a ${PermissionName.EVENT_READ} reach expressible as a row condition.` });
         }
 
-        const settleSeconds = this.options.feedSettleSeconds ?? EVENT_LOG_FEED_SETTLE_SECONDS_DEFAULT;
-        const sorted = new Query({
-            fields: scope.query.fields,
-            filters: scope.query.filters,
-            relations: scope.query.relations,
-            pagination: scope.query.pagination,
-            sorts: new Sorts([new Sort('id', 'ASC')]),
-            groups: scope.query.groups,
-            aggregates: scope.query.aggregates,
-        });
-
         return this.repository.findMany(
-            appendQueryConditions(
-                sorted,
-                eq('scope', EventScope.ENTITY),
-                lt('id', buildUUIDv7LowerBound(this.clock() - (settleSeconds * 1000))),
-            ),
+            scope.query,
             options.realmId ? { realmId: options.realmId } : {},
         );
     }

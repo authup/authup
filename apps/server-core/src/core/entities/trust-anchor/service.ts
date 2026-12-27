@@ -68,6 +68,7 @@ const PERMISSION_NAMES = [
 const READ_SCOPE: ScopeQueryOptions = {
     names: PERMISSION_NAMES,
     widen: widenToSchema(trustAnchorSchema),
+    schema: trustAnchorSchema,
 };
 
 export class TrustAnchorService extends AbstractEntityService implements ITrustAnchorService {

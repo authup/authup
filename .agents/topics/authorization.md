@@ -699,11 +699,13 @@ token row has no realm column. Rejected:
 
 - Fetching the whole collection before paginating: schemas cap `maxLimit: 50` to bound
   reads; this would make list requests unbounded.
-- Lowering `attributeNames`: it is a predicate over the bag's KEYS, not row values, so it
-  has no row condition.
 
-`post` is only reached when a grant carries a non-lowerable policy; default `admin` /
-`realm_admin` grants are policy-free and compile `conditional`.
+An `attributeNames` policy is a predicate over names, not row values, so it has no row
+condition: a list settles it field by field instead and it decides what a row shows
+(topics/query.md). `post` is only reached when a grant carries a policy that does not
+lower (a consensus, a custom type), or an `attributeNames` policy on a read whose fields
+do not name its keys; default `admin` / `realm_admin` grants are policy-free and compile
+`conditional`.
 
 ### Options on tree roots
 
