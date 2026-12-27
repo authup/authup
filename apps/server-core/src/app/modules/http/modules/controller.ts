@@ -549,6 +549,7 @@ export class HTTPControllerModule {
         const mailTemplateRenderer = container.resolve(MailTemplateRendererInjectionKey);
 
         return new PasswordRecoveryService({
+            logger: container.resolve(LoggerInjectionKey),
             mailClient,
             mailTemplateRenderer,
             repository,
@@ -686,6 +687,7 @@ export class HTTPControllerModule {
         const mailTemplateRenderer = container.resolve(MailTemplateRendererInjectionKey);
 
         return new RegistrationService({
+            logger: container.resolve(LoggerInjectionKey),
             mailClient,
             mailTemplateRenderer,
             repository,

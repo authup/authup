@@ -71,6 +71,12 @@ export const CONTRACT_VERSION = 6;
 export type HydrationPayload<T extends Record<string, any> = Record<string, any>> = {
     config: {
         baseURL: string,
+        /**
+         * The languages the browser accepts, most preferred first. The page
+         * opens in the first one it ships while the visitor chose none, on
+         * both sides of the hydration.
+         */
+        languages?: string[],
         [key: string]: any
     },
     data: T,

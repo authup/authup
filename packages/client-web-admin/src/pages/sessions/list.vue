@@ -43,6 +43,7 @@ export default defineComponent({
         <template #header>
             <AEntityActivity
                 type="session"
+                :audited="false"
                 :load="loadStats"
             >
                 <template #aside>

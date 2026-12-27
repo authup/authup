@@ -16,6 +16,7 @@ import {
     vi,
 } from 'vitest';
 import { ErrorCode } from '@authup/errors';
+import { createNoopLogger } from '@authup/server-kit';
 import { createAllowAllActor } from '@authup/server-test-kit';
 import {
     PASSWORD_RESET_COOLDOWN_SECONDS,
@@ -416,6 +417,30 @@ describe('core/identity/password-recovery/service', () => {
 
             expect(expires).toBeGreaterThanOrEqual(before + thirtyMinutes - 1000);
             expect(expires).toBeLessThanOrEqual(after + thirtyMinutes + 1000);
+        });
+
+        it('should log why the reset mail could not be sent', async () => {
+            repository.seed(createFakeUser({
+                name: 'mail-log-user',
+                realmId: realmRepository.getMasterRealm().id,
+            }));
+            mailClient.failNext(new Error('self-signed certificate'));
+
+            const logger = createNoopLogger();
+            const error = vi.spyOn(logger, 'error');
+            const service = new PasswordRecoveryService({
+                options: { passwordRecoveryEnabled: true, emailVerificationEnabled: true },
+                mailClient,
+                mailTemplateRenderer,
+                repository,
+                realmRepository,
+                logger,
+            });
+
+            await expect(service.forgotPassword({ name: 'mail-log-user' }))
+                .rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
+
+            expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('self-signed certificate'));
         });
 
         it('should store nothing when the mail cannot be sent', async () => {

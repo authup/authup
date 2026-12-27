@@ -64,6 +64,13 @@ export default defineComponent({
             required: true,
         },
         /**
+         * `false` for an entity whose writes leave no audit rows (sessions).
+         */
+        audited: {
+            type: Boolean,
+            default: true,
+        },
+        /**
          * `false` for an entity without an owner realm column (realms).
          */
         realmScoped: {
@@ -77,7 +84,8 @@ export default defineComponent({
         const { realmManagementId } = storeToRefs(store);
         const locale = injectTranslatorLocale();
 
-        const canReadEvents = usePermissionCheck({ name: PermissionName.EVENT_READ });
+        const mayReadEvents = usePermissionCheck({ name: PermissionName.EVENT_READ });
+        const canReadEvents = computed(() => props.audited && mayReadEvents.value);
 
         const window = ref<EntityStatsWindow>('7d');
         const windowEntry = computed(() => ENTITY_STATS_WINDOWS[window.value]);

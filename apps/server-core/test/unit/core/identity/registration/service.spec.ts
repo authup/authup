@@ -12,8 +12,10 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 import { ErrorCode } from '@authup/errors';
+import { createNoopLogger } from '@authup/server-kit';
 import { RegistrationService } from '../../../../../src/core/identity/registration/service.ts';
 import { MailTemplateRenderer } from '../../../../../src/core/mail/index.ts';
 import { FakeRealmRepository } from '../../entities/realm/fake-repository.ts';
@@ -273,6 +275,26 @@ describe('core/identity/registration/service', () => {
             const saved = await repository.findOneByName(data.name);
 
             expect(saved).toBeNull();
+        });
+
+        it('should log why the activation mail could not be sent', async () => {
+            mailClient.failNext(new Error('self-signed certificate'));
+
+            const logger = createNoopLogger();
+            const error = vi.spyOn(logger, 'error');
+            const service = new RegistrationService({
+                options: { registrationEnabled: true, emailVerificationEnabled: true },
+                mailClient,
+                mailTemplateRenderer,
+                repository,
+                realmRepository,
+                logger,
+            });
+
+            await expect(service.register(createValidRegistrationData()))
+                .rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
+
+            expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('self-signed certificate'));
         });
 
         it('should reject invalid email', async () => {

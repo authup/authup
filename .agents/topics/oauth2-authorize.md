@@ -101,6 +101,10 @@ Core 3.1.2.1; `ui_color_mode` is authup's own (`light|dark|system`, singular).
   `apps/server-auth-console/src/render.ts` over `readUIClientPreferences`, each
   guarded on its cookie's sentinel, so the switcher stays the last word.
   Nothing is persisted.
+- **Without a choice or a hint the page opens in the browser's language**: the
+  service passes `Accept-Language` as `payload.config.languages`, never as the
+  locale, which the first sign-in would store on the account. Both sides of the
+  hydration resolve from it.
 - Rejected: a claim (the affected pages are anonymous; a theme is per browser).
   Rejected: a shared cookie `Domain` (needs config on both sides, and a
   host-only write on either side shadows the widened cookie silently).

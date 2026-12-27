@@ -19,6 +19,7 @@ import {
 import { read } from 'locter';
 import fs from 'node:fs';
 import path from 'node:path';
+import { getRequestAcceptableLanguages } from 'routup';
 import { CONTRACT_VERSION, VITE_BASE } from './constants.ts';
 import {
     createAPIClient,
@@ -123,6 +124,9 @@ export function createRenderPage(distPath?: string) : RenderPage {
                 baseURL: config.apiUrl,
                 basePath,
                 colorMode: preferences.colorMode,
+                // Beside the locale, never as one: a locale reads as a choice,
+                // which the first sign-in stores on the account.
+                languages: getRequestAcceptableLanguages(event),
                 locale: preferences.locale,
             },
             data: ctx.data,

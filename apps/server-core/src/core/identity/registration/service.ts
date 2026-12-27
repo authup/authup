@@ -17,8 +17,9 @@ import { createNanoID } from '@authup/kit';
 import { EntityNotFoundError, ValidationError } from '@authup/errors';
 import { RegistrationDisabledError } from './error.ts';
 import { randomBytes } from 'node:crypto';
+import type { Logger } from '@authup/server-kit';
 import { Container } from 'validup';
-import { digestSHA256 } from '../../../utils/digest.ts';
+import { describeError, digestSHA256 } from '../../../utils/index.ts';
 import { UserCredentialsService } from '../../authentication/credential/entities/user/module.ts';
 import type {
     IRegistrationService,
@@ -44,6 +45,8 @@ export class RegistrationService implements IRegistrationService {
 
     protected eventService?: IEventService;
 
+    protected logger?: Logger;
+
     constructor(ctx: RegistrationServiceContext) {
         this.options = ctx.options;
         this.mailClient = ctx.mailClient;
@@ -51,6 +54,7 @@ export class RegistrationService implements IRegistrationService {
         this.repository = ctx.repository;
         this.realmRepository = ctx.realmRepository;
         this.eventService = ctx.eventService;
+        this.logger = ctx.logger;
     }
 
     async register(data: Record<string, any>, context?: IdentityWorkflowContext): Promise<RegistrationResult> {
@@ -123,7 +127,9 @@ export class RegistrationService implements IRegistrationService {
                     to: entity.email,
                     ...mail,
                 });
-            } catch {
+            } catch (e) {
+                this.logger?.error(describeError(e, 'The activation mail could not be sent.'));
+
                 await this.repository.remove(entity);
 
                 throw new ValidationError('Registration failed. Could not send activation email.');
