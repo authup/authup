@@ -2,12 +2,12 @@
     "extends": "../../tsconfig.json",
     "compilerOptions": {
         "paths": {
-            "@authup/access": ["./packages/access/src"],
-            "@authup/core-kit": ["./packages/core-kit/src"],
-            "@authup/core-realtime-kit": ["./packages/core-realtime-kit/src"],
-            "@authup/kit": ["./packages/kit/src"],
-            "@authup/errors": ["./packages/errors/src"],
-            "@authup/specs": ["./packages/specs/src"]
+            "@authup/access": ["../../packages/access/src"],
+            "@authup/core-kit": ["../../packages/core-kit/src"],
+            "@authup/core-realtime-kit": ["../../packages/core-realtime-kit/src"],
+            "@authup/kit": ["../../packages/kit/src"],
+            "@authup/errors": ["../../packages/errors/src"],
+            "@authup/specs": ["../../packages/specs/src"]
         }
     }
 }

@@ -234,11 +234,20 @@ holds for `authup config validate`. A variable that is absent keeps the default 
 
 Both variables, and `SECRETS_ENCRYPTION_KEY`, `REDIS` and `SMTP`, can also be read from a mounted
 secret through a `_FILE` variable, see
-[Configuration](./configuration-server-core.md).
+[Configuration](./configuration-server-core.md). A blank `USER_ADMIN_PASSWORD_FILE` or
+`CLIENT_SYSTEM_SECRET_FILE` refuses the start as well.
 
-**Action required:** only if your deployment passes one of the two variables with an empty value
+**Action required:** only if your deployment passes one of these variables with an empty value
 (an unset compose substitution, an empty key of a Kubernetes secret). Give it a value or remove the
 variable.
+
+### An `smtp://` connection string on port 465 uses TLS from the start
+
+`smtp://host:465` connected in plain text and relied on STARTTLS. Port 465 now means TLS from the
+start.
+
+**Action required:** only if your relay expects plain text on port 465. Add `?secure=false` to the
+connection string.
 
 ### One error for every unreadable environment variable
 

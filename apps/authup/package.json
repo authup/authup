@@ -65,14 +65,14 @@
         "@rapiq/core": "^2.12.0",
         "@validup/zod": "^3.0.1",
         "citty": "^0.2.2",
-        "confinity": "^3.1.1",
+        "confinity": "^3.2.0",
         "dotenv": "^18.0.10",
         "eldin": "^1.3.0",
         "hapic": "^3.4.0",
-        "orkos": "^1.1.1",
+        "orkos": "^1.2.0",
         "reflect-metadata": "^0.2.2",
         "routup": "^6.7.0",
-        "validup": "^3.0.0",
+        "validup": "^3.1.0",
         "zod": "^4.6.7"
     },
     "publishConfig": {
@@ -80,14 +80,14 @@
     },
     "devDependencies": {
         "@authup/client-auth-console": "^1.0.0-beta.82",
-        "@routup/basic": "^3.3.0",
+        "@routup/basic": "^3.3.2",
         "better-sqlite3": "^13.2.0",
         "cross-env": "^10.1.0",
         "get-port-please": "^3.2.0",
         "playwright": "^1.66.1",
         "ts-node": "^10.9.2",
-        "vite": "^8.4.4",
-        "vitest": "^5.1.1"
+        "vite": "^8.4.6",
+        "vitest": "^5.1.2"
     },
     "optionalDependencies": {
         "@napi-rs/keyring": "^2.1.3"

@@ -2,8 +2,8 @@
     "extends": "../../tsconfig.json",
     "compilerOptions": {
         "paths": {
-            "@authup/errors": ["./packages/errors/src"],
-            "@authup/kit": ["./packages/kit/src"]
+            "@authup/errors": ["../../packages/errors/src"],
+            "@authup/kit": ["../../packages/kit/src"]
         }
     }
 }
