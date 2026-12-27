@@ -163,7 +163,7 @@ Application libraries:
   client-web-kit    → access, errors, kit, core-kit, core-http-kit, core-realtime-kit, i18n, specs
   client-web-nuxt   → access, kit, core-http-kit, client-web-kit
   client-web-components → access, client-web-kit, core-http-kit, core-kit, errors, i18n, kit, specs
-  client-web-admin  → access, client-web-components, client-web-kit, core-http-kit, core-kit, i18n, kit, @rapiq/core
+  client-web-admin  → access, client-web-components, client-web-kit, core-http-kit, core-kit, i18n, kit, specs, @rapiq/core, reka-ui, repoly
 
 Apps:
   client-account-console → client-web-components, client-web-kit, kit, core-kit, core-http-kit, i18n, specs (build-time
