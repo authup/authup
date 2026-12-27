@@ -10,7 +10,8 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
-    omitWithheldAttributes,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     reachesRecord,
 } from '@authup/access';
 import { EntityNotFoundError } from '@authup/errors';
@@ -198,7 +199,11 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
                     },
                 });
             } catch (e) {
-                entity = omitWithheldAttributes(entity, e);
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
+
+                entity = omitRecordAttributes(entity, e.names);
             }
         }
 

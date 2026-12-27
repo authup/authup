@@ -11,7 +11,8 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
-    omitWithheldAttributes,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     reachesRecord,
 } from '@authup/access';
 import { ValidatorGroup } from '@authup/kit';
@@ -322,7 +323,11 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                     },
                 });
             } catch (e) {
-                entity = omitWithheldAttributes(entity, e);
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
+
+                entity = omitRecordAttributes(entity, e.names);
             }
         }
 

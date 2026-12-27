@@ -10,7 +10,8 @@ import {
     BuiltInPolicyType,
     evaluateRecord,
     evaluateRecordOneOf,
-    omitWithheldAttributes,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -114,7 +115,11 @@ export class ScopeService extends AbstractEntityService implements IScopeService
                 },
             });
         } catch (e) {
-            entity = omitWithheldAttributes(entity, e);
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
+
+            entity = omitRecordAttributes(entity, e.names);
         }
 
         return entity;

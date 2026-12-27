@@ -12,7 +12,8 @@ import {
     appendQueryConditions,
     evaluateRecord,
     evaluateRecordOneOf,
-    omitWithheldAttributes,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -171,7 +172,11 @@ export class KeyService extends AbstractEntityService implements IKeyService {
                 },
             });
         } catch (e) {
-            entity = omitWithheldAttributes(entity, e);
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
+
+            entity = omitRecordAttributes(entity, e.names);
         }
 
         return entity;

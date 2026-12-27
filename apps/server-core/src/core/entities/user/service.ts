@@ -10,7 +10,8 @@ import {
     BuiltInPolicyType,
     evaluateRecord,
     evaluateRecordOneOf,
-    omitWithheldAttributes,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     reachesRecordOneOf,
     scopeQuery,
 } from '@authup/access';
@@ -227,7 +228,11 @@ export class UserService extends AbstractEntityService implements IUserService {
                     },
                 });
             } catch (e) {
-                entity = omitWithheldAttributes(entity, e);
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
+
+                entity = omitRecordAttributes(entity, e.names);
             }
         }
 

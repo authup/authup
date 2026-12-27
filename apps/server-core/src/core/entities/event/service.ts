@@ -12,7 +12,8 @@ import {
     PermissionError,
     appendQueryConditions,
     evaluateRecord,
-    omitWithheldAttributes,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     reachesRecord,
     scopeQuery,
 } from '@authup/access';
@@ -335,7 +336,11 @@ export class EventService extends AbstractEntityService implements IEventService
                     },
                 });
             } catch (e) {
-                entity = omitWithheldAttributes(entity, e);
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
+
+                entity = omitRecordAttributes(entity, e.names);
             }
         }
 

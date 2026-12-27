@@ -9,7 +9,8 @@ import {
     BuiltInPolicyType,
     evaluateRecord,
     evaluateRecordOneOf,
-    omitWithheldAttributes,
+    isPermissionAttributesError,
+    omitRecordAttributes,
 } from '@authup/access';
 import type { IdentityProvider, IdentityProviderProtocol } from '@authup/core-kit';
 import {
@@ -99,7 +100,11 @@ export class IdentityProviderService extends AbstractEntityService implements II
                 },
             });
         } catch (e) {
-            entity = omitWithheldAttributes(entity, e);
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
+
+            entity = omitRecordAttributes(entity, e.names);
         }
 
         return entity;

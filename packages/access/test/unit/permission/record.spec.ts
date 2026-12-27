@@ -12,12 +12,10 @@ import {
     it,
     vi,
 } from 'vitest';
-import type { IPermissionEvaluator, IdentityPolicyData } from '../../../src/index.ts';
+import type { IPermissionEvaluator, IdentityPolicyData, PermissionAttributesError } from '../../../src/index.ts';
 import {
     BuiltInPolicyType,
     LocalPolicyDecisionPoint,
-    PermissionAttributesError,
-    PermissionError,
     PermissionEvaluator,
     PermissionMemoryProvider,
     PolicyData,
@@ -31,7 +29,7 @@ import {
     hasUnboundedReach,
     isPermissionAttributesError,
     isPermissionError,
-    omitWithheldAttributes,
+    omitRecordAttributes,
     reachesRecord,
     reachesRecordOneOf,
 } from '../../../src/index.ts';
@@ -600,7 +598,7 @@ describe('a record whose attributes are withheld', () => {
                 data: { [BuiltInPolicyType.ATTRIBUTES]: entity },
             });
         } catch (e) {
-            output = omitWithheldAttributes(entity, e);
+            output = omitRecordAttributes(entity, (e as PermissionAttributesError).names);
         }
 
         expect(output).toEqual({
@@ -616,7 +614,7 @@ describe('a record whose attributes are withheld', () => {
         // flattened, both read `attributes.profile.private.note`
         const entity = { id: 'u1', attributes: { profile: { 'private.note': 'x', public: 'y' } } };
 
-        expect(omitWithheldAttributes(entity, new PermissionAttributesError(['attributes.profile.private.note'])))
+        expect(omitRecordAttributes(entity, ['attributes.profile.private.note']))
             .toEqual({ id: 'u1', attributes: { profile: { public: 'y' } } });
     });
 
@@ -627,15 +625,9 @@ describe('a record whose attributes are withheld', () => {
             lastName = 'Lovelace';
         }
 
-        const output = omitWithheldAttributes(new Entity(), new PermissionAttributesError(['lastName']));
+        const output = omitRecordAttributes(new Entity(), ['lastName']);
 
         expect(output).toBeInstanceOf(Entity);
         expect(output).toEqual({ id: 'u1' });
-    });
-
-    it('rethrows any other error', () => {
-        const error = PermissionError.denied('user_read');
-
-        expect(() => omitWithheldAttributes(record(), error)).toThrow(error);
     });
 });

@@ -12,7 +12,7 @@ import {
     evaluateRecordOneOf,
     hasUnboundedReach,
     isPermissionAttributesError,
-    omitWithheldAttributes,
+    omitRecordAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -236,7 +236,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
 
         // Every foreign read takes the reach evaluate, whatever the secret
         // projection: the row's configuration is realm-bound like its secret.
-        let refusal: unknown;
+        let withheld: string[] | undefined;
 
         if (!isMe) {
             try {
@@ -253,7 +253,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
                     throw e;
                 }
 
-                refusal = e;
+                withheld = e.names;
             }
         }
 
@@ -261,7 +261,7 @@ export class ClientService extends AbstractEntityService implements IClientServi
         await redactUnreachedRelations([entity], parsed, clientSchema, actor);
 
         // last: the steps above read the realm and the secret of the record
-        return refusal ? omitWithheldAttributes(entity, refusal) : entity;
+        return withheld ? omitRecordAttributes(entity, withheld) : entity;
     }
 
     async revealSecret(entity: Client): Promise<void> {

@@ -211,7 +211,7 @@ and decoding, adapters only execute.
   or that map is read as one field. A record read asks per key instead: `evaluateRecord` /
   `evaluateRecordOneOf` raise a `PermissionAttributesError` naming the keys
   withheld on a record the actor reaches, and the read answers
-  `omitWithheldAttributes(entity, error)`, **a copy**: a repository may hand
+  `omitRecordAttributes(entity, error.names)`, **a copy**: a repository may hand
   out the object it caches (the session one does), so the record itself is
   never changed. A step that reads the record (a policy tree, a client
   secret) runs before the copy is taken. The names judged are those a list

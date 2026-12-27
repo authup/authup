@@ -11,7 +11,8 @@ import {
     PermissionError,
     appendQueryConditions,
     evaluateRecord,
-    omitWithheldAttributes,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     reachesRecord,
     scopeQuery,
 } from '@authup/access';
@@ -156,7 +157,11 @@ export class SessionService extends AbstractEntityService implements ISessionSer
                     },
                 });
             } catch (e) {
-                entity = omitWithheldAttributes(entity, e);
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
+
+                entity = omitRecordAttributes(entity, e.names);
             }
         }
 

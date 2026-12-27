@@ -10,7 +10,8 @@ import {
     appendQueryConditions,
     compileQueryReach,
     evaluateRecord,
-    omitWithheldAttributes,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     reachesRecord,
 } from '@authup/access';
 import {
@@ -194,7 +195,11 @@ export class ConsentService extends AbstractEntityService implements IConsentSer
                     },
                 });
             } catch (e) {
-                entity = omitWithheldAttributes(entity, e);
+                if (!isPermissionAttributesError(e)) {
+                    throw e;
+                }
+
+                entity = omitRecordAttributes(entity, e.names);
             }
         }
 

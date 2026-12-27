@@ -7,7 +7,7 @@
 
 import { flattenObject, isObject } from '@authup/kit';
 import { BuiltInPolicyType, PolicyData } from '../../policy/index.ts';
-import { PermissionAttributesError, isPermissionAttributesError, isPermissionError } from '../error/index.ts';
+import { PermissionAttributesError, isPermissionError } from '../error/index.ts';
 import type { IPermissionEvaluator, PermissionEvaluationContext } from '../evaluator/index.ts';
 import type {
     RecordEvaluationContext,
@@ -282,20 +282,15 @@ function withoutAttribute<T>(value: T, name: string): T {
 }
 
 /**
- * Answer a refused record read with the record less the attributes that are
- * withheld from the actor: given what {@link evaluateRecord} or
- * {@link evaluateRecordOneOf} threw, answers a copy of the record without
- * those attributes. The record given is never changed: a repository may
- * hand out the object it caches. Any other error is thrown again.
+ * A copy of the record without the attributes of those names (flattened key
+ * paths, as a {@link PermissionAttributesError} names the ones withheld
+ * from an actor). The record given is never changed: a repository may hand
+ * out the object it caches. What no name touches is shared with it.
  */
-export function omitWithheldAttributes<T extends object>(record: T, error: unknown): T {
-    if (!isPermissionAttributesError(error)) {
-        throw error;
-    }
-
+export function omitRecordAttributes<T extends object>(record: T, names: string[]): T {
     let output = record;
 
-    for (const name of error.names) {
+    for (const name of names) {
         output = withoutAttribute(output, name);
     }
 

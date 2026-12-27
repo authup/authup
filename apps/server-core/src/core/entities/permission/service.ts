@@ -18,7 +18,8 @@ import {
     RealmScope,
     evaluateRecord,
     evaluateRecordOneOf,
-    omitWithheldAttributes,
+    isPermissionAttributesError,
+    omitRecordAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -165,7 +166,11 @@ export class PermissionService extends AbstractEntityService implements IPermiss
                 },
             });
         } catch (e) {
-            entity = omitWithheldAttributes(entity, e);
+            if (!isPermissionAttributesError(e)) {
+                throw e;
+            }
+
+            entity = omitRecordAttributes(entity, e.names);
         }
 
         return entity;

@@ -11,7 +11,7 @@ import {
     evaluateRecord,
     evaluateRecordOneOf,
     isPermissionAttributesError,
-    omitWithheldAttributes,
+    omitRecordAttributes,
     readScoped,
     scopeQuery,
 } from '@authup/access';
@@ -199,7 +199,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
             throw new EntityNotFoundError();
         }
 
-        let refusal: unknown;
+        let withheld: string[] | undefined;
 
         try {
             await evaluateRecordOneOf(actor.permissionEvaluator, {
@@ -216,7 +216,7 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 throw e;
             }
 
-            refusal = e;
+            withheld = e.names;
         }
 
         if (options.expanded) {
@@ -240,7 +240,11 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                             },
                         });
                     } catch (e) {
-                        current = omitWithheldAttributes(node, e);
+                        if (!isPermissionAttributesError(e)) {
+                            throw e;
+                        }
+
+                        current = omitRecordAttributes(node, e.names);
                     }
 
                     // every descendant is checked, also below withheld children
@@ -252,13 +256,13 @@ export class PolicyService extends AbstractEntityService implements IPolicyServi
                 return output;
             };
 
-            const root = refusal ? omitWithheldAttributes(tree, refusal) : tree;
+            const root = withheld ? omitRecordAttributes(tree, withheld) : tree;
             const children = await visit(tree.children);
 
             return 'children' in root ? { ...root, children } : root;
         }
 
-        return refusal ? omitWithheldAttributes(entity, refusal) : entity;
+        return withheld ? omitRecordAttributes(entity, withheld) : entity;
     }
 
     async create(
