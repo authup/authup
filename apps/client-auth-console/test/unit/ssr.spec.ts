@@ -24,9 +24,13 @@ import { createApp } from '../../src/app.ts';
  * path would keep working while the SSR path silently stopped.
  */
 describe('server render', () => {
-    async function render(url: string) : Promise<string> {
+    async function render(url: string, config: Record<string, unknown> = {}) : Promise<string> {
         const { app, router } = createApp({
-            config: { baseURL: 'https://example.com', basePath: '/console/auth' },
+            config: {
+                baseURL: 'https://example.com',
+                basePath: '/console/auth',
+                ...config,
+            },
             data: {},
         });
 
@@ -50,6 +54,15 @@ describe('server render', () => {
         // the shell, not an empty mount point: a page that threw during
         // setup would leave the container behind with nothing in it
         expect(html.length).toBeGreaterThan(64);
+    });
+
+    it('renders in the first browser language it ships until the visitor chose one', async () => {
+        const languages = ['pt-BR', 'de'];
+
+        expect(await render('/register', { languages })).toContain('Zum dunklen Modus wechseln');
+        expect(await render('/register', { languages, locale: 'auto' })).toContain('Zum dunklen Modus wechseln');
+        expect(await render('/register', { languages, locale: 'en' })).not.toContain('Zum dunklen Modus wechseln');
+        expect(await render('/register')).not.toContain('Zum dunklen Modus wechseln');
     });
 
     it('renders the authorize page', async () => {

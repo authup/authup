@@ -150,6 +150,14 @@ describe('createHandler', () => {
         expect(await response.text()).toContain('<html lang="fr"');
     });
 
+    it('should hand the browser languages to the page without choosing one', async () => {
+        const body = await (await fetch(`${baseURL}/logout`, { headers: { 'accept-language': 'pt-BR, de;q=0.8' } })).text();
+
+        expect(body).toContain('"languages":["pt-BR","de"]');
+        // a locale reads as a choice, which the first sign-in stores on the account
+        expect(body).not.toContain('"locale":"');
+    });
+
     it('should open in the color mode the RP named', async () => {
         const body = await (await fetch(`${baseURL}/logout?ui_color_mode=dark`)).text();
 

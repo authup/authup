@@ -19,8 +19,9 @@ import { EmailVerificationRequiredError } from './email-verification-required.ts
 import { ResetTokenExpiredError } from './token-expired.ts';
 import { createValidator } from '@validup/zod';
 import { randomBytes } from 'node:crypto';
+import type { Logger } from '@authup/server-kit';
 import { Container } from 'validup';
-import { digestSHA256 } from '../../../utils/digest.ts';
+import { describeError, digestSHA256 } from '../../../utils/index.ts';
 import { z } from 'zod';
 import { UserCredentialsService } from '../../authentication/credential/entities/user/module.ts';
 import type {
@@ -55,6 +56,8 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
 
     protected sessionManager?: ISessionManager;
 
+    protected logger?: Logger;
+
     constructor(ctx: PasswordRecoveryServiceContext) {
         this.options = ctx.options;
         this.repository = ctx.repository;
@@ -63,6 +66,7 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
         this.mailTemplateRenderer = ctx.mailTemplateRenderer;
         this.eventService = ctx.eventService;
         this.sessionManager = ctx.sessionManager;
+        this.logger = ctx.logger;
     }
 
     async forgotPassword(data: Record<string, any>, context?: IdentityWorkflowContext): Promise<PasswordForgotResult> {
@@ -141,7 +145,9 @@ export class PasswordRecoveryService implements IPasswordRecoveryService {
                 to: merged.email,
                 ...mail,
             });
-        } catch {
+        } catch (e) {
+            this.logger?.error(describeError(e, 'The password reset mail could not be sent.'));
+
             // a code nobody received is taken back: the account holds what
             // it held before the request.
             await this.releaseReset(merged.id, resetHash, previous);

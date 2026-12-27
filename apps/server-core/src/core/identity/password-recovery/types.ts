@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import type { Logger } from '@authup/server-kit';
 import type { IMailClient, IMailTemplateRenderer } from '../../mail/types.ts';
 import type { IEventService, IRealmRepository, IUserRepository } from '../../entities/index.ts';
 import type { IdentityWorkflowContext } from '../types.ts';
@@ -24,6 +25,7 @@ export type PasswordRecoveryServiceContext = {
     repository: IUserRepository,
     realmRepository: IRealmRepository,
     eventService?: IEventService,
+    logger?: Logger,
     /**
      * Ends every session of the user once its password is reset.
      */
