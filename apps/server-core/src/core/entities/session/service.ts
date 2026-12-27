@@ -33,8 +33,8 @@ import type { ISessionManager, ISessionRepository } from '../../authentication/i
 import { SESSION_FILTER_KEYS } from '../../authentication/index.ts';
 import type { ISessionService, SessionDeleteManyOptions, SessionDeleteManyResult } from './types.ts';
 import {
-    attributeNamesOf,
     decodeQuery,
+    gateFieldsOf,
     readRequestAttributeNames,
     redactUnreachedRelations,
     widenToSchema,
@@ -76,7 +76,7 @@ export class SessionService extends AbstractEntityService implements ISessionSer
                 null,
             selfService: true,
             widen: widenToSchema(sessionSchema),
-            attributeNames: attributeNamesOf(sessionSchema),
+            fields: gateFieldsOf(sessionSchema),
             retain: ['sub', 'subKind'],
         });
     }
@@ -115,7 +115,7 @@ export class SessionService extends AbstractEntityService implements ISessionSer
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, scope.query, sessionSchema),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, scope.query),
                 },
             });
 

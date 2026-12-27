@@ -8,9 +8,11 @@
 import type { ScopedQuery } from '@authup/access';
 import {
     BuiltInPolicyType,
+    compileQueryReach,
     evaluateRecord,
     evaluateRecordOneOf,
     reachesRecordOneOf,
+    redactQueryReachFields,
     scopeQuery,
 } from '@authup/access';
 import { ValidatorGroup, isUUID } from '@authup/kit';
@@ -37,8 +39,8 @@ import {
 import { UserCredentialsService } from '../../authentication/credential/entities/user/module.ts';
 import type { IUserRepository, IUserService } from './types.ts';
 import {
-    attributeNamesOf,
     decodeQuery,
+    gateFieldsOf,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -101,7 +103,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                 eq('id', actor.identity.data.id) :
                 null,
             widen: widenToSchema(userSchema),
-            attributeNames: attributeNamesOf(userSchema),
+            fields: gateFieldsOf(userSchema),
             retain: ['id'],
         });
     }
@@ -149,7 +151,7 @@ export class UserService extends AbstractEntityService implements IUserService {
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, scope.query, userSchema),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, scope.query),
                 },
             });
 
@@ -193,15 +195,22 @@ export class UserService extends AbstractEntityService implements IUserService {
 
         // the record check below reads the whole default row, also when the
         // key turns out not to name the actor's own row
-        const parsed = widenSparseRootProjection(
-            await decodeQuery(query, {
-                schema: userSchema,
-                parameters: ['fields', 'relations'],
-                actor,
-            }),
-            userSchema,
-            ['realmId', 'id'],
+        const decoded = await decodeQuery(query, {
+            schema: userSchema,
+            parameters: ['fields', 'relations'],
+            actor,
+        });
+
+        // which fields of the record the actor may read; the record itself
+        // is checked on its whole row first
+        const reach = await compileQueryReach(
+            decoded,
+            actor.permissionEvaluator,
+            { name: permissionNames },
+            { fields: gateFieldsOf(userSchema), ownership: actor.identity && actor.identity.type === 'user' ? eq('id', actor.identity.data.id) : null },
         );
+
+        const parsed = widenSparseRootProjection(decoded, userSchema, ['realmId', 'id']);
         const entity = await this.repository.findOne(idOrName, parsed, buildRealmLookupOptions(options));
 
         if (!entity) {
@@ -219,9 +228,11 @@ export class UserService extends AbstractEntityService implements IUserService {
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, parsed, userSchema),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: reach.gated ? [] : readRequestAttributeNames(entity, parsed),
                 },
             });
+
+            redactQueryReachFields(reach, [entity]);
         }
 
         trimReachCheckFields([entity], parsed);

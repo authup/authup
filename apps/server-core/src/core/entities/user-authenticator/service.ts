@@ -102,7 +102,7 @@ import type {
 import type { WebauthnContext } from './webauthn.ts';
 import {
     decodeQuery,
-    readQueryAttributeNames,
+    gateFieldsOf,
     readRequestAttributeNames,
     redactUnreachedRelations,
     widenSparseRootProjection,
@@ -209,7 +209,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
             await actor.permissionEvaluator.preEvaluate({ name: PermissionName.USER_AUTHENTICATOR_READ });
         }
 
-        const parsed = await decodeQuery(query, { schema: userAuthenticatorSchema, actor });
+        const decoded = await decodeQuery(query, { schema: userAuthenticatorSchema, actor });
         const findManyOptions = options.userId ? { owner: { userId: options.userId } } : {};
 
         // Own devices are ungated: the nested self read is already owner-scoped,
@@ -217,20 +217,25 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
         // the compiled USER_AUTHENTICATOR_READ condition (#3286 phase 3) — the
         // whole gate runs as WHERE and pagination/totals stay exact. A
         // non-expressible policy falls back to the per-row loop below.
+        const ownership = actor.identity && actor.identity.type === IdentityType.USER && this.mayActOnOwnAccount(actor) ?
+            eq('userId', actor.identity.data.id) :
+            null;
+
         const compiled = isSelf ?
-            { verdict: 'allow' as const } :
+            {
+                verdict: 'allow' as const,
+                query: decoded,
+            } :
             await compileQueryReach(
-                parsed,
+                decoded,
                 actor.permissionEvaluator,
                 { name: PermissionName.USER_AUTHENTICATOR_READ },
-                { attributeNames: readQueryAttributeNames(parsed, userAuthenticatorSchema) },
+                { fields: gateFieldsOf(userAuthenticatorSchema), ownership },
             );
 
-        if (compiled.verdict !== 'post') {
-            const ownership = actor.identity && actor.identity.type === IdentityType.USER && this.mayActOnOwnAccount(actor) ?
-                eq('userId', actor.identity.data.id) :
-                null;
+        const parsed = compiled.query;
 
+        if (compiled.verdict !== 'post') {
             let scoped = parsed;
 
             if (compiled.verdict === 'deny') {
@@ -276,7 +281,7 @@ export class UserAuthenticatorService extends AbstractEntityService implements I
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened, userAuthenticatorSchema),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
                 },
             });
 

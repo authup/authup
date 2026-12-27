@@ -9,8 +9,8 @@ import { BuiltInPolicyType, readScoped } from '@authup/access';
 import type { ActorContext } from '@authup/server-kit';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import {
-    attributeNamesOf,
     decodeQuery,
+    gateFieldsOf,
     readRequestAttributeNames,
     redactUnreachedRelations,
     widenToSchema,
@@ -37,7 +37,7 @@ export async function readJunctionCollection<T extends Record<string, any>>(
             names: options.names,
             realmAttributeName: options.ownerRealmKey,
             widen: widenToSchema(schema),
-            attributeNames: attributeNamesOf(schema),
+            fields: gateFieldsOf(schema),
             execute: (parsed) => options.repository.findMany(parsed),
             prepare: definition ? (rows) => loadJunctionOwners(rows, definition) : undefined,
             recordTarget: (row, scope, owners) => ({
@@ -45,7 +45,7 @@ export async function readJunctionCollection<T extends Record<string, any>>(
                 ...(definition ? { client: readJunctionOwner(row, definition, owners) } : {}),
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: options.attributes(row),
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query, schema),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(row, scope.query),
                 },
             }),
             finish: (rows, scope) => redactUnreachedRelations(rows, scope.query, schema, actor),

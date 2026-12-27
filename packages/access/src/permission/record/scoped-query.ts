@@ -108,19 +108,19 @@ async function lowerScope(
         ...(options.realmAttributeName ? { realmAttributeName: options.realmAttributeName } : {}),
         ...(options.clientAttributeName ? { clientAttributeName: options.clientAttributeName } : {}),
         ...(typeof options.realm !== 'undefined' ? { realm: options.realm } : {}),
-    }, { attributeNames: options.attributeNames ? options.attributeNames(query) : undefined });
+    }, { fields: options.fields, ownership });
 
     switch (compiled.verdict) {
         case 'allow':
             return {
-                query,
+                query: compiled.query,
                 post: false,
                 ownership,
             };
         case 'conditional':
             return {
                 query: appendQueryConditions(
-                    query,
+                    compiled.query,
                     ownership ? or(ownership, compiled.condition) : compiled.condition,
                 ),
                 post: false,
@@ -129,7 +129,7 @@ async function lowerScope(
             };
         case 'deny':
             return {
-                query: appendQueryConditions(query, ownership ?? inArray('id', [])),
+                query: appendQueryConditions(compiled.query, ownership ?? inArray('id', [])),
                 post: false,
                 ownership,
             };
@@ -141,7 +141,7 @@ async function lowerScope(
             ];
 
             return {
-                query: options.widen ? options.widen(query, retain) : query,
+                query: options.widen ? options.widen(compiled.query, retain) : compiled.query,
                 post: true,
                 ownership,
             };

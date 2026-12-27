@@ -189,17 +189,21 @@ and decoding, adapters only execute.
 - The API is public, so the surface is wider than the consoles use: a column
   may become filterable when it is readable (never a secret), leads a real
   index, and compares correctly once bound.
-- **The names a read asks for are known before its rows** (#4206): the
-  columns the decoded query projects and the keys it filters and sorts by
-  (`readQueryAttributeNames`). A list hands them to `compileQueryReach`
-  (`attributeNames` of `scopeQuery`; never `evaluator.compile`), which settles
-  every attribute names policy with them: a grant withholding a name reaches
-  no row, the rest of the reach lowers, totals stay exact. The per-row check
-  of a `post` verdict judges the same names (`readRequestAttributeNames`).
-  The list must be whole, since a names list decides alone: a schema whose
-  rows carry a key the query does not list belongs in `ROW_KEYED_SCHEMAS`
-  (names unknown, decided per row). `query-attribute-names.spec.ts` fails for
-  a list that answers such a key. A statistic passes no names.
+- **An attribute names policy decides the fields of a row, not whether the
+  row is read** (#4206). A list hands `fields: gateFieldsOf(schema)` to
+  `scopeQuery` / `compileQueryReach` (never `evaluator.compile`). Where the
+  reach lowers once the names are settled, each projected field is compiled
+  on its own: one no grant allows is left out, one a grant allows for some
+  rows carries their condition (`Field.condition`), and the keys the query
+  filters and sorts by narrow the rows. Totals stay exact. Decided per row
+  instead, by the keys a row carries (`readRequestAttributeNames`): a read of
+  a whole map or a stored document (`OBJECT_FIELDS`), a withheld field of an
+  included relation (its condition is read against the related row), a reach
+  that stays `post`, a statistic. **A list whose rows carry a key the query
+  does not project (policies, session tokens, consents) passes no `fields`**:
+  no field verdict covers such a key. `query-attribute-names.spec.ts` reads
+  every list under an allowlist and a denylist and fails on a value under a
+  withheld name. Of the record reads, the user and client ones are gated.
 - **A key an attribute store serves declares no type**, so its operand
   decodes as text (`coerce: false`) and the schema's
   `createAttributeFiltersGate` reads it (#4104). Not the store: a compiled

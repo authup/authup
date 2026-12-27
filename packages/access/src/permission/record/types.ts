@@ -5,9 +5,14 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ICondition, IQuery } from '@rapiq/core';
+import type {
+    ICondition,
+    IQuery,
+    Schema,
+    SchemaRegistry,
+} from '@rapiq/core';
 import type { PolicyData, PolicyInput } from '../../policy/index.ts';
-import type { PermissionEvaluationOptions } from '../evaluator/index.ts';
+import type { PermissionCompileResult, PermissionEvaluationOptions } from '../evaluator/index.ts';
 
 /**
  * The realm of the record a check is evaluated against: a realm id, `null`
@@ -72,6 +77,42 @@ export type RecordUpdateEvaluationContext = RecordPermission & {
     next: RecordTarget;
 };
 
+export type QueryFieldsOptions = {
+    /**
+     * The schema of the rows. A whole map it allows (`'attributes.*'`) holds
+     * keys only a row tells, so a query projecting one is decided per row.
+     */
+    schema: Schema<any>,
+    /**
+     * Resolves the schemas of the relations a field name runs through, to
+     * recognize a whole map of a related row.
+     */
+    registry?: SchemaRegistry,
+    /**
+     * The columns that hold an object (a stored document), by the name of
+     * their schema. A row tells its keys like those of a map.
+     */
+    objects?: Record<string, string[]>,
+};
+
+export type QueryReachOptions = {
+    fields?: QueryFieldsOptions,
+    /** The rows the actor may always read, with every field. */
+    ownership?: ICondition | null,
+};
+
+/**
+ * The reach of a list read and the query to run it with. `gated` tells that
+ * the fields of the query were narrowed to what the actor may read, so the
+ * attribute names policies are settled.
+ */
+export type QueryReach = PermissionCompileResult & {
+    query: IQuery,
+    gated: boolean,
+    /** The fields a gated reach left out of the query. */
+    hidden?: string[],
+};
+
 export type ScopeQueryOptions = {
     /**
      * The read permissions, pre-gated as a disjunction and compiled into
@@ -118,14 +159,12 @@ export type ScopeQueryOptions = {
      */
     realm?: RecordRealm | false,
     /**
-     * The attribute names the read of a query asks for: EVERY key its
-     * response carries, or `undefined` when they are not known before the
-     * rows are. With them an attribute names policy on a grant is settled
-     * before the query runs (see `compileQueryReach`), so the reach lowers
-     * and pagination stays exact. The per-row check of a remaining `post`
-     * verdict must judge the same names.
+     * Settles the attribute names policies of the grants field by field
+     * (see `compileQueryReach`): a field the actor may not read is left out
+     * of a row, and the rows are counted and paged exactly. Absent, such a
+     * policy is decided per row.
      */
-    attributeNames?: (query: IQuery) => string[] | undefined,
+    fields?: QueryFieldsOptions,
     /**
      * Widens the query of a `post` verdict, so the per-row check the caller
      * runs sees the whole row rather than the requested projection. It

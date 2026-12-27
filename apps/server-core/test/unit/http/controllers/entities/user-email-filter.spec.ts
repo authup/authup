@@ -241,14 +241,62 @@ describe('user email filter', () => {
             expect(meta.total).toEqual(0);
         });
 
-        it('should answer no user for a read that returns it', async () => {
+        it('should leave it out of a read that asks for it, and keep the users', async () => {
             // the last one also for the users that hold no such attribute
             for (const query of [{ fields: ['id', 'displayName'] }, {}, { fields: ['id', 'attributes.salary'] }]) {
-                const { data, meta } = await reader.user.getMany(query as any);
+                const { data, meta } = await reader.user.getMany({ ...query, filters: { id: user.id } } as any);
 
-                expect(data).toEqual([]);
-                expect(meta.total).toEqual(0);
+                expect(data.map((row) => row.id)).toEqual([user.id]);
+                expect(data[0]).not.toHaveProperty('displayName');
+                expect(data[0]).not.toHaveProperty('attributes.salary');
+                expect(meta.total).toEqual(1);
             }
+
+            const { data } = await suite.client.user.getMany({ fields: ['id', 'displayName', 'attributes.salary'], filters: { id: user.id } });
+
+            expect(data[0]).toMatchObject({ displayName: 'Withheld Label', attributes: { salary: '70000' } });
+        });
+
+        it('should leave it out of the record', async () => {
+            const { data } = await reader.user.getOne(user.id, { fields: ['id', 'name', 'displayName'] });
+
+            expect(data.name).toEqual(user.name);
+            expect(data).not.toHaveProperty('displayName');
+        });
+
+        it('should show it on the users another grant allows it for', async () => {
+            const { data: rowPolicy } = await suite.client.policy.create({
+                name: `user-withheld-keys-shown-${marker}`,
+                type: BuiltInPolicyType.ATTRIBUTES,
+                invert: false,
+                query: { name: user.name },
+            } as any);
+            const { data: other } = await suite.client.user.create({
+                ...createFakeUser(),
+                displayName: 'Other Label',
+                attributes: { salary: '1' },
+                realmId,
+            });
+            const partial = await createReader([PermissionName.USER_READ], policyId, {
+                name: PermissionName.USER_UPDATE,
+                policyId: rowPolicy.id,
+            });
+
+            const { data, meta } = await partial.user.getMany({
+                fields: ['id', 'displayName', 'attributes.salary'],
+                filters: { id: [user.id, other.id] },
+            } as any);
+
+            expect(meta.total).toEqual(2);
+            expect(data.find((row) => row.id === user.id)).toMatchObject({ displayName: 'Withheld Label', attributes: { salary: '70000' } });
+            expect(data.find((row) => row.id === other.id)).not.toHaveProperty('displayName');
+            expect(data.find((row) => row.id === other.id)).not.toHaveProperty('attributes.salary');
+
+            // a filter by it selects among the users it is shown on
+            const matched = await partial.user.getMany({ fields: ['id'], filters: { displayName: ['Withheld Label', 'Other Label'] } });
+
+            expect(matched.data.map((row) => row.id)).toEqual([user.id]);
+            expect(matched.meta.total).toEqual(1);
         });
 
         it('should count and page the users it reaches alone', async () => {
@@ -307,7 +355,7 @@ describe('user email filter', () => {
             } as any);
             const attributeReader = await createReader([PermissionName.USER_READ], policy.id);
 
-            const served = await attributeReader.userAttribute.getMany({ filters: { name: 'salary' }, fields: ['id'] });
+            const served = await attributeReader.userAttribute.getMany({ filters: { name: 'salary', userId: user.id }, fields: ['id'] });
             const withheld = await attributeReader.userAttribute.getMany({ sorts: ['-updatedAt'], fields: ['id'] });
 
             expect(served.data).toHaveLength(1);

@@ -7,34 +7,35 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.80)
 
-### An `attributeNames` policy is judged by what a list read asks for
+### An `attributeNames` policy decides the fields of a list, not its records
 
-**Breaking.** A list read whose permission carries an `attributeNames` policy is
-judged by the names the request asks for: the fields it returns and the keys of
-its `filter` and `sort`. A permission whose policy withholds one of them grants
-no record for that read, so the read answers the records another permission of
-the caller reaches, the caller's own records on the lists that serve them
-without a permission, or none. The decision is made before the query runs:
-`page[limit]`, `page[offset]` and `meta.total` are exact for such a caller.
+**Breaking.** A list read whose permission carries an `attributeNames` policy
+answered a record only when the policy allowed every field of it, and
+`meta.total` counted the records it left out. The policy now decides field by
+field:
 
-What changes for a caller under such a policy:
+- A field the policy withholds is left out of each record. The record itself
+  is answered, also by a read without `fields`.
+- A field another permission of the caller allows is shown on the records that
+  permission reaches.
+- A `filter` or `sort` key the policy withholds selects no record through that
+  permission. Before, it was not judged at all.
+- `page[limit]`, `page[offset]` and `meta.total` are exact.
 
-- A `filter` or `sort` key is judged. A withheld one answers no record instead
-  of selecting records by a value the caller may not read.
-- A record is judged by the requested fields, not by the keys it happens to
-  carry. A read of `attributes.salary` under a policy that withholds it answers
-  no record, also for a user without that attribute; a read that includes
-  `realm` is judged by `realm.id`, `realm.name`, ..., also where the record has
-  no realm.
-- `meta.total` no longer counts records the policy withholds.
+The same holds for a single user or client record: a withheld field is left
+out, where the read was refused with a `403` before. Other record reads still
+refuse a record that carries a withheld field.
 
-Reads of the whole `attributes` map, of policies, session tokens and consents,
-of user and role attributes, and statistics are still decided per record.
+Still decided per record, with every key of it: a read of the whole
+`attributes` map or of an event's `data`, a withheld field of an included
+relation, lists of policies, session tokens and consents, of user and role
+attributes, and statistics.
 
-**Action required:** an allowlist policy must name every key its callers filter
-or sort by, also when their requests project other `fields`. The same holds for
-an application that passes `attributeNames` to `scopeQuery` or `readScoped` of
-`@authup/access`; without it, such an application keeps the per record check.
+**Action required:** a client that relied on a record being left out, or on a
+`403`, to learn that it may not read a field must check for the field instead.
+An allowlist policy must name every key its callers filter or sort by. An
+application that calls `scopeQuery` or `readScoped` of `@authup/access` keeps
+the per record check unless it passes `fields`.
 
 ### The `tls` setting of an LDAP identity provider accepts a fixed set of keys
 

@@ -268,9 +268,21 @@ describe('record policy (field projection)', () => {
                 expect((await complete.getOne(id)).data.id).toEqual(id);
             });
 
-            it('should omit the row from a list without the folder names and contain it with them', async () => {
-                expect((await without.getMany({ filters: { id } })).data).toEqual([]);
-                expect((await complete.getMany({ filters: { id } })).data.map((row) => row.id)).toEqual([id]);
+            it('should leave the folder out of a list without the folder names and contain it with them', async () => {
+                const { data } = await without.getMany({ filters: { id } });
+
+                if (type === 'policy') {
+                    // a policy row carries the options of its type, so its list is decided per row
+                    expect(data).toEqual([]);
+                } else {
+                    expect(data.map((row) => row.id)).toEqual([id]);
+                    expect(data[0]).not.toHaveProperty('pathId');
+                }
+
+                const { data: [row] } = await complete.getMany({ filters: { id } });
+
+                expect(row).toHaveProperty('id', id);
+                expect(row).toHaveProperty('pathId');
             });
         });
 

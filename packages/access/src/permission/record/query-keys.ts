@@ -5,11 +5,27 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { isFilter, isFilters } from '@rapiq/core';
-import type { ICondition, IQuery } from '@rapiq/core';
+import {
+    Field,
+    Fields,
+    Query,
+    and,
+    isFilter,
+    isFilters,
+    isGroupedQuery,
+    or,
+} from '@rapiq/core';
+import { redactFieldConditions } from '@rapiq/adapter-memory';
+import type {
+    ICondition,
+    IField,
+    IQuery,
+    Schema,
+} from '@rapiq/core';
 import { BuiltInPolicyType, PolicyData } from '../../policy/index.ts';
 import { isPermissionError } from '../error/index.ts';
-import type { IPermissionEvaluator, PermissionCompileContext, PermissionCompileResult } from '../evaluator/index.ts';
+import type { IPermissionEvaluator, PermissionCompileContext } from '../evaluator/index.ts';
+import type { QueryFieldsOptions, QueryReach, QueryReachOptions } from './types.ts';
 
 function collectFilterKeys(node: ICondition, prefix: string, output: Set<string>): void {
     if (isFilter(node)) {
@@ -79,40 +95,262 @@ async function areQueryKeysReadable(
     return true;
 }
 
+function isMapField(name: string, options: QueryFieldsOptions): boolean {
+    const segments = name.split('.');
+
+    let current: Schema<any> | undefined = options.schema;
+
+    for (let i = 0; current && i < segments.length; i++) {
+        const segment = segments[i]!;
+
+        if (current.name && options.objects?.[current.name]?.includes(segment)) {
+            return true;
+        }
+
+        if (current.fields.allowed.includes(`${segment}.*`)) {
+            return i === segments.length - 1;
+        }
+
+        if (!current.hasRelationDeclaration(segment) || !options.registry) {
+            return false;
+        }
+
+        current = options.registry.get(current.mapSchema(segment));
+    }
+
+    return false;
+}
+
+/**
+ * Whether every field the query projects stands for one attribute name. A
+ * whole map (`attributes`) or an object column holds keys only its rows
+ * tell, and a grouped or undecoded query projects no field.
+ */
+function isQueryGateable(query: IQuery, options: QueryFieldsOptions): boolean {
+    if (!query.fields || query.fields.value.length === 0 || isGroupedQuery(query)) {
+        return false;
+    }
+
+    return query.fields.value.every((field) => field.internal || !isMapField(field.name, options));
+}
+
+function withAttributeNames(ctx: PermissionCompileContext, names: string[]): PermissionCompileContext {
+    const data = ctx.data ? ctx.data.clone() : new PolicyData();
+
+    data.set(BuiltInPolicyType.ATTRIBUTE_NAMES, names);
+
+    return { ...ctx, data };
+}
+
+/**
+ * The rows on which the actor may read the attribute `name`: `true` for
+ * every row it reaches, `false` for none, else their condition.
+ */
+async function compileFieldReach(
+    evaluator: IPermissionEvaluator,
+    ctx: PermissionCompileContext,
+    name: string,
+    ownership: ICondition | null,
+    open: string,
+): Promise<ICondition | boolean> {
+    const compiled = await evaluator.compile(withAttributeNames(ctx, [name]));
+
+    // no grant withholds the name: every row the actor reaches shows it
+    if (JSON.stringify(compiled) === open) {
+        return true;
+    }
+
+    switch (compiled.verdict) {
+        case 'allow':
+            return true;
+        case 'conditional':
+            return ownership ? or(ownership, compiled.condition) : compiled.condition;
+        case 'deny':
+            return ownership ?? false;
+        default:
+            // the reach of the rows lowered, so no name leaves one undecided
+            return ownership ?? false;
+    }
+}
+
+/**
+ * The query with every projected field narrowed to the rows the actor may
+ * read it on: a field no grant allows is left out (one the schema forces is
+ * fetched for the server alone, `internal`), one a grant allows for some
+ * rows carries their condition.
+ *
+ * Undefined when a field of a related row is not readable on every row: the
+ * condition of such a field is read against the related row, so the rows of
+ * the query it holds for can not be expressed on it.
+ */
+async function gateQueryFields(
+    query: IQuery,
+    evaluator: IPermissionEvaluator,
+    ctx: PermissionCompileContext,
+    ownership: ICondition | null,
+    schema: Schema<any>,
+): Promise<{ query: IQuery, hidden: string[] } | undefined> {
+    const fields: IField[] = [];
+    const hidden: string[] = [];
+
+    // the reach when no name is withheld, to tell the fields it holds for
+    const open = JSON.stringify(await evaluator.compile(withAttributeNames(ctx, [])));
+
+    for (const field of query.fields.value) {
+        if (field.internal) {
+            fields.push(field);
+
+            continue;
+        }
+
+        const reach = await compileFieldReach(evaluator, ctx, field.name, ownership, open);
+
+        if (reach === true) {
+            fields.push(field);
+        } else if (schema.hasRelationDeclaration(field.name.split('.')[0]!)) {
+            return undefined;
+        } else if (reach === false) {
+            hidden.push(field.name);
+
+            // a column the schema forces is still fetched, for the server alone
+            if (schema.fields.required.includes(field.name)) {
+                fields.push(new Field(field.name, field.operator, undefined, undefined, true));
+            }
+        } else {
+            fields.push(new Field(
+                field.name,
+                field.operator,
+                field.condition ? and(field.condition, reach) : reach,
+                field.nameSuffixCondition,
+            ));
+        }
+    }
+
+    return {
+        query: new Query({
+            fields: new Fields(fields),
+            filters: query.filters,
+            relations: query.relations,
+            pagination: query.pagination,
+            sorts: query.sorts,
+            groups: query.groups,
+            aggregates: query.aggregates,
+        }),
+        hidden,
+    };
+}
+
 /**
  * Compile the reach of a list read, given the query it serves.
  *
  * An attribute names policy is a predicate over the names a read asks for,
- * not over a row. With `attributeNames`, every name the response carries,
- * it is settled here together with the keys the query filters and sorts by
- * (the rows they select tell their value): a grant whose policy withholds a
- * name reaches no row, and what is left of the reach lowers like any other.
- * The list must be whole, since a names list decides alone.
+ * not over a row, so it leaves the reach undecided (`post`). With `fields`
+ * it is settled field by field instead ({@link gateQueryFields}): the
+ * policy then decides which fields a row shows, never whether the row is
+ * read, and the reach lowers like any other. The keys the query filters and
+ * sorts by still narrow the rows, since a match tells their value: a grant
+ * that withholds one reaches no row.
  *
- * Without it such a policy stays pending and the reach is decided per row
- * (`post`), unless no grant lets the actor read every key of the query:
- * the reach is `deny` then, as the rows of a page would all be dropped
- * while its total still counted them.
+ * Without `fields`, for a query whose fields do not name its keys (a whole
+ * map, a grouped query), when a field of a related row is withheld, or when
+ * another policy does not lower either, the reach stays `post` and the
+ * rows are checked one by one, unless no grant lets the actor read every key
+ * of the query: the reach is `deny` then, as every row of a page would be
+ * dropped while its total still counted them.
  */
 export async function compileQueryReach(
     query: IQuery,
     evaluator: IPermissionEvaluator,
     ctx: PermissionCompileContext,
-    options: { attributeNames?: string[] } = {},
-): Promise<PermissionCompileResult> {
-    if (options.attributeNames) {
-        const data = ctx.data ? ctx.data.clone() : new PolicyData();
-
-        data.set(BuiltInPolicyType.ATTRIBUTE_NAMES, [...new Set([...options.attributeNames, ...readQueryKeys(query)])]);
-
-        return evaluator.compile({ ...ctx, data });
-    }
-
+    options: QueryReachOptions = {},
+): Promise<QueryReach> {
     const compiled = await evaluator.compile(ctx);
 
-    if (compiled.verdict !== 'post' || await areQueryKeysReadable(query, evaluator, ctx)) {
-        return compiled;
+    // an attribute names policy never lowers, any other verdict holds none
+    if (compiled.verdict !== 'post') {
+        return {
+            ...compiled,
+            query,
+            gated: false,
+        };
     }
 
-    return { verdict: 'deny' };
+    if (options.fields && isQueryGateable(query, options.fields)) {
+        const reach = await evaluator.compile(withAttributeNames(ctx, readQueryKeys(query)));
+
+        // still `post`: another policy does not lower, and the check of a
+        // row reads the whole row, so the fields stay as they are
+        const gated = reach.verdict === 'post' ?
+            undefined :
+            await gateQueryFields(
+                query,
+                evaluator,
+                ctx,
+                options.ownership ?? null,
+                options.fields.schema,
+            );
+
+        if (gated) {
+            return {
+                ...reach,
+                ...gated,
+                gated: true,
+            };
+        }
+    }
+
+    if (await areQueryKeysReadable(query, evaluator, ctx)) {
+        return {
+            ...compiled,
+            query,
+            gated: false,
+        };
+    }
+
+    return {
+        verdict: 'deny',
+        query,
+        gated: false,
+    };
+}
+
+function removePath(value: unknown, segments: string[]): void {
+    if (Array.isArray(value)) {
+        for (const item of value) {
+            removePath(item, segments);
+        }
+
+        return;
+    }
+
+    if (typeof value !== 'object' || value === null) {
+        return;
+    }
+
+    const [head, ...rest] = segments;
+
+    if (rest.length === 0) {
+        Reflect.deleteProperty(value, head!);
+
+        return;
+    }
+
+    removePath(Reflect.get(value, head!), rest);
+}
+
+/**
+ * Apply the field verdicts of a gated reach to rows fetched without them
+ * (a record read checks the whole row first): removes, in place, what the
+ * actor may not read of each row.
+ */
+export function redactQueryReachFields(reach: QueryReach, rows: unknown[]): void {
+    if (!reach.gated) {
+        return;
+    }
+
+    for (const name of reach.hidden ?? []) {
+        removePath(rows, name.split('.'));
+    }
+
+    redactFieldConditions(reach.query.fields, rows);
 }

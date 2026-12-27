@@ -78,7 +78,7 @@ describe('core/entities/junction-owner/read', () => {
         const { data } = await read({}, actor);
 
         expect(data).toHaveLength(1);
-        expect(actor.permissionEvaluator.compileCalls).toEqual([expect.objectContaining({ name: NAMES, realmAttributeName: 'userRealmId' })]);
+        expect(actor.permissionEvaluator.compileCalls).toEqual([{ name: NAMES, realmAttributeName: 'userRealmId' }]);
         expect(actor.permissionEvaluator.evaluateOneOfCalls).toEqual([]);
         expect(lookups).toEqual([]);
     });

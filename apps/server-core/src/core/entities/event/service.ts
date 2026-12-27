@@ -46,8 +46,8 @@ import type {
     IEventService,
 } from './types.ts';
 import {
-    attributeNamesOf,
     decodeQuery,
+    gateFieldsOf,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenToSchema,
@@ -203,7 +203,7 @@ export class EventService extends AbstractEntityService implements IEventService
                 null,
             selfService: true,
             widen: widenToSchema(eventSchema),
-            attributeNames: attributeNamesOf(eventSchema),
+            fields: gateFieldsOf(eventSchema),
             retain: ['actorId', 'actorType'],
         });
     }
@@ -246,7 +246,7 @@ export class EventService extends AbstractEntityService implements IEventService
                 realm: entity.realmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, scope.query, eventSchema),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, scope.query),
                 },
             });
 

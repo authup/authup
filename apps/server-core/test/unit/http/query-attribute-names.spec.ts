@@ -5,9 +5,11 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { pickEntityAPI } from '@authup/core-http-kit';
-import { EntityType } from '@authup/core-kit';
+import { BuiltInPolicyType, RealmScope } from '@authup/access';
+import { Client as HTTPClient, pickEntityAPI } from '@authup/core-http-kit';
+import { EntityType, PermissionName } from '@authup/core-kit';
 import type { EntityTypeMap } from '@authup/core-kit';
 import { isObject } from '@authup/kit';
 import type { Schema } from '@rapiq/core';
@@ -18,13 +20,13 @@ import {
     expect,
     it,
 } from 'vitest';
+import { readDefaultFieldNames, schemaRegistry } from '../../../src/core/query/index.ts';
 import {
-    decodeQuery,
-    readDefaultFieldNames,
-    readQueryAttributeNames,
-    schemaRegistry,
-} from '../../../src/core/query/index.ts';
-import { ConsentEntity, IdentityProviderAccountEntity, UserAuthenticatorEntity } from '../../../src/adapters/database/domains/index.ts';
+    ConsentEntity,
+    EventEntity,
+    IdentityProviderAccountEntity,
+    UserAuthenticatorEntity,
+} from '../../../src/adapters/database/domains/index.ts';
 import { DatabaseInjectionKey } from '../../../src/app/modules/database/index.ts';
 import { createTestApplication } from '../../app/index.ts';
 import {
@@ -35,48 +37,20 @@ import {
     createFakeUser,
 } from '../../utils/index.ts';
 
-type Variant = {
-    label: string,
-    raw: Record<string, any>,
-    query: Record<string, any>,
-};
-
-function readVariants(schema: Schema<any>): Variant[] {
-    const variants: Variant[] = [{
-        label: 'unprojected',
-        raw: {},
-        query: {},
-    }];
+function readVariants(schema: Schema<any>): Record<string, any>[] {
+    const variants: Record<string, any>[] = [{}];
 
     for (const relation of schema.relations.allowed ?? []) {
-        variants.push({
-            label: `include ${relation}`,
-            raw: { include: relation },
-            query: { relations: [relation] },
-        });
+        variants.push({ relations: [relation] });
     }
 
     const defaults = readDefaultFieldNames(schema) ?? [];
 
-    if (defaults.length > 0) {
-        // a sparse read still answers the columns the schema forces
-        variants.push({
-            label: `fields ${defaults[0]}`,
-            raw: { fields: defaults[0] },
-            query: { fields: [defaults[0]] },
-        });
-    }
-
     for (const field of schema.fields.allowed) {
-        if (field.endsWith('.*') || defaults.includes(field)) {
-            continue;
+        if (!defaults.includes(field)) {
+            // a wildcard entry reads its whole map
+            variants.push({ fields: [`+${field.replace(/\.\*$/, '')}`] });
         }
-
-        variants.push({
-            label: `field ${field}`,
-            raw: { fields: `+${field}` },
-            query: { fields: [`+${field}`] },
-        });
     }
 
     return variants;
@@ -86,23 +60,23 @@ function readCertificate(name: string): string {
     return readFileSync(new URL(`../../data/certificates/${name}`, import.meta.url), 'utf8');
 }
 
-/** The keys a list answers on every row with `null` in place of a secret. */
-const BLANKED: Record<string, string[]> = {
-    [EntityType.KEY]: ['decryptionKey'],
-    [EntityType.USER_AUTHENTICATOR]: ['secret', 'codes'],
-};
+/** The lists anyone may read (the login surface): no grant decides their fields. */
+const PUBLIC: string[] = [EntityType.REALM, EntityType.IDENTITY_PROVIDER];
 
 /** The schemas no list of the client reads. */
 const UNLISTED: string[] = [EntityType.EVENT_REFERENCE];
 
+/** The one attribute name the reader of the suite may read. */
+const ALLOWED = 'id';
+
 /**
- * The keys a response row carries, the rows of a to-many relation included.
- * An absent relation (`realm: null`) carries none of its own.
+ * The keys under which a response holds a value, the rows of a relation
+ * included. A `null` tells nothing.
  */
-function readRowKeys(value: unknown, prefix: string, relations: string[], output: Set<string>): void {
+function readValueKeys(value: unknown, prefix: string, output: Set<string>): void {
     if (Array.isArray(value)) {
         for (const item of value) {
-            readRowKeys(item, prefix, relations, output);
+            readValueKeys(item, prefix, output);
         }
 
         return;
@@ -110,23 +84,77 @@ function readRowKeys(value: unknown, prefix: string, relations: string[], output
 
     if (isObject(value)) {
         for (const [key, value_] of Object.entries(value)) {
-            readRowKeys(value_, prefix ? `${prefix}.${key}` : key, relations, output);
+            readValueKeys(value_, prefix ? `${prefix}.${key}` : key, output);
         }
 
         return;
     }
 
-    if (value === null && relations.includes(prefix)) {
-        return;
+    if (value !== null && typeof value !== 'undefined') {
+        output.add(prefix);
     }
-
-    output.add(prefix);
 }
 
-describe('the attribute names of a query', () => {
+describe('the attribute names of a list read', () => {
     const suite = createTestApplication();
 
     let userId: string;
+    let eventId: string;
+    let readers: [string, HTTPClient, string][];
+
+    const read = (client: HTTPClient, name: string, query: Record<string, any>) => {
+        // the authenticators are listed below their user
+        if (name === EntityType.USER_AUTHENTICATOR) {
+            return client.userAuthenticator.getMany(userId, query);
+        }
+
+        // the event with a document, which a page of the newest events
+        // would not hold; by the one key every reader may filter by
+        return pickEntityAPI(client, name as keyof EntityTypeMap)!.getMany!(
+            name === EntityType.EVENT ? { ...query, filters: { id: eventId } } : query,
+        );
+    };
+
+    const listed = () => schemaRegistry.getAll()
+        .map((schema) => [`${schema.name}`, schema] as const)
+        .filter(([name]) => !UNLISTED.includes(name) && !PUBLIC.includes(name));
+
+    // a reader of every list, in every realm, under one attribute names policy
+    const createReader = async (policy: Record<string, any>): Promise<[HTTPClient, string]> => {
+        const { data: { id: policyId } } = await suite.client.policy.create({
+            name: `attribute-names-${randomUUID()}`,
+            type: BuiltInPolicyType.ATTRIBUTE_NAMES,
+            ...policy,
+        } as any);
+
+        const secret = randomUUID();
+        const { data: client } = await suite.client.client.create({
+            ...createFakeClient(),
+            authMethod: 'secret',
+            tokenBindingMethod: 'none',
+            secret,
+            secretHashed: false,
+            secretEncrypted: false,
+        });
+
+        for (const name of Object.values(PermissionName)) {
+            const { data: permission } = await suite.client.permission.getOne(name);
+
+            await suite.client.clientPermission.create({
+                clientId: client.id,
+                permissionId: permission.id,
+                realmScope: RealmScope.ANY,
+                policyId,
+            });
+        }
+
+        const token = await suite.client.token.createWithClientCredentials({ client_id: client.id, client_secret: secret });
+        const output = new HTTPClient({ baseURL: suite.baseURL });
+
+        output.setAuthorizationHeader({ type: 'Bearer', token: token.access_token });
+
+        return [output, client.id];
+    };
 
     beforeAll(async () => {
         await suite.setup();
@@ -181,6 +209,15 @@ describe('the attribute names of a query', () => {
         // rows no route creates on its own
         const dataSource = suite.container.resolve(DatabaseInjectionKey.DataSource);
 
+        ({ id: eventId } = await dataSource.getRepository(EventEntity).save({
+            scope: 'entity',
+            name: 'created',
+            refType: 'user',
+            refId: user.id,
+            realmId: user.realmId,
+            data: { changed: ['name'] },
+            expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+        } as any));
         await dataSource.getRepository(ConsentEntity).save({
             sub: user.id,
             subKind: 'user',
@@ -204,53 +241,69 @@ describe('the attribute names of a query', () => {
             providerId: provider.id,
             providerRealmId: provider.realmId,
         });
+
+        // every name under which a list answers a value, the keys of the
+        // stored documents and maps among them
+        const names = new Set<string>();
+
+        for (const [name, schema] of listed()) {
+            for (const query of readVariants(schema)) {
+                readValueKeys((await read(suite.client, name, query)).data, '', names);
+            }
+
+            // a column that holds no value yet may hold one later; one that
+            // holds a document is withheld by the keys of the document alone
+            for (const field of [...readDefaultFieldNames(schema) ?? [], ...schema.fields.allowed]) {
+                const isDocument = [...names].some((item) => item.startsWith(`${field}.`));
+
+                if (!isDocument) {
+                    names.add(field);
+                }
+            }
+        }
+
+        names.delete(ALLOWED);
+
+        readers = [
+            ['an allowlist', ...await createReader({ names: [ALLOWED] })],
+            ['a denylist', ...await createReader({ names: [...names], invert: true })],
+        ];
     });
 
     afterAll(async () => {
         await suite.teardown();
     });
 
-    // The reach of a list is compiled with these names, so a key a response
-    // carries without being among them would escape every attribute names
-    // policy.
+    // Whichever way a list settles an attribute names policy (field by
+    // field, or row by row), it never answers a value under a name the
+    // policy withholds: a key its query does not project, the keys of a
+    // stored document and of a map included.
     it.each(schemaRegistry.getAll().map((schema) => [`${schema.name}`, schema] as const))(
-        'should name every key a %s list answers',
+        'should answer a %s list with the allowed name alone',
         async (name, schema) => {
-            const api = pickEntityAPI(suite.client, name as keyof EntityTypeMap);
+            const isListed = listed().some(([item]) => item === name);
 
-            if (!api || !api.getMany) {
-                expect(UNLISTED).toContain(name);
-
+            if (!isListed) {
                 return;
             }
 
             let total = 0;
 
-            for (const variant of readVariants(schema)) {
-                const names = readQueryAttributeNames(await decodeQuery(variant.raw, { schema }), schema);
-                // the authenticators are listed below their user
-                const { data } = name === EntityType.USER_AUTHENTICATOR ?
-                    await suite.client.userAuthenticator.getMany(userId, variant.query) :
-                    await api.getMany(variant.query);
+            for (const query of readVariants(schema)) {
+                total += (await read(suite.client, name, query)).data.length;
 
-                total += data.length;
+                for (const [label, reader, readerId] of readers) {
+                    // the reader's own session, tokens and events are its to read
+                    const rows = (await read(reader, name, query)).data
+                        .filter((row: Record<string, any>) => ![row.sub, row.actorId, row.session?.sub].includes(readerId));
 
-                if (!names) {
-                    continue;
+                    const keys = new Set<string>();
+
+                    readValueKeys(rows, '', keys);
+                    keys.delete(ALLOWED);
+
+                    expect([...keys], `${name} ${JSON.stringify(query)} under ${label}`).toEqual([]);
                 }
-
-                const keys = new Set<string>();
-
-                readRowKeys(data, '', variant.query.relations ?? [], keys);
-
-                // a secret a list always blanks tells nothing
-                for (const key of BLANKED[name] ?? []) {
-                    expect(data.every((row: Record<string, any>) => row[key] === null), `${name}.${key}`).toBe(true);
-
-                    keys.delete(key);
-                }
-
-                expect([...keys].filter((key) => !names.includes(key)), `${name}, ${variant.label}`).toEqual([]);
             }
 
             // a list without a row would pass whatever it answers

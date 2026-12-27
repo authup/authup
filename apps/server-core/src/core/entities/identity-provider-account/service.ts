@@ -28,7 +28,7 @@ import type { EntityRepositoryFindManyResult } from 'repoly';
 import { eq, inArray, or } from '@rapiq/core';
 import {
     decodeQuery,
-    readQueryAttributeNames,
+    gateFieldsOf,
     readRequestAttributeNames,
     trimReachCheckFields,
     widenSparseRootProjection,
@@ -120,16 +120,16 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
         const compiled = await compileQueryReach(parsed, actor.permissionEvaluator, {
             name: PermissionName.IDENTITY_PROVIDER_ACCOUNT_READ,
             realmAttributeName: 'userRealmId',
-        }, { attributeNames: readQueryAttributeNames(parsed, identityProviderAccountSchema) });
+        }, { fields: gateFieldsOf(identityProviderAccountSchema), ownership: self });
 
         if (compiled.verdict !== 'post') {
-            let scoped = parsed;
+            let scoped = compiled.query;
 
             if (compiled.verdict === 'deny') {
-                scoped = appendQueryConditions(parsed, self ?? inArray('id', []));
+                scoped = appendQueryConditions(compiled.query, self ?? inArray('id', []));
             } else if (compiled.verdict === 'conditional') {
                 scoped = appendQueryConditions(
-                    parsed,
+                    compiled.query,
                     self ? or(self, compiled.condition) : compiled.condition,
                 );
             }
@@ -155,7 +155,7 @@ export class IdentityProviderAccountService extends AbstractEntityService implem
                 realm: entity.userRealmId,
                 data: {
                     [BuiltInPolicyType.ATTRIBUTES]: entity,
-                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened, identityProviderAccountSchema),
+                    [BuiltInPolicyType.ATTRIBUTE_NAMES]: readRequestAttributeNames(entity, widened),
                 },
             });
 

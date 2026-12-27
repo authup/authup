@@ -74,21 +74,17 @@ Users can be filtered by `email`, which is stored in lower case:
 `filter[email]=jane@example.com`, or `filter[email]=~@example.com` for a domain.
 The filter applies within the users the caller can read.
 
-An attribute names policy is judged by what a list read asks for: the fields
-it returns (the default fields when `fields` is absent, and the fields every
-read returns, such as `id` and `realmId`) and the keys of `filter` and `sort`.
-A permission whose policy withholds one of them grants no record for that
-read. The read then answers:
+An attribute names policy decides which fields a caller sees, not which
+records. A list read leaves a field the policy withholds out of each record,
+also when `fields` names it, and shows a field another permission of the
+caller allows on the records that permission reaches. Paging and `meta.total`
+stay exact.
 
-- the records another permission of the caller reaches, if there is one,
-- the caller's own records on a list that serves them without a permission
-  (sessions, session tokens, events, consents, linked accounts, and a user's
-  attributes),
-- otherwise no record, with a `meta.total` of `0`.
-
-A caller under such a policy therefore names the fields it may read in
-`fields`. The decision is made before the query runs, so paging and
-`meta.total` stay exact.
+A `filter` or `sort` key the policy withholds selects no record through that
+permission, since a match would tell its value. The read then answers the
+records another permission reaches, the caller's own records on a list that
+serves them without a permission (sessions, session tokens, events, consents,
+linked accounts, and a user's attributes), or none.
 
 ### Expression form
 
@@ -166,8 +162,10 @@ was not readable would be unusable for a caller whose permissions vary by row.
 maximum and has to page. The response's `meta.total` is the count before
 pagination, and it is exact wherever authorization can run as a `WHERE` clause.
 Where a policy cannot be expressed as one (a consensus of policies, a custom
-policy type, an attribute names policy on a read of the whole `attributes`
-map), the rows of a page are checked one by one and `meta.total` stays the count of candidate rows: an upper bound on what
+policy type), and for an attribute names policy on a read whose fields do not
+name every key (the whole `attributes` map, an event's `data`, a withheld field
+of an included relation, a list of policies, session tokens or consents), the
+rows of a page are checked one by one and `meta.total` stays the count of candidate rows: an upper bound on what
 the caller may read, on the same scale as `page[offset]`. A page may then hold
 fewer rows than the limit, or none, while later pages still hold rows, so page
 until `page[offset]` passes `meta.total`.

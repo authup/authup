@@ -101,9 +101,8 @@ describe('core/entities/role/service', () => {
             expect(evaluated).toHaveLength(1);
             expect(evaluated[0]).toHaveProperty('name', 'projected');
             expect(evaluated[0]).toHaveProperty('displayName', 'Projected');
-            // what the read asks for: the projection and the columns the schema forces
             expect([...data.get<string[]>(BuiltInPolicyType.ATTRIBUTE_NAMES)].sort())
-                .toEqual(['clientId', 'description', 'id', 'realmId']);
+                .toEqual(['description', 'id', 'realmId']);
 
             expect(result.data).toHaveLength(1);
             expect(Object.keys(result.data[0]!).sort()).toEqual(['description', 'id', 'realmId']);
@@ -118,7 +117,7 @@ describe('core/entities/role/service', () => {
             const data = actor.permissionEvaluator.evaluateOneOfCalls[0]!.data!;
 
             expect([...data.get<string[]>(BuiltInPolicyType.ATTRIBUTE_NAMES)].sort())
-                .toEqual([...readDefaultFieldNames(roleSchema)!].sort());
+                .toEqual(Object.keys(role).sort());
             expect(result.data[0]).toEqual(role);
         });
 
