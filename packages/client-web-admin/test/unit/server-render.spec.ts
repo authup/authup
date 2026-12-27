@@ -179,10 +179,9 @@ describe('server render', () => {
         ['/admin/trust-anchors/u1', ['href="/admin/trust-anchors"', 'Alpha Record</h1>']],
         ['/admin/trust-anchors', ['href="/admin/trust-anchors/add"']],
         ['/admin/trust-anchors/add', ['href="/admin/trust-anchors"', '<form']],
-        // the path heading carries a badge slot after the name
         ['/admin/paths', ['href="/admin/paths/add"']],
         ['/admin/paths/add', ['href="/admin/paths"', '<form']],
-        ['/admin/paths/u1', ['href="/admin/paths"', 'Alpha Record <!---->']],
+        ['/admin/paths/u1', ['href="/admin/paths"', 'Alpha Record</h1>']],
         ...[
             ['roles', '<form'],
             ['keys', '<form'],
@@ -225,8 +224,11 @@ describe('server render', () => {
             })])),
         });
 
+        // without the placeholders Vue leaves for slots and `v-if`
+        const markup = html.replace(/\s*<!--.*?-->/gs, '');
+
         for (const part of expected) {
-            expect(html).toContain(part);
+            expect(markup).toContain(part);
         }
     });
 });

@@ -142,4 +142,33 @@ describe('sections of a host', () => {
         await vi.waitFor(() => expect(wrapper.text()).toContain(`invoices of ${USER}`));
         expect(wrapper.findAll('a').find((item) => item.text() === 'Billing')?.attributes('href')).toBe(`/${name}/${USER}/billing`);
     });
+
+    it.each([
+        'events',
+        'paths',
+        'sessions',
+    ])('names %s by the label and icon the host gave it', async (name) => {
+        const mountPage = (path: string) => mountAdminPage(path, {
+            sections: [{
+                ...findAdminSection(adminSections, name)!,
+                label: 'Archive',
+                icon: 'fa6-solid:box',
+            }],
+            handlers: {
+                [`GET /${name}/${USER}`]: () => ({ data: { id: USER, name: 'ada' }, meta: {} }),
+                '*': () => ({ data: [], meta: { total: 0 } }),
+            },
+        });
+
+        const collection = await mountPage(`/${name}`);
+
+        await vi.waitFor(() => expect(collection.wrapper.find('h1').text()).toBe('Archive'));
+        expect(collection.wrapper.find('h1 v-c-icon-stub').attributes('name')).toBe('fa6-solid:box');
+        collection.wrapper.unmount();
+
+        const record = await mountPage(`/${name}/${USER}`);
+
+        await vi.waitFor(() => expect(record.wrapper.find('h1 v-c-icon-stub').attributes('name')).toBe('fa6-solid:box'));
+        record.wrapper.unmount();
+    });
 });

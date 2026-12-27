@@ -6,7 +6,7 @@
  */
 
 import { PermissionEvaluator } from '@authup/access';
-import { ARolesView } from '@authup/client-web-components';
+import { APathsView, ARolesView, ASessionsView } from '@authup/client-web-components';
 import { VCBreadcrumb } from '@vuecs/navigation';
 import {
     afterEach,
@@ -65,6 +65,33 @@ describe('src/pages/CollectionShell.vue', () => {
         wrapper.findComponent(RolesList).vm.$emit('failed', new Error('broken'));
 
         await vi.waitFor(() => expect(show).toHaveBeenLastCalledWith(expect.objectContaining({ variant: 'warning' })));
+
+        wrapper.unmount();
+    });
+
+    it('names a deleted folder by its full path', async () => {
+        const { wrapper } = await mountAdminPage('/paths', { handlers: { '*': () => ({ data: [], meta: { total: 0 } }) } });
+
+        await vi.waitFor(() => expect(wrapper.findComponent(APathsView).exists()).toBe(true), WAIT);
+        wrapper.findComponent(APathsView).vm.$emit('deleted', {
+            id: 'p1',
+            name: 'lab',
+            path: 'staff/lab',
+        });
+
+        await vi.waitFor(() => expect(show).toHaveBeenCalledWith({
+            variant: 'success',
+            body: expect.stringContaining('staff/lab'),
+        }));
+
+        wrapper.unmount();
+    });
+
+    it('offers no add action in a section without an add page', async () => {
+        const { wrapper } = await mountAdminPage('/sessions', { handlers: { '*': () => ({ data: [], meta: { total: 0 } }) } });
+
+        await vi.waitFor(() => expect(wrapper.findComponent(ASessionsView).exists()).toBe(true), WAIT);
+        expect(wrapper.find('a[href="/sessions/add"]').exists()).toBe(false);
 
         wrapper.unmount();
     });
