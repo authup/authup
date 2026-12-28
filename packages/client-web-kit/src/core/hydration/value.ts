@@ -63,6 +63,13 @@ export function useHydratedValue<T>(ctx: HydratedValueContext<T>) : void {
         return;
     }
 
+    // Vue scopes the `useId()` ids below a component by whether it registered
+    // this hook, so the browser registers it too (it never runs there), or
+    // the ids of the markup and of the first render differ (#4232)
+    if (getCurrentInstance()) {
+        onServerPrefetch(() => undefined);
+    }
+
     const value = store.get<T>(ctx.key);
 
     if (typeof value !== 'undefined') {

@@ -174,8 +174,8 @@ describe('src/http/controllers/entities/event (stats)', () => {
         expect(meta.bucket).toEqual('day');
         expect(meta.enabled).toBe(true);
         expect(meta.from).toMatch(DAY_BUCKET);
-        expect(new Date(meta.to).getTime()).toBeLessThanOrEqual(Date.now());
-        expect(new Date(meta.from).getTime()).toBeLessThan(new Date(meta.to).getTime());
+        expect(new Date(meta.to!).getTime()).toBeLessThanOrEqual(Date.now());
+        expect(new Date(meta.from!).getTime()).toBeLessThan(new Date(meta.to!).getTime());
 
         expect(data.length).toBeGreaterThan(0);
 
@@ -183,7 +183,7 @@ describe('src/http/controllers/entities/event (stats)', () => {
             expect(row.createdAt).toMatch(DAY_BUCKET);
             expect(row.count).toBeTypeOf('number');
             expect(row.count).toBeGreaterThan(0);
-            expect(new Date(row.createdAt).getTime()).toBeGreaterThanOrEqual(new Date(meta.from).getTime());
+            expect(new Date(row.createdAt!).getTime()).toBeGreaterThanOrEqual(new Date(meta.from!).getTime());
         }
 
         expect(countOf(data, EventName.LOGIN)).toBeGreaterThanOrEqual(3);
@@ -354,7 +354,7 @@ describe('src/http/controllers/entities/event (stats)', () => {
         expect(meta.to).toEqual(to.toISOString());
 
         for (const row of data) {
-            expect(new Date(row.createdAt).getTime()).toBeLessThan(to.getTime());
+            expect(new Date(row.createdAt!).getTime()).toBeLessThan(to.getTime());
         }
     });
 

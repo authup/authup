@@ -74,7 +74,7 @@ export const roleSchema = defineSchema<Role>({
         validate: createRelationsReadGate(schemaMapping),
     },
     sorts: { allowed: ['id', 'name', 'updatedAt', 'createdAt'], indexed: false },
-    groups: { functions: { bucket: { allowed: ['createdAt'] } } },
+    groups: { allowed: ['builtIn'], functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },
     schemaMapping,

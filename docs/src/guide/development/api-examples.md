@@ -54,15 +54,27 @@ console's dashboard and the activity boxes above each list read them. A statisti
 grouped read in the [query language](api-query-language.md): the rows to count are
 selected with the same `filter` vocabulary the collection read takes, `group` groups
 them and `aggregate` measures each group, and the caller is gated exactly like the
-collection read. Three rules apply on top:
+collection read. At least one group is required. For counts over time, three rules
+apply on top:
 
 - the first group is `bucket(createdAt,<unit>)`, the unit `hour`, `day` or `month`;
 - the filter carries a lower bound on `createdAt` (an upper bound is optional, the
   window otherwise ends now);
 - the window spans at most 744 buckets (31 days of hours, two years of days).
 
-Buckets are UTC. After the bucket, events may group by `scope`, `name` and `refType`;
-the other collections count per bucket only. `count` is the one aggregate.
+Buckets are UTC. `count` is the one aggregate. After the bucket, or
+[without one](#count-the-current-state), a collection may group by these columns:
+
+| Collection | Groups |
+|---|---|
+| `clients` | `active`, `builtIn` |
+| `events` | `scope`, `name`, `refType` |
+| `identity-providers` | `protocol`, `enabled` |
+| `keys` | `type`, `use`, `status` |
+| `permissions`, `policies`, `realms`, `roles`, `scopes` | `builtIn` |
+| `sessions` | `subKind` |
+| `trust-anchors` | `enabled` |
+| `users` | `active` |
 
 ```shell
 curl -G 'http://localhost:3000/events/@stats' \
@@ -128,6 +140,41 @@ reader's day counts include it while its hour counts do not.
     }
 }
 ```
+
+### Count the current state
+
+Leave the bucket out to count the rows as they are now. No bound on `createdAt` is
+needed:
+
+```shell
+curl -G 'http://localhost:3000/events/@stats' \
+  --data-urlencode 'group=scope' \
+  --data-urlencode 'aggregate=count' \
+  -H 'Authorization: Bearer ***'
+```
+
+```json
+{
+    "data": [
+        { "scope": "entity", "count": 120 },
+        { "scope": "oauth2", "count": 45 }
+    ],
+    "meta": {
+        "total": 165,
+        "schema": {}
+    }
+}
+```
+
+The rows carry no `createdAt` and `meta` no `from`, `to` and `bucket`. `total` is the sum
+of the rows. A row without a value is counted in a group of its own, under `null`. A range
+on `createdAt` is a filter like any other, so `total` respects it.
+
+Events are counted as far as they are still stored, never from the daily rollups. A range
+on `createdAt` that starts or ends before the first day of the retention is refused:
+`meta.retentionDays`, or `meta.entityRetentionDays` when the filter carries
+`scope=entity`. A read across all scopes therefore holds the `entity` events of the last
+`meta.entityRetentionDays` only.
 
 ## GET Record
 

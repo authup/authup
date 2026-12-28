@@ -5,7 +5,28 @@ Entries are grouped by release, newest first. Routine changes (features, fixes) 
 [changelog](https://github.com/authup/authup/blob/master/CHANGELOG.md); anything listed here
 either requires operator action or deliberately changes behavior.
 
-## Next release (after v1.0.0-beta.82)
+## Next release (after v1.0.0-beta.83)
+
+### `usePermissionCheck` denies a realm passed as `undefined`
+
+**Breaking** for applications built on `@authup/client-web-kit`. A check such as
+`usePermissionCheck(() => ({ name, realm: record.value?.realmId }))` skipped the
+realm while `realm` was `undefined`, so an action could be shown that the server
+refuses. It now denies until the realm is known. A check without a `realm` key
+and `realm: null` (a record without a realm) behave as before.
+
+**Action required:** leave the `realm` key out where no record is meant.
+
+### The time bucket of a statistic is optional
+
+`GET /<collection>/@stats` also groups without `bucket(createdAt,...)` and then
+counts the rows as they are now. Requests with a bucket are answered as before.
+
+**Action required:** TypeScript code reading `EntityStatsRow.createdAt` or
+`EntityStatsMeta.from`, `to` and `bucket` of `@authup/core-http-kit` must handle
+`undefined`, since these are optional now.
+
+## v1.0.0-beta.83 (was: next release after v1.0.0-beta.82)
 
 ### The password grant respects a client's access policy
 

@@ -25,6 +25,7 @@ import type {
     StatsWindow,
 } from './types.ts';
 import {
+    hasBucket,
     isPastRawHorizon,
     readRecordQuery,
     resolveStatsWindow,
@@ -101,7 +102,12 @@ export class EntityStatsService<
         // without `global`), not of the identity, so two requests by one
         // identity can lower to different queries and one must never read
         // the other's answer
-        const split = splitWindowConditions(parsed, dateColumn);
+        // without a bucket there is no window to split off: a range on the
+        // date column is a filter like any other
+        const bucketed = hasBucket(parsed);
+        const split = bucketed ?
+            splitWindowConditions(parsed, dateColumn) :
+            { query: parsed, window: [] };
         const gate = this.definition.scope ?
             await this.definition.scope(split.query, actor) :
             undefined;
@@ -121,7 +127,9 @@ export class EntityStatsService<
 
         const now = new Date();
         const rawHorizonDays = this.definition.rawHorizonDays?.(scoped);
-        const window = resolveStatsWindow(scoped, {
+        // without a bucket only the caller's own range is held to the
+        // horizon, never one the gate narrowed to
+        const window = resolveStatsWindow(bucketed ? scoped : parsed, {
             dateColumn,
             now,
             rawHorizonDays,
@@ -129,23 +137,24 @@ export class EntityStatsService<
 
         // an open window ends at the read instant, appended after the cache
         // key is taken below, since it moves with every request
-        const bound = (query: IQuery) => (window.upperBound ?
+        const bound = (query: IQuery) => (!window || window.upperBound ?
             query :
             appendQueryConditions(query, lt(dateColumn, window.to)));
 
         // routed by the query's shape after the gate: a reach lowered onto
         // a column the rollup did not store (an actor's own actorId) reads
-        // raw rows, whatever the caller asked for
-        let translated = this.translate(scoped, window, now);
+        // raw rows, whatever the caller asked for. A read without a window
+        // counts the rows that are stored, never the rollups
+        let translated = window ? this.translate(scoped, window, now) : undefined;
 
         // a reach ORed with the ownership term (actorId, not stored) splits:
         // the reach from the rollups, the actor's own rows outside it raw,
         // which only raw events hold, so that half is bounded by the raw
         // retention by nature
         let own: IQuery | undefined;
-        let routable = this.isRoutable(scoped);
+        let routable = !!window && this.isRoutable(scoped);
 
-        if (!routable && gate?.reach && gate.ownership) {
+        if (window && !routable && gate?.reach && gate.ownership) {
             const reached = appendQueryConditions(base, gate.reach);
 
             routable = this.isRoutable(reached);
@@ -156,7 +165,7 @@ export class EntityStatsService<
             }
         }
 
-        if (!translated && window.unit !== 'hour' && isPastRawHorizon(window, rawHorizonDays, now)) {
+        if (window && !translated && window.unit !== 'hour' && isPastRawHorizon(window, rawHorizonDays, now)) {
             throw new ValidationError(`This filter reaches back past ${rawHorizonDays} days; rollups cannot answer it.`);
         }
 
@@ -195,9 +204,9 @@ export class EntityStatsService<
         const merged = new Map<string, Record<string, unknown>>();
 
         for (const row of [...rows, ...ownRows]) {
-            const normalized = {
+            const normalized: Record<string, unknown> = {
                 ...row,
-                [dateColumn]: new Date(row[dateColumn] as string).toISOString(),
+                ...(window ? { [dateColumn]: new Date(row[dateColumn] as string).toISOString() } : {}),
             };
             const { count, ...group } = normalized;
             const id = JSON.stringify(Object.entries(group).sort(([a], [b]) => a.localeCompare(b)));
@@ -214,9 +223,11 @@ export class EntityStatsService<
         const result = {
             data: merged.values().toArray(),
             meta: {
-                from: window.from,
-                to: window.to,
-                bucket: window.unit,
+                ...(window ? {
+                    from: window.from,
+                    to: window.to,
+                    bucket: window.unit,
+                } : {}),
                 total,
                 ...extra,
             },

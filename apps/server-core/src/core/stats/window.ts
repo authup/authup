@@ -34,6 +34,12 @@ export function readConjuncts(condition: ICondition): ICondition[] {
     return [condition];
 }
 
+function readLeaves(condition: ICondition): ICondition[] {
+    return isFilters(condition) ?
+        condition.value.flatMap((child) => readLeaves(child)) :
+        [condition];
+}
+
 function isRangeCondition(condition: ICondition, field: string, operators: string[]): boolean {
     return isFilter(condition) &&
         condition.field === field &&
@@ -77,21 +83,63 @@ function advance(input: Date, unit: StatsWindow['unit']): Date {
     return date;
 }
 
+function isBeforeRawHorizon(
+    date: Date,
+    unit: StatsWindow['unit'],
+    horizonDays: number | undefined,
+    now: Date,
+): boolean {
+    if (!horizonDays || horizonDays <= 0) {
+        return false;
+    }
+
+    return date < snap(new Date(now.getTime() - (horizonDays * DAY_IN_MS)), unit);
+}
+
 /**
- * The window of a decoded grouped query, after authup's four rules: the
- * first group buckets the date column, a top-level lower bound on it
- * exists, the window spans at most `STATS_MAX_BUCKETS` buckets, and an
- * hour bucket stays inside the raw horizon. Each refusal is a
+ * Whether a grouped query counts over time, rather than the rows as they are.
+ */
+export function hasBucket(query: IQuery): boolean {
+    return (query.groups?.value ?? []).some((group) => group.lowering?.fn === 'bucket');
+}
+
+/**
+ * The window of a decoded grouped query, after authup's rules: the first
+ * group buckets the date column, a top-level lower bound on it exists, the
+ * window spans at most `STATS_MAX_BUCKETS` buckets, and an hour bucket
+ * stays inside the raw horizon. A query without a bucket has no window; a
+ * range on the date column past the raw horizon is refused there too, since
+ * the pruned rows would silently be missing. Each refusal is a
  * ValidationError naming the rule.
  */
-export function resolveStatsWindow(query: IQuery, options: StatsWindowOptions): StatsWindow {
-    const { dateColumn, now } = options;
+export function resolveStatsWindow(query: IQuery, options: StatsWindowOptions): StatsWindow | undefined {
+    const {
+        dateColumn,
+        now,
+        rawHorizonDays,
+    } = options;
 
     const [group] = query.groups?.value ?? [];
-    const unit = group?.lowering?.args[0];
+
+    if (!group) {
+        throw new ValidationError('At least one group is required.');
+    }
+
+    if (!hasBucket(query)) {
+        const bounds = readBound(readLeaves(query.filters), dateColumn, [...LOWER_BOUND_OPERATORS, ...UPPER_BOUND_OPERATORS]);
+
+        const isPastHorizon = bounds.some((date) => isBeforeRawHorizon(date, 'day', rawHorizonDays, now));
+
+        if (isPastHorizon) {
+            throw new ValidationError(`The filter reaches back past ${rawHorizonDays} days, which is how long the counted rows are kept.`);
+        }
+
+        return undefined;
+    }
+
+    const unit = group.lowering?.args[0];
 
     if (
-        !group ||
         group.lowering?.fn !== 'bucket' ||
         group.lowering.field !== dateColumn ||
         !isBucketUnit(unit)
@@ -123,8 +171,6 @@ export function resolveStatsWindow(query: IQuery, options: StatsWindowOptions): 
         }
     }
 
-    const { rawHorizonDays } = options;
-
     if (
         unit === 'hour' &&
         rawHorizonDays &&
@@ -151,13 +197,9 @@ export function resolveStatsWindow(query: IQuery, options: StatsWindowOptions): 
  * of that month, so a month window is held to the horizon's day.
  */
 export function isPastRawHorizon(window: StatsWindow, horizonDays: number | undefined, now: Date): boolean {
-    if (!horizonDays || horizonDays <= 0) {
-        return false;
-    }
-
     const unit = window.unit === 'month' ? 'day' : window.unit;
 
-    return new Date(window.from) < snap(new Date(now.getTime() - (horizonDays * DAY_IN_MS)), unit);
+    return isBeforeRawHorizon(new Date(window.from), unit, horizonDays, now);
 }
 
 function isWindowCondition(condition: ICondition, dateColumn: string): boolean {

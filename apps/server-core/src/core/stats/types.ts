@@ -68,8 +68,9 @@ export type EntityStatsDefinition = {
     dateColumn?: string,
     /**
      * How far back raw rows reach for the (gated) query, in days: an hour
-     * read past it, and a day or month read the rollups do not answer,
-     * are refused. Absent or 0 means never pruned.
+     * read past it, a day or month read the rollups do not answer, and a
+     * date range of a read without a bucket, are refused. Absent or 0 means
+     * never pruned.
      */
     rawHorizonDays?: (query: IQuery) => number,
     /**
@@ -136,9 +137,10 @@ export interface IEntityStatsService<
      * Grouped counts over a window plus the window-independent total. The
      * query's `filter`, `group` and `aggregate` decode through the entity
      * schema; the first group buckets the date column and the filter bounds
-     * it from below. Gated exactly like the list, except that a reach which
-     * does not lower counts the actor's own rows only. Served from the cache
-     * within its ttl.
+     * it from below. Without a bucket the stored rows are counted as they
+     * are now, and the total is their sum. Gated exactly like the list,
+     * except that a reach which does not lower counts the actor's own rows
+     * only. Served from the cache within its ttl.
      */
     getMany(
         query: Record<string, any>,

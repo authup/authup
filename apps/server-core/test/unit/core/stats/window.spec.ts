@@ -17,6 +17,7 @@ import {
     eq,
     gte,
     lt,
+    not,
     or,
 } from '@rapiq/core';
 import { isValidationError } from '@authup/errors';
@@ -75,7 +76,7 @@ function resolve(filter: ICondition | undefined, groups: Group[], rawHorizonDays
         dateColumn: 'createdAt',
         now: NOW,
         rawHorizonDays,
-    });
+    })!;
 }
 
 function ago(ms: number): string {
@@ -99,12 +100,38 @@ const RULE_1 = 'The first group must be bucket(createdAt, hour|day|month).';
 const RULE_2 = 'The filter must carry a lower bound on createdAt.';
 
 describe('resolveStatsWindow', () => {
-    it('requires the first group to bucket the date column', () => {
+    it('requires a group', () => {
+        expectRefusal(() => resolve(gte('createdAt', ago(DAY_IN_MS)), []), 'At least one group is required.');
+    });
+
+    it('requires a bucket to be the first group and to read the date column', () => {
         const lower = gte('createdAt', ago(DAY_IN_MS));
 
-        expectRefusal(() => resolve(lower, []), RULE_1);
-        expectRefusal(() => resolve(lower, [column('scope')]), RULE_1);
+        expectRefusal(() => resolve(lower, [column('scope'), bucket('createdAt', 'day')]), RULE_1);
         expectRefusal(() => resolve(lower, [bucket('updatedAt', 'day')]), RULE_1);
+    });
+
+    it('has no window without a bucket', () => {
+        expect(resolve(undefined, [column('scope')])).toBeUndefined();
+        expect(resolve(gte('createdAt', ago(DAY_IN_MS)), [column('scope')])).toBeUndefined();
+    });
+
+    it('refuses a date range past the raw horizon without a bucket', () => {
+        const groups = [column('scope')];
+        const message = 'The filter reaches back past 7 days, which is how long the counted rows are kept.';
+
+        expectRefusal(() => resolve(gte('createdAt', ago(8 * DAY_IN_MS)), groups, 7), message);
+        expectRefusal(() => resolve(lt('createdAt', ago(8 * DAY_IN_MS)), groups, 7), message);
+
+        const nested = or(gte('createdAt', ago(8 * DAY_IN_MS)), eq('scope', 'entity'));
+
+        expectRefusal(() => resolve(nested, groups, 7), message);
+        expectRefusal(() => resolve(not(gte('createdAt', ago(8 * DAY_IN_MS))), groups, 7), message);
+
+        // the horizon day itself is tolerated, as in a day window
+        expect(resolve(gte('createdAt', ago(7 * DAY_IN_MS)), groups, 7)).toBeUndefined();
+        expect(resolve(lt('createdAt', ago(DAY_IN_MS)), groups, 7)).toBeUndefined();
+        expect(resolve(gte('createdAt', ago(8 * DAY_IN_MS)), groups, 0)).toBeUndefined();
     });
 
     it('requires a top-level lower bound on the date column', () => {

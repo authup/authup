@@ -184,8 +184,9 @@ GET /events/@stats?filter[createdAt]=>=2026-09-01T00:00:00.000Z&group=bucket(cre
 ```
 
 `bucket(<column>,hour|day|month)` truncates a timestamp onto the UTC start of
-its bucket. On a statistic the first group must be that bucket over `createdAt`
-and the filter must bound `createdAt` from below; the rest is in
+its bucket. A statistic that uses it must put it first, over `createdAt`, and
+bound `createdAt` from below in the filter. Without a bucket the statistic
+counts the rows as they are now; the rest is in
 [GET Statistics](./api-examples.md#get-statistics). A collection read ignores
 both parameters.
 

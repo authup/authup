@@ -135,7 +135,49 @@ describe('src/http/controllers/entities/* (@stats)', () => {
         const { status, body } = await read('/users/@stats?granularity=day&days=30');
 
         expect(status).toEqual(400);
-        expect((body as unknown as { message: string }).message).toMatch(/^The first group must be bucket\(createdAt/);
+        expect((body as unknown as { message: string }).message).toEqual('At least one group is required.');
+    });
+
+    it.each([
+        ['clients', 'active'],
+        ['clients', 'builtIn'],
+        ['events', 'scope'],
+        ['identity-providers', 'enabled'],
+        ['identity-providers', 'protocol'],
+        ['keys', 'status'],
+        ['keys', 'type'],
+        ['keys', 'use'],
+        ['permissions', 'builtIn'],
+        ['policies', 'builtIn'],
+        ['realms', 'builtIn'],
+        ['roles', 'builtIn'],
+        ['scopes', 'builtIn'],
+        ['sessions', 'subKind'],
+        ['trust-anchors', 'enabled'],
+        ['users', 'active'],
+    ])('counts %s per %s without a bucket', async (collection, group) => {
+        const { status, body } = await read(`/${collection}/@stats?group=${group}&aggregate=count`);
+
+        expect(status).toEqual(200);
+        expect(body.data.reduce((sum, row) => sum + row.count, 0)).toEqual(body.meta.total);
+        expect(body.meta.bucket).toBeUndefined();
+    });
+
+    it('answers a grouped boolean as a boolean', async () => {
+        // a realm of its own: a total is cached, and other specs count theirs
+        const { data: realm } = await suite.client.realm.create(createFakeRealm());
+
+        await suite.client.user.create(createFakeUser({ realmId: realm.id, active: true }));
+        await suite.client.user.create(createFakeUser({ realmId: realm.id, active: false }));
+
+        const { body } = await read(`/users/@stats?filter[realmId]=${realm.id}&group=active&aggregate=count`);
+
+        expect(body.meta.total).toEqual(2);
+        expect(body.data).toHaveLength(2);
+        expect(body.data).toEqual(expect.arrayContaining([
+            { active: true, count: 1 },
+            { active: false, count: 1 },
+        ]));
     });
 
     it('counts users created in the window, and every one of them in the total', async () => {

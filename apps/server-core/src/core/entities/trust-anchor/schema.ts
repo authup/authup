@@ -52,7 +52,7 @@ export const trustAnchorSchema = defineSchema<TrustAnchor>({
     },
     relations: { allowed: ['realm'], validate: createRelationsReadGate(schemaMapping) },
     sorts: { allowed: ['id', 'name', 'enabled', 'createdAt', 'updatedAt'], indexed: false },
-    groups: { functions: { bucket: { allowed: ['createdAt'] } } },
+    groups: { allowed: ['enabled'], functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },
     schemaMapping,

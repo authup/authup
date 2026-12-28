@@ -20,6 +20,9 @@ Cross-entity statistics would get a root `GET /stats/<name>`; none exists.
   `executeGrouped` (`applyGroupedQuery`). Dialect bucket expressions, UTC day
   edges and the to-many `EXISTS` filter are the adapter's, not authup's. What
   may be grouped and counted is the entity SCHEMA's `groups` / `aggregates`.
+  Only a closed set (enum, boolean) the list also filters by may be a group:
+  no page limits the rows. The adapter casts a grouped boolean, which mysql and
+  sqlite answer as 0/1.
   Definitions are wired in `createStatsService` (the cache lives in a module
   the database module does not depend on). Adding an entity = the two schema
   blocks, a definition and a `@stats` method on its controller.
@@ -37,13 +40,18 @@ Cross-entity statistics would get a root `GET /stats/<name>`; none exists.
   `@DQuerySchema(<type>, 'stats')`. No `pagination` is decoded on purpose: a
   default page would silently truncate the series.
 - **Window rules** (`resolveStatsWindow`, `core/stats/window.ts`), each a
-  named 400: the first group is `bucket(<dateColumn>, hour|day|month)`; the
-  filter has a TOP-LEVEL `gte`/`gt` on the date column; at most
-  `STATS_MAX_BUCKETS` (744) buckets; an hour bucket stays inside the raw
+  named 400: at least one group; a bucket is the first one, as
+  `bucket(<dateColumn>, hour|day|month)`; with a bucket the filter has a
+  TOP-LEVEL `gte`/`gt` on the date column, the window holds at most
+  `STATS_MAX_BUCKETS` (744) buckets, and an hour bucket stays inside the raw
   horizon. The lower bound is snapped to its bucket start; the upper bound is
   the caller's `lt`/`lte` or the read instant. A route realm
   (`/realms/:realmId/...`) is appended as a condition, which makes some
   statistics narrower than their list (accepted: narrower cannot disclose).
+- **Without a bucket there is no window.** A date range is a plain filter the
+  gate sees, and `meta.total` is the sum of the rows. The read counts what is
+  stored, so it never uses the rollups, and a date bound of the caller past the raw
+  horizon (nested ones included) is refused, else the count would be silently short.
 - **`meta.total`** drops the caller's window (its TOP-LEVEL date-column
   ranges; one nested in an `or` stays) BEFORE the gate, so a gate's range
   stays. Cached under that query alone, so a new window or unit reuses it.

@@ -76,7 +76,7 @@ const STATS_ARGS = {
     filter: QUERY_ARGS.filter,
     group: {
         type: 'string',
-        description: 'The groups, first a bucket over the date column: bucket(createdAt,day),name.',
+        description: 'The groups the schema of the entity allows. Put bucket(createdAt,day) first to count per day.',
     },
     aggregate: {
         type: 'string',
