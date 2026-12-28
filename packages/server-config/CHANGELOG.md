@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.0.0-beta.83](https://github.com/authup/authup/compare/v1.0.0-beta.82...v1.0.0-beta.83) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* judge an update by its changed fields and fix the release review findings ([#4220](https://github.com/authup/authup/issues/4220))
+* **access:** judge each name under an inverted composite policy ([#4218](https://github.com/authup/authup/issues/4218))
+
+### Features
+
+* adopt confinity 3.0.0 features ([#4173](https://github.com/authup/authup/issues/4173)) ([b04cbc8](https://github.com/authup/authup/commit/b04cbc81bf21612ce0a19cc014fb3af937320d72)), refs [#4171](https://github.com/authup/authup/issues/4171)
+* **server-core:** name the relation a refused foreign key belongs to ([#4225](https://github.com/authup/authup/issues/4225)) ([8b5d96b](https://github.com/authup/authup/commit/8b5d96b237e51a81c8b51ffa8ddf4e1a51da4d44))
+
+
+### Bug Fixes
+
+* **access:** judge each name under an inverted composite policy ([#4218](https://github.com/authup/authup/issues/4218)) ([b28a719](https://github.com/authup/authup/commit/b28a7190a50d3c5f5046269328d327430efeb85f))
+* **deps:** bump all dependencies to their latest version ([#4221](https://github.com/authup/authup/issues/4221)) ([3cb4329](https://github.com/authup/authup/commit/3cb432913d9efe20bfe0cfe5369307033281a0e7))
+* **deps:** bump the minorandpatch group with 2 updates ([#4203](https://github.com/authup/authup/issues/4203)) ([fc1426a](https://github.com/authup/authup/commit/fc1426ae352bd64641953fd36bdd544c49246f29))
+* judge an update by its changed fields and fix the release review findings ([#4220](https://github.com/authup/authup/issues/4220)) ([7be62c6](https://github.com/authup/authup/commit/7be62c6f2f56982885d6320d804d403015393b27))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/core-kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+
 ## [1.0.0-beta.82](https://github.com/authup/authup/compare/v1.0.0-beta.81...v1.0.0-beta.82) (2026-12-21)
 
 

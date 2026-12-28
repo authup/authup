@@ -1,5 +1,43 @@
 # Change Log
 
+## [1.0.0-beta.83](https://github.com/authup/authup/compare/v1.0.0-beta.82...v1.0.0-beta.83) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* a policy on a user or role grant is evaluated against the user or role on /user-attributes and /role-attributes, with the attribute under attributes, instead of against the attribute row.
+
+### Features
+
+* adopt confinity 3.0.0 features ([#4173](https://github.com/authup/authup/issues/4173)) ([b04cbc8](https://github.com/authup/authup/commit/b04cbc81bf21612ce0a19cc014fb3af937320d72)), refs [#4171](https://github.com/authup/authup/issues/4171)
+
+
+### Bug Fixes
+
+* **deps:** bump all dependencies to their latest version ([#4221](https://github.com/authup/authup/issues/4221)) ([3cb4329](https://github.com/authup/authup/commit/3cb432913d9efe20bfe0cfe5369307033281a0e7))
+* **deps:** bump the minorandpatch group across 1 directory with 14 updates ([#4194](https://github.com/authup/authup/issues/4194)) ([2e995ef](https://github.com/authup/authup/commit/2e995ef644c5248f8748f4c3112423c14e95fed5))
+* **deps:** bump the minorandpatch group with 2 updates ([#4203](https://github.com/authup/authup/issues/4203)) ([fc1426a](https://github.com/authup/authup/commit/fc1426ae352bd64641953fd36bdd544c49246f29))
+* judge custom attributes on their owner and close smaller hardening gaps ([#4209](https://github.com/authup/authup/issues/4209)) ([1acb074](https://github.com/authup/authup/commit/1acb074f939cf582fef14c9f379fa207fbfe3167))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/core-http-kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/core-kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/errors bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/server-account-console bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/server-admin-console bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/server-auth-console bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/server-config bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/server-console-kit bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/server-core bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+    * @authup/specs bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+  * devDependencies
+    * @authup/client-auth-console bumped from ^1.0.0-beta.82 to ^1.0.0-beta.83
+
 ## [1.0.0-beta.82](https://github.com/authup/authup/compare/v1.0.0-beta.81...v1.0.0-beta.82) (2026-12-21)
 
 
