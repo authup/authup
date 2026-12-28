@@ -164,20 +164,20 @@ describe('src/http/controllers/entities/* (@stats)', () => {
     });
 
     it('answers a grouped boolean as a boolean', async () => {
-        await suite.client.user.create(createFakeUser({ realmId, active: false }));
+        // a realm of its own: a total is cached, and other specs count theirs
+        const { data: realm } = await suite.client.realm.create(createFakeRealm());
 
-        const { body } = await read(`/users/@stats?filter[realmId]=${realmId}&group=active&aggregate=count`);
+        await suite.client.user.create(createFakeUser({ realmId: realm.id, active: true }));
+        await suite.client.user.create(createFakeUser({ realmId: realm.id, active: false }));
 
+        const { body } = await read(`/users/@stats?filter[realmId]=${realm.id}&group=active&aggregate=count`);
+
+        expect(body.meta.total).toEqual(2);
         expect(body.data).toHaveLength(2);
         expect(body.data).toEqual(expect.arrayContaining([
-            { active: true, count: 2 },
+            { active: true, count: 1 },
             { active: false, count: 1 },
         ]));
-
-        // the specs below count the two active users of this realm
-        const { data: inactive } = await suite.client.user.getMany({ filters: { realmId, active: false } });
-
-        await suite.client.user.delete(inactive[0].id);
     });
 
     it('counts users created in the window, and every one of them in the total', async () => {
