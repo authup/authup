@@ -277,11 +277,11 @@ marks each query-capable method, a runtime no-op that trapi reads.
   filter-decoding route.
 
 **The trapi handler** is an inline preset in `trapi.config.ts`
-(`querySchemaHandler`, extends `@routup/decorators/preset`). The preset is
-extended by a path resolved from server-core (`import.meta.resolve`): a bare
-name is resolved from `@trapi/core`'s own location, which misses or loads
-another copy whenever npm nests `@routup/decorators` under server-core, and
-`@DStatus` then silently documents 200. The handler resolves the name via
+(`querySchemaHandler`, extends `@routup/decorators/preset`). trapi looks the
+preset up from the working directory first, so run the generate from
+`apps/server-core` (`build:swagger` does): elsewhere it may load another copy
+of `@routup/decorators`, and an older one silently documents 200 for
+`@DStatus`. The handler resolves the name via
 `schemaRegistry.getOrFail` (`EntityType` is wider than the registry) and
 throws on an unfoldable argument (`requireString`, naming argument index and
 location), a missing one, an unknown shape or an unknown schema, failing the

@@ -16,7 +16,6 @@
  * `test/unit/http/openapi-coverage.spec.ts`.
  */
 
-import { fileURLToPath } from 'node:url';
 import { Parameter as RapiqParameter } from '@rapiq/core';
 import type { Parameter, Response, SchemaDescription } from '@trapi/core';
 import { defineConfig } from '@trapi/cli';
@@ -372,15 +371,6 @@ const FILTER_REJECTED_RESPONSE : Response = {
 };
 
 /**
- * The decorators preset, resolved from this package. Named bare, `@trapi/core`
- * resolves it from its OWN location, the workspace root, so wherever npm
- * nests `@routup/decorators` under this package the generate either cannot
- * find it or loads another copy, which silently drops what a newer preset
- * handles (`@DStatus`).
- */
-const DECORATORS_PRESET = fileURLToPath(import.meta.resolve('@routup/decorators/preset'));
-
-/**
  * Carries the `@DQuerySchema` marker (`src/adapters/http/decorators/`) onto
  * the emitted operation: the `x-query-schema` extension a reader follows into
  * the registry map, and the query parameters that vocabulary allows.
@@ -443,7 +433,7 @@ export default defineConfig({
         entryPoint: 'src/adapters/http/controllers/**/*.ts',
         preset: {
             name: 'authup',
-            extends: [DECORATORS_PRESET],
+            extends: ['@routup/decorators/preset'],
             methods: [querySchemaHandler],
         },
         tsconfig: 'tsconfig.json',
