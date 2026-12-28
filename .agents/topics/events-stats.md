@@ -50,8 +50,8 @@ Cross-entity statistics would get a root `GET /stats/<name>`; none exists.
   statistics narrower than their list (accepted: narrower cannot disclose).
 - **Without a bucket there is no window.** A date range is a plain filter the
   gate sees, and `meta.total` is the sum of the rows. The read counts what is
-  stored, so it never uses the rollups, and a top-level date bound past the raw
-  horizon is refused, else the count would be silently short.
+  stored, so it never uses the rollups, and a date bound of the caller past the raw
+  horizon (nested ones included) is refused, else the count would be silently short.
 - **`meta.total`** drops the caller's window (its TOP-LEVEL date-column
   ranges; one nested in an `or` stays) BEFORE the gate, so a gate's range
   stays. Cached under that query alone, so a new window or unit reuses it.

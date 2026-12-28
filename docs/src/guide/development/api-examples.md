@@ -170,9 +170,11 @@ The rows carry no `createdAt` and `meta` no `from`, `to` and `bucket`. `total` i
 of the rows. A row without a value is counted in a group of its own, under `null`. A range
 on `createdAt` is a filter like any other, so `total` respects it.
 
-Events are counted as far as they are still stored (`meta.retentionDays`,
-`meta.entityRetentionDays`), never from the daily rollups. A range on `createdAt` that
-reaches past the retention is refused.
+Events are counted as far as they are still stored, never from the daily rollups. A range
+on `createdAt` that starts or ends before the first day of the retention is refused:
+`meta.retentionDays`, or `meta.entityRetentionDays` when the filter carries
+`scope=entity`. A read across all scopes therefore holds the `entity` events of the last
+`meta.entityRetentionDays` only.
 
 ## GET Record
 

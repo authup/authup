@@ -34,6 +34,12 @@ export function readConjuncts(condition: ICondition): ICondition[] {
     return [condition];
 }
 
+function readLeaves(condition: ICondition): ICondition[] {
+    return isFilters(condition) ?
+        condition.value.flatMap((child) => readLeaves(child)) :
+        [condition];
+}
+
 function isRangeCondition(condition: ICondition, field: string, operators: string[]): boolean {
     return isFilter(condition) &&
         condition.field === field &&
@@ -119,10 +125,8 @@ export function resolveStatsWindow(query: IQuery, options: StatsWindowOptions): 
         throw new ValidationError('At least one group is required.');
     }
 
-    const conjuncts = readConjuncts(query.filters);
-
     if (!hasBucket(query)) {
-        const bounds = readBound(conjuncts, dateColumn, [...LOWER_BOUND_OPERATORS, ...UPPER_BOUND_OPERATORS]);
+        const bounds = readBound(readLeaves(query.filters), dateColumn, [...LOWER_BOUND_OPERATORS, ...UPPER_BOUND_OPERATORS]);
 
         const isPastHorizon = bounds.some((date) => isBeforeRawHorizon(date, 'day', rawHorizonDays, now));
 
@@ -143,6 +147,7 @@ export function resolveStatsWindow(query: IQuery, options: StatsWindowOptions): 
         throw new ValidationError(`The first group must be bucket(${dateColumn}, hour|day|month).`);
     }
 
+    const conjuncts = readConjuncts(query.filters);
     const lowerBounds = readBound(conjuncts, dateColumn, LOWER_BOUND_OPERATORS);
 
     if (lowerBounds.length === 0) {

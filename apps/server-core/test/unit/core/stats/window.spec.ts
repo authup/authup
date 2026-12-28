@@ -17,6 +17,7 @@ import {
     eq,
     gte,
     lt,
+    not,
     or,
 } from '@rapiq/core';
 import { isValidationError } from '@authup/errors';
@@ -121,6 +122,11 @@ describe('resolveStatsWindow', () => {
 
         expectRefusal(() => resolve(gte('createdAt', ago(8 * DAY_IN_MS)), groups, 7), message);
         expectRefusal(() => resolve(lt('createdAt', ago(8 * DAY_IN_MS)), groups, 7), message);
+
+        const nested = or(gte('createdAt', ago(8 * DAY_IN_MS)), eq('scope', 'entity'));
+
+        expectRefusal(() => resolve(nested, groups, 7), message);
+        expectRefusal(() => resolve(not(gte('createdAt', ago(8 * DAY_IN_MS))), groups, 7), message);
 
         // the horizon day itself is tolerated, as in a day window
         expect(resolve(gte('createdAt', ago(7 * DAY_IN_MS)), groups, 7)).toBeUndefined();
