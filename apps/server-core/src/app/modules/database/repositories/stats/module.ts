@@ -39,7 +39,25 @@ export class EntityStatsRepositoryAdapter<T extends ObjectLiteral> implements IE
         const qb = this.repository.createQueryBuilder(this.alias);
         const { normalize } = applyGroupedQuery(qb, query);
 
-        return normalize(await qb.getRawMany());
+        const rows = normalize(await qb.getRawMany());
+
+        // mysql and sqlite store a boolean as a number, which a raw read
+        // answers as is
+        const booleans = (query.groups?.value ?? [])
+            .map((group) => group.key)
+            .filter((key) => {
+                const type = this.repository.metadata.findColumnWithPropertyName(key)?.type;
+
+                return type === Boolean || type === 'boolean';
+            });
+
+        for (const row of rows) {
+            for (const key of booleans) {
+                row[key] = row[key] === null ? null : Boolean(row[key]);
+            }
+        }
+
+        return rows;
     }
 
     async count(query: IQuery): Promise<number> {

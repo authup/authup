@@ -76,7 +76,7 @@ const STATS_ARGS = {
     filter: QUERY_ARGS.filter,
     group: {
         type: 'string',
-        description: 'The groups, first a bucket over the date column: bucket(createdAt,day),name.',
+        description: 'The groups: name counts the current rows, bucket(createdAt,day),name counts per day.',
     },
     aggregate: {
         type: 'string',

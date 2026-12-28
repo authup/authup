@@ -19,8 +19,13 @@ export type EventStatsRank = {
  * window end, so a chart renders an empty bucket as a zero rather than a gap.
  */
 export function buildBucketAxis(meta: Pick<EventStatsMeta, 'from' | 'to' | 'bucket'>): string[] {
-    const end = new Date(meta.to).getTime();
     const axis: string[] = [];
+
+    if (!meta.from || !meta.to) {
+        return axis;
+    }
+
+    const end = new Date(meta.to).getTime();
 
     for (const at = new Date(meta.from); at.getTime() <= end;) {
         axis.push(at.toISOString());
@@ -46,6 +51,10 @@ export function alignStats(data: Pick<EntityStatsRow, 'createdAt' | 'count'>[], 
     const byBucket = new Map<string, number>();
 
     for (const row of data) {
+        if (!row.createdAt) {
+            continue;
+        }
+
         byBucket.set(row.createdAt, (byBucket.get(row.createdAt) ?? 0) + row.count);
     }
 

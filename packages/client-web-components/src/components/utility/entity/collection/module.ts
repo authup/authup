@@ -616,6 +616,12 @@ function create<
             return;
         }
 
+        // never runs in the browser, but the `useId()` ids below this
+        // component depend on the hook being registered on both sides (#4232)
+        if (hydration && handoff) {
+            onServerPrefetch(() => undefined);
+        }
+
         if (adopted) {
             return;
         }

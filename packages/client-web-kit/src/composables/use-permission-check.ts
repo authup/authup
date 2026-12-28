@@ -15,9 +15,10 @@ import { createPermissionCheckerReactiveFn, createPermissionCheckerReactiveState
  * (ids, not names).
  *
  * To check against one record, pass its realm as `realm` (`null` for a
- * realm-less record): the verdict then holds only where the grant reaches
- * that realm, as the server decides a write to the record. A realm other
- * than the session's own is asked of the server and memoized per session.
+ * realm-less record; a key holding `undefined` denies, the realm being
+ * unknown): the verdict then holds only where the grant reaches that realm,
+ * as the server decides a write to the record. A realm other than the
+ * session's own is asked of the server and memoized per session.
  *
  * Pass a getter for a reactive context (a `realmId` read from the store or
  * a prop): the check re-evaluates when the getter's dependencies change.

@@ -125,7 +125,7 @@ export type StatsWindowCoverage = {
  * `enabled`) and the plain entity reads fit the same composable.
  */
 export type EntityStatsResponseLike = {
-    data: { createdAt: string, count: number }[],
+    data: { createdAt?: string, count: number }[],
     meta: EntityStatsMeta,
 };
 

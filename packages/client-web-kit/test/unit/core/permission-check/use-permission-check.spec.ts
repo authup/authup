@@ -161,6 +161,15 @@ describe('composables/use-permission-check', () => {
             expect(seen[0]?.data?.get(BuiltInPolicyType.REALM_MATCH)).toBeNull();
         });
 
+        it('should deny a realm passed as undefined', async () => {
+            const { result, seen } = mountWithRealm({ name: 'user_update', realm: undefined });
+
+            await flushPromises();
+
+            expect(result().value).toBe(false);
+            expect(seen).toHaveLength(0);
+        });
+
         it('should leave the caller\'s policy data untouched', async () => {
             const data = new PolicyData({ attributes: { name: 'x' } });
             const { result, seen } = mountWithRealm({

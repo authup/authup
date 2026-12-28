@@ -102,7 +102,7 @@ export const userSchema = defineSchema<User>({
         validate: createRelationsReadGate(schemaMapping),
     },
     sorts: { allowed: ['id', 'name', 'displayName', 'createdAt', 'updatedAt'], indexed: false },
-    groups: { functions: { bucket: { allowed: ['createdAt'] } } },
+    groups: { allowed: ['active'], functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },
     schemaMapping,

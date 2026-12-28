@@ -13,7 +13,7 @@ Reads are more than a list and a record per entity:
 | Find rows by any indexed column, a relation or a custom attribute, with nested `and` / `or` | `filter` | [Query Language](./api-query-language#filter) |
 | Get related records in the same response | `include` | [Query Language](./api-query-language#include) |
 | Return only some columns, sorted and paged | `fields`, `sort`, `page` | [Query Language](./api-query-language#the-five-parameters) |
-| Count rows per hour, day or month | `GET /<collection>/@stats` | [Statistics](./api-examples#get-statistics) |
+| Count rows per hour, day or month, or by their current state | `GET /<collection>/@stats` | [Statistics](./api-examples#get-statistics) |
 | Ask which keys an entity accepts | `GET /<collection>/@schema` | [Discovering the vocabulary](./api-query-language#discovering-the-vocabulary) |
 | Process every entity change, also after downtime | `GET /events/@feed` | [Entity Change Feed](./event-feed) |
 | React to a change immediately | Redis pub/sub, socket.io | [Live Events](./live-events) |

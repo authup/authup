@@ -254,6 +254,81 @@ describe('EntityStatsService', () => {
         });
     });
 
+    it('counts the stored rows per group without a bucket', async () => {
+        seed({ createdAt: '2020-01-01T00:00:00.000Z' });
+        seed();
+        seed({
+            scope: EventScope.ENTITY,
+            name: EventName.CREATED,
+            refType: 'user',
+        });
+
+        const { data, meta } = await service.getMany({ group: 'scope', aggregate: 'count' }, allowed());
+
+        expect(data).toHaveLength(2);
+        expect(data).toEqual(expect.arrayContaining([
+            { scope: EventScope.OAUTH2, count: 2 },
+            { scope: EventScope.ENTITY, count: 1 },
+        ]));
+        expect(meta.total).toEqual(3);
+        expect(meta).not.toHaveProperty('from');
+        expect(meta).not.toHaveProperty('to');
+        expect(meta).not.toHaveProperty('bucket');
+        expect(repository.countCalls).toHaveLength(0);
+    });
+
+    it('answers a null value as a group of its own without a bucket', async () => {
+        seed({ refType: null });
+        seed({ refType: 'user' });
+
+        const { data } = await service.getMany({ group: 'refType', aggregate: 'count' }, allowed());
+
+        expect(data).toHaveLength(2);
+        expect(data).toEqual(expect.arrayContaining([
+            { refType: null, count: 1 },
+            { refType: 'user', count: 1 },
+        ]));
+    });
+
+    it('reads a date range as a plain filter without a bucket', async () => {
+        seed();
+        seed({ createdAt: new Date(Date.now() - (40 * DAY_IN_MS)).toISOString() });
+
+        const { data, meta } = await service.getMany({ ...wire(), group: 'scope' }, allowed());
+
+        expect(data).toEqual([{ scope: EventScope.OAUTH2, count: 1 }]);
+        expect(meta.total).toEqual(1);
+    });
+
+    it('refuses only the range of the caller past the raw horizon without a bucket', async () => {
+        const horizon = new EntityStatsService({
+            definition: defineEventStats(repository, { rawHorizonDays: 7 }),
+            cache,
+        });
+        const past = new Date(Date.now() - (30 * DAY_IN_MS)).toISOString();
+        const actor = makeActor({ allow: true, identity: false });
+
+        evaluatorOf(actor).setCompileResult({ verdict: 'conditional', condition: gte('createdAt', past) });
+        seed();
+
+        const { data } = await horizon.getMany({ group: 'scope', aggregate: 'count' }, actor);
+
+        expect(data).toEqual([{ scope: EventScope.OAUTH2, count: 1 }]);
+
+        await expect(horizon.getMany({ ...wire({ from: past }), group: 'scope' }, actor))
+            .rejects.toSatisfy(isValidationError);
+    });
+
+    it('gates a read without a bucket like any other', async () => {
+        seed();
+        seed({ actorId: userId });
+
+        const { data, meta } = await service.getMany({ group: 'scope', aggregate: 'count' }, makeActor({ allow: false }));
+
+        expect(data).toEqual([{ scope: EventScope.OAUTH2, count: 1 }]);
+        expect(meta.total).toEqual(1);
+    });
+
     it('buckets by hour when asked to', async () => {
         seed();
         seed({ createdAt: new Date(Date.now() - (2 * HOUR_IN_MS)).toISOString() });
@@ -865,6 +940,14 @@ describe('EntityStatsService routing onto the rollups', () => {
             name: 'created',
             count: 3,
         }]);
+    });
+
+    it('answers a read without a bucket from raw events', async () => {
+        const { meta } = await service.getMany({ group: 'scope', aggregate: 'count' }, allowed());
+
+        expect(repository.aggregateCalls).toHaveLength(1);
+        expect(rollups.aggregateCalls).toHaveLength(0);
+        expect(meta.aggregateFrom).toBeNull();
     });
 
     it('answers an hour read from raw events', async () => {

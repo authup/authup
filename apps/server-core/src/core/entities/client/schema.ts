@@ -167,7 +167,7 @@ export const clientSchema = defineSchema<Client>({
     },
     relations: { allowed: ['realm', 'accessPolicy', 'path'], validate: createRelationsReadGate(schemaMapping) },
     sorts: { allowed: ['id', 'name', 'createdAt', 'updatedAt'], indexed: false },
-    groups: { functions: { bucket: { allowed: ['createdAt'] } } },
+    groups: { allowed: ['active', 'builtIn'], functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },
     schemaMapping,

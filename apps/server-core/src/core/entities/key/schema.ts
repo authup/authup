@@ -85,7 +85,7 @@ export const keySchema = defineSchema<Key>({
         ],
         indexed: false,
     },
-    groups: { functions: { bucket: { allowed: ['createdAt'] } } },
+    groups: { allowed: ['type', 'use', 'status'], functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },
     schemaMapping,

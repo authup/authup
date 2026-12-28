@@ -7,6 +7,7 @@
 
 import type { IdentityPolicyData } from '@authup/access';
 import { BuiltInPolicyType, PolicyData } from '@authup/access';
+import { hasOwnProperty } from '@authup/kit';
 import {
     onMounted,
     onUnmounted,
@@ -26,6 +27,14 @@ import type {
 } from './types.ts';
 
 /**
+ * Whether the caller names a record realm it does not have: the record is
+ * not loaded yet, or a policy withholds its `realmId`.
+ */
+function isRealmUnknown(ctx: PermissionCheckContext) : boolean {
+    return hasOwnProperty(ctx, 'realm') && typeof ctx.realm === 'undefined';
+}
+
+/**
  * Identity of a permission question, or undefined when it cannot be keyed.
  *
  * The actor is part of the key. A verdict is only ever a seed for the first
@@ -38,7 +47,7 @@ function buildPermissionHydrationKey(
     ctx: PermissionCheckContext,
     identity: { userId?: string | null, realmId?: string | null },
 ) : string | undefined {
-    if (ctx.data) {
+    if (ctx.data || isRealmUnknown(ctx)) {
         return undefined;
     }
 
@@ -118,7 +127,13 @@ export function createPermissionCheckerReactiveStateFn(
                 }
             }
 
-            const { realm, ...evaluationContext } : PermissionCheckContext = resolveContext();
+            const context = resolveContext();
+
+            if (isRealmUnknown(context)) {
+                return false;
+            }
+
+            const { realm, ...evaluationContext } : PermissionCheckContext = context;
 
             let input = evaluationContext.data || new PolicyData();
 

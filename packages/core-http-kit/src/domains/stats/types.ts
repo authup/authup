@@ -14,9 +14,10 @@ export type StatsBucketUnit = 'hour' | 'day' | 'month';
 
 /**
  * A statistics read in rapiq's own vocabulary: the rows to count
- * (`filters`, which must carry a lower bound on the date column), the
- * grouping (`groups`, first a `bucket(<dateColumn>, <unit>)`) and the
- * measures (`aggregates`, `count` only).
+ * (`filters`), the grouping (`groups`, at least one) and the measures
+ * (`aggregates`, `count` only). Counts over time put a
+ * `bucket(<dateColumn>, <unit>)` first and bound the date column from below
+ * in `filters`; without a bucket the read counts the rows as they are now.
  */
 export type EntityStatsQuery<T extends ObjectLiteral = ObjectLiteral> = Pick<
     QueryBuildInput<T>,
@@ -24,29 +25,31 @@ export type EntityStatsQuery<T extends ObjectLiteral = ObjectLiteral> = Pick<
 >;
 
 /**
- * One grouped row, keyed by column: the bucket start under the date column,
- * the values of the other groups, and the count.
+ * One grouped row, keyed by column: the bucket start under the date column
+ * (absent without a bucket), the values of the other groups, and the count.
  */
 export type EntityStatsRow<G extends Record<string, any> = Record<string, unknown>> = G & {
     /**
-     * The bucket start, an ISO instant in UTC.
+     * The bucket start, an ISO instant in UTC. Absent without a bucket.
      */
-    createdAt: string,
+    createdAt?: string,
     count: number,
 };
 
 export type EntityStatsMeta = {
     /**
      * The window start: the lower bound, snapped onto a bucket start.
+     * Absent without a bucket, like `to` and `bucket`.
      */
-    from: string,
+    from?: string,
     /**
      * The window end: the upper bound, else the instant of the read.
      */
-    to: string,
-    bucket: StatsBucketUnit,
+    to?: string,
+    bucket?: StatsBucketUnit,
     /**
-     * Rows the filter admits without its top-level window conditions.
+     * Rows the filter admits without its top-level window conditions;
+     * without a bucket, the sum of the rows.
      */
     total: number,
     /**

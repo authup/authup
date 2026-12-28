@@ -50,7 +50,7 @@ export const realmSchema = defineSchema<Realm>({
     },
     relations: { allowed: [] },
     sorts: { allowed: ['id', 'name', 'createdAt', 'updatedAt'], indexed: false },
-    groups: { functions: { bucket: { allowed: ['createdAt'] } } },
+    groups: { allowed: ['builtIn'], functions: { bucket: { allowed: ['createdAt'] } } },
     aggregates: { functions: { count: {} } },
     pagination: { maxLimit: 50 },
 });

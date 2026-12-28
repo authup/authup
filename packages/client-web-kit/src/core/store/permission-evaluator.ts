@@ -58,8 +58,9 @@ export class StorePermissionEvaluator implements IPermissionEvaluator {
     }
 
     /**
-     * Without `realms` (the name-only view), a resource realm other than the
-     * session's own and `null` denies, as the inner evaluator decides.
+     * Without `realms`, the inner evaluator decides a resource realm alone.
+     * The name-only view knows no reach, so it allows a held name in every
+     * realm; the server stays the enforcement point.
      */
     setEvaluator(evaluator: IPermissionEvaluator, realms?: StorePermissionEvaluatorRealms) : void {
         this.inner = evaluator;

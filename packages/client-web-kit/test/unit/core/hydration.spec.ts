@@ -89,6 +89,24 @@ describe('hydration handoff (client)', () => {
         expect(wrapper.text()).toEqual('allowed');
     });
 
+    it('seeds no recorded verdict for a realm passed as undefined', () => {
+        const hydration = createFakeHydrationStore({
+            [PERMISSION_KEY]: true,
+            '["authup:permission","","","user_update","","",null]': true,
+        });
+        const unknown = defineComponent({
+            setup() {
+                const allowed = usePermissionCheck({ name: PermissionName.USER_UPDATE, realm: undefined });
+
+                return () => h('span', allowed.value ? 'allowed' : 'denied');
+            },
+        });
+
+        const { wrapper } = mountKitComponent(unknown, {}, {}, { hydrationStore: hydration.store });
+
+        expect(wrapper.text()).toEqual('denied');
+    });
+
     it('keeps failing closed when no verdict was recorded', async () => {
         const hydration = createFakeHydrationStore();
 
