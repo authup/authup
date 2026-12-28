@@ -102,6 +102,11 @@ jobs:
             -   name: Publish
                 if: steps.flags.outputs.should_publish == 'true'
                 uses: tada5hi/monoship@v2.4.0
+                with:
+                    # Trusted publishing can not move a dist-tag afterwards, so a beta is
+                    # published as latest right away. Drop this once stable v1.0.0 ships,
+                    # or the next prerelease becomes the default install.
+                    tag: latest
 
             -   uses: tada5hi/craneship@v4
                 if: steps.flags.outputs.should_publish == 'true'
