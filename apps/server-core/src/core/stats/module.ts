@@ -197,7 +197,7 @@ export class EntityStatsService<
                 rollup.repository.aggregate(translated).then((output) => output.map((row) => rollup.translateRow(row))) :
                 this.definition.repository.aggregate(bound(scoped)),
             own ? this.definition.repository.aggregate(bound(own)) : [],
-            window ? this.countTotal(prefix, readRecordQuery(unwindowed)) : undefined,
+            this.countTotal(prefix, readRecordQuery(unwindowed)),
             this.definition.meta ? this.definition.meta({ routable }) : {},
         ]);
 
@@ -220,16 +220,15 @@ export class EntityStatsService<
             }
         }
 
-        const data = merged.values().toArray();
         const result = {
-            data,
+            data: merged.values().toArray(),
             meta: {
                 ...(window ? {
                     from: window.from,
                     to: window.to,
                     bucket: window.unit,
                 } : {}),
-                total: total ?? data.reduce((sum, row) => sum + Number(row.count), 0),
+                total,
                 ...extra,
             },
         } as EntityStatsResult<G, M>;

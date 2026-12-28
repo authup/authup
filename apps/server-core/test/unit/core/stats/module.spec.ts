@@ -274,7 +274,16 @@ describe('EntityStatsService', () => {
         expect(meta).not.toHaveProperty('from');
         expect(meta).not.toHaveProperty('to');
         expect(meta).not.toHaveProperty('bucket');
-        expect(repository.countCalls).toHaveLength(0);
+    });
+
+    it('reports the total without an aggregate too', async () => {
+        seed();
+        seed();
+
+        const { data, meta } = await service.getMany({ group: 'scope' }, allowed());
+
+        expect(data).toEqual([{ scope: EventScope.OAUTH2 }]);
+        expect(meta.total).toEqual(2);
     });
 
     it('answers a null value as a group of its own without a bucket', async () => {
