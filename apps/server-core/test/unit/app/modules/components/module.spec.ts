@@ -7,6 +7,7 @@
 
 import type { ICache, Logger } from '@authup/server-kit';
 import { createNoopLogger } from '@authup/server-kit';
+import type { IContainer } from 'eldin';
 import { Container } from 'eldin';
 import type { DataSource } from 'typeorm';
 import {
@@ -119,6 +120,31 @@ describe('app/modules/components', () => {
 
         await vi.advanceTimersByTimeAsync(180_000);
         expect(findMock).toHaveBeenCalledTimes(4);
+    });
+
+    it('should report a component that fails to stop', async () => {
+        const { container } = createContext(await normalizeConfig({ eventLogEnabled: false }));
+
+        const reason = new Error('stop failed');
+        const module = new class extends ComponentsModule {
+            override async setup(container: IContainer) {
+                await super.setup(container);
+
+                const { component } = this.registry[0]!;
+                const stop = component.stop.bind(component);
+
+                component.stop = async () => {
+                    await stop();
+
+                    throw reason;
+                };
+            }
+        }();
+
+        await module.setup(container);
+        await flushMicrotasks();
+
+        await expect(module.teardown(container)).rejects.toMatchObject({ errors: [reason] });
     });
 
     it('should register no components when they are disabled by config', async () => {

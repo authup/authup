@@ -11,7 +11,7 @@ import { isUUID } from '@authup/kit';
 import type { Repository } from 'typeorm';
 import { EntityManager, LessThan } from 'typeorm';
 import { fetchMany } from '@repoly/typeorm';
-import { applyQuery } from '../query.ts';
+import { applyPageQuery } from '../query.ts';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import type {
     EventCountRecentFilter,
@@ -104,7 +104,7 @@ export class EventRepositoryAdapter implements IEventRepository {
     ): Promise<EntityRepositoryFindManyResult<Event>> {
         const qb = this.repository.createQueryBuilder('event');
 
-        const { pagination, complete } = applyQuery(qb, query);
+        const { pagination, complete } = applyPageQuery(qb, query);
 
         if (options.owner) {
             // mandatory constraint — not overridable by a rapiq filter

@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { ErrorCode, httpStatusFromCode } from '@authup/errors';
+import { ErrorCode, httpStatusFromCode, serializeError } from '@authup/errors';
 import { NotFoundError } from '@ebec/http';
 import type { Response as HapicResponse, RequestOptions } from 'hapic';
 import { createClientError, isClientErrorDueTimeout } from 'hapic';
@@ -127,6 +127,16 @@ describe('src/utils/error', () => {
 
             expect(error.code).toEqual(code);
             expect(error.message).toEqual(input.message);
+        });
+
+        it('should name the field of a refused value', () => {
+            const error = sanitizeError(new EntityValidationError({
+                message: 'The value is too long.',
+                property: 'displayName',
+            }));
+
+            expect(error.code).toEqual(ErrorCode.BAD_REQUEST);
+            expect(serializeError(error).issues).toMatchObject([{ path: ['displayName'], message: 'The value is too long.' }]);
         });
 
         it('should name the relation of a violated foreign key', () => {

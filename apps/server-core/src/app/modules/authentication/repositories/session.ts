@@ -15,7 +15,7 @@ import { JWTError } from '@authup/specs';
 import type { Repository } from 'typeorm';
 import { LessThan } from 'typeorm';
 import { fetchMany } from '@repoly/typeorm';
-import { applyQuery } from '../../database/repositories/query.ts';
+import { applyPageQuery, applyQuery } from '../../database/repositories/query.ts';
 import { SESSION_EXPIRY_SWEEP_BATCH_SIZE, hashSessionSecret } from '../../../../core/index.ts';
 import type {
     ISessionRepository,
@@ -99,7 +99,7 @@ export class SessionRepository implements ISessionRepository {
     ): Promise<EntityRepositoryFindManyResult<Session>> {
         const qb = this.repository.createQueryBuilder('session');
 
-        const { pagination, complete } = applyQuery(qb, query);
+        const { pagination, complete } = applyPageQuery(qb, query);
 
 
         if (options.owner) {

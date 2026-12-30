@@ -1715,11 +1715,13 @@ describe('core/entities/client/service', () => {
                 clientId: null,
                 parentId: null,
             });
-            const permission = permissionRepository.seed({
+
+            permissionRepository.seed({
                 id: randomUUID(),
                 name: 'app:read',
                 clientId: entity.id,
             });
+
             const foreignPermission = permissionRepository.seed({
                 id: randomUUID(),
                 name: 'other',
@@ -1730,12 +1732,12 @@ describe('core/entities/client/service', () => {
             await repository.save(entity);
 
             const order: string[] = [];
-            const clientSave = repository.save.bind(repository);
+            const clientUpdate = repository.updateById.bind(repository);
 
-            repository.save = async (e) => {
-                order.push(`client-save:${e.accessPolicyId}:${e.active}`);
+            repository.updateById = async (id, patch) => {
+                order.push(`client-update:${patch.accessPolicyId}:${patch.active}`);
 
-                return clientSave(e);
+                return clientUpdate(id, patch);
             };
 
             const clientRemove = repository.remove.bind(repository);
@@ -1746,12 +1748,12 @@ describe('core/entities/client/service', () => {
                 return clientRemove(e);
             };
 
-            const permissionRemove = permissionRepository.remove.bind(permissionRepository);
+            const permissionRemove = permissionRepository.removeManyBy.bind(permissionRepository);
 
-            permissionRepository.remove = async (e) => {
-                order.push(`permission-remove:${e.id}`);
+            permissionRepository.removeManyBy = async (where) => {
+                order.push('permission-remove');
 
-                return permissionRemove(e);
+                return permissionRemove(where);
             };
             policyRepository.deleteFromTree = async (e) => {
                 order.push(`tree:${e.id}`);
@@ -1769,13 +1771,12 @@ describe('core/entities/client/service', () => {
             await service.delete(entity.id, createAllowAllActor());
 
             expect(order).toEqual([
-                'client-save:null:false',
-                `permission-remove:${permission.id}`,
+                'client-update:null:false',
+                'permission-remove',
                 `tree:${root.id}`,
                 'client-remove',
             ]);
-            expect(repository.transactionCalls).toBe(1);
-            expect(order.join()).not.toContain(foreignPermission.id);
+            expect(permissionRepository.getAll()).toEqual([foreignPermission]);
             expect(order.join()).not.toContain(foreignRoot.id);
         });
 
@@ -1807,7 +1808,7 @@ describe('core/entities/client/service', () => {
 
                 return findPolicy(id);
             };
-            permissionRepository.remove = async () => {
+            permissionRepository.removeManyBy = async () => {
                 throw new Error('permission remove failed');
             };
 

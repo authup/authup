@@ -12,7 +12,7 @@ import type { EntityRepositoryFindManyResult } from 'repoly';
 import type { DataSource, Repository, SelectQueryBuilder } from 'typeorm';
 import { In, LessThan } from 'typeorm';
 import { fetchMany } from '@repoly/typeorm';
-import { applyQuery } from '../../../database/repositories/query.ts';
+import { applyPageQuery, applyQuery } from '../../../database/repositories/query.ts';
 import { deleteInBatches, resolveSweepBatchSize } from '../../../database/repositories/helpers.ts';
 import { SessionTokenEntity } from '../../../../../adapters/database/domains/index.ts';
 import { isDatabaseForeignKeyViolationError } from 'typeorm-extension';
@@ -183,7 +183,7 @@ export class SessionTokenRepositoryAdapter implements ISessionTokenRepository {
     async findMany(query: IQuery): Promise<EntityRepositoryFindManyResult<SessionToken>> {
         const qb = this.repository.createQueryBuilder('sessionToken');
 
-        const { pagination, complete } = applyQuery(qb, query);
+        const { pagination, complete } = applyPageQuery(qb, query);
 
         this.joinSessionForGate(qb);
         this.joinClientSummary(qb);

@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { MemoryCache } from '@authup/server-kit';
 import type { Session } from '@authup/core-kit';
 import { OAuth2SubKind } from '@authup/specs';
+import { defineQuery } from '@rapiq/core';
 import { DataSource } from 'typeorm';
 import {
     afterAll,
@@ -75,6 +76,25 @@ describe('app/modules/authentication/repositories/session', () => {
     };
 
     const count = async () => dataSource.getRepository(SessionEntity).count();
+
+    it('pages a query built in code, but hands every match to a bulk revoke', async () => {
+        const future = new Date(Date.now() + 60_000).toISOString();
+
+        for (let i = 0; i < 51; i++) {
+            await seed(future);
+        }
+
+        const repository = createRepository();
+        const query = defineQuery<Session>({ filters: { realmId } });
+
+        const { data, meta } = await repository.findMany(query);
+
+        expect(data).toHaveLength(50);
+        expect(meta).toMatchObject({ total: 51, limit: 50 });
+        await expect(repository.findMany(defineQuery<Session>({ pagination: { limit: 51 } }))).rejects.toThrow('exceeds the maximum');
+
+        expect(await repository.findAllByQuery(query)).toHaveLength(51);
+    });
 
     describe('deleteExpired', () => {
         it('drains every expired row across several batches', async () => {
