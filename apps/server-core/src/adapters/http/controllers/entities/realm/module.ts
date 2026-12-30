@@ -20,7 +20,7 @@ import {
     DTags,
 } from '@routup/decorators';
 import { LOCALE_CODES } from '@authup/i18n';
-import type { OAuth2JsonWebKey, OpenIDProviderMetadata } from '@authup/specs';
+import type { OpenIDProviderMetadata } from '@authup/specs';
 import {
     JWTAlgorithm,
     OAuth2AuthenticationContextClass,
@@ -32,7 +32,6 @@ import {
 } from '@authup/specs';
 import type { IAppEvent } from 'routup';
 import { useRequestQuery } from '@routup/basic/query';
-import type { Repository } from 'typeorm';
 import type {
     EntityCollectionResponse,
     EntityRecordResponse,
@@ -53,8 +52,6 @@ import {
     realmSchema,
     resolveRealmFeatures,
 } from '../../../../../core/index.ts';
-import type { KeyEntity } from '../../../../database/domains/index.ts';
-import { getJwkRouteHandler, getJwksRouteHandler } from '../../workflows/index.ts';
 import { DQuerySchema } from '../../../decorators/index.ts';
 import { ForceLoggedInMiddleware } from '../../../middleware/index.ts';
 import { buildActorContext } from '../../../request/index.ts';
@@ -75,7 +72,6 @@ export type RealmControllerContext = {
     statsService: IEntityStatsService,
     options: RealmControllerOptions,
     service: IRealmService,
-    keyRepository: Repository<KeyEntity>,
 };
 
 @DTags('realm')
@@ -86,15 +82,12 @@ export class RealmController {
 
     protected service: IRealmService;
 
-    protected keyRepository: Repository<KeyEntity>;
-
     protected statsService: IEntityStatsService;
 
     constructor(ctx: RealmControllerContext) {
         this.statsService = ctx.statsService;
         this.options = ctx.options;
         this.service = ctx.service;
-        this.keyRepository = ctx.keyRepository;
     }
 
     /**
@@ -281,23 +274,6 @@ export class RealmController {
 
             userinfo_endpoint: resolveURL(baseURL, 'userinfo'),
         };
-    }
-
-    @DGet('/:id/jwks', [])
-    async getCerts(@DPath('id') id: string): Promise<{ keys: OAuth2JsonWebKey[] }> {
-        const entity = await this.service.getOne(id);
-
-        return getJwksRouteHandler(this.keyRepository, entity.id);
-    }
-
-    @DGet('/:id/jwks/:keyId', [])
-    async getCert(
-        @DPath('id') id: string,
-        @DPath('keyId') keyId: string,
-    ): Promise<OAuth2JsonWebKey> {
-        const entity = await this.service.getOne(id);
-
-        return getJwkRouteHandler(this.keyRepository, keyId, entity.id);
     }
 
     @DPost('/:id', [ForceLoggedInMiddleware])

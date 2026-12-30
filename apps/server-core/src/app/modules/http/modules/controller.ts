@@ -1533,7 +1533,6 @@ export class HTTPControllerModule {
 
     createRealmController(container: IContainer) {
         const config = container.resolve(ConfigInjectionKey);
-        const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
         const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
         const repository = new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache));
 
@@ -1568,7 +1567,6 @@ export class HTTPControllerModule {
             ],
             logger,
         });
-        const keyRepository = dataSource.getRepository(KeyEntity);
 
         return new RealmController({
             options: {
@@ -1582,7 +1580,6 @@ export class HTTPControllerModule {
                 },
             },
             service,
-            keyRepository,
             statsService: this.createStatsService(container, RealmEntity, {
                 type: EntityType.REALM,
                 schema: realmSchema,

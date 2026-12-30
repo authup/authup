@@ -16,6 +16,7 @@ import {
 } from 'vitest';
 import type { Realm } from '@authup/core-kit';
 import { KeyStatus } from '@authup/core-kit';
+import { ErrorCode } from '@authup/errors';
 import type { OAuth2JsonWebKey } from '@authup/specs';
 import { JWKType, JWKUse } from '@authup/specs';
 import { extractTokenHeader } from '@authup/server-kit';
@@ -166,6 +167,23 @@ describe('src/http/controllers/key', () => {
         jwks = await suite.client.get(`realms/${realm.id}/jwks`);
         kids = jwks.data.keys.map((key: { kid: string }) => key.kid);
         expect(kids).not.toContain(created.id);
+    });
+
+    it('should publish a key under its own realm only', async () => {
+        const { data: created } = await suite.client.key.create({
+            use: JWKUse.SIGNATURE,
+            name: 'jwks-own-realm',
+            realmId: realm.id,
+        });
+
+        const { data } = await suite.client.get('realms/master/jwks');
+
+        expect(data.keys.map((key: { kid: string }) => key.kid)).not.toContain(created.id);
+
+        await expectClientError(
+            () => suite.client.get(`realms/master/jwks/${created.id}`),
+            { status: 404, code: ErrorCode.JWK_NOT_FOUND },
+        );
     });
 
     it('should publish imported certificate metadata on every JWKS surface', async () => {

@@ -12,10 +12,8 @@ import {
     expect,
     it,
 } from 'vitest';
-import type { Repository } from 'typeorm';
 import type { IRealmService } from '../../../../../src/core/index.ts';
 import { RealmController } from '../../../../../src/adapters/http/controllers/entities/realm/module.ts';
-import type { KeyEntity } from '../../../../../src/adapters/database/domains/index.ts';
 
 function createController(realm: Realm, baseURL = 'https://auth.example.com') {
     const notImplemented = async () => {
@@ -40,7 +38,6 @@ function createController(realm: Realm, baseURL = 'https://auth.example.com') {
             },
         },
         service,
-        keyRepository: {} as Repository<KeyEntity>,
         statsService: { getMany: notImplemented },
     });
 }

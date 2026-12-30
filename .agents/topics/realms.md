@@ -241,7 +241,7 @@ trust-anchor, event, session, consent. Junction controllers are flat.
 - Controllers read `getRequestRealmId(event)`
   (`adapters/http/request/helpers/realm-id.ts`).
 - The `:nested` segment keeps the middleware off `RealmController`'s own routes
-  (`/realms/:id`, `.well-known`, `jwks`): an unknown name on `PUT /realms/:id`
+  (`/realms/:id`): an unknown name on `PUT /realms/:id`
   is a create intent, not a lookup miss.
 - **Realm-key predicates fail closed.** Name lookups filter through
   `IRealmRepository.resolveId(key)` and return `null` / `[]` on a miss. Never
