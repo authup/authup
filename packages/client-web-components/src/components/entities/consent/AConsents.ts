@@ -6,8 +6,8 @@
  */
 
 import { EntityType } from '@authup/core-kit';
-import { defineEntityCollection } from '../../utility/index.ts';
+import { defineEntityCollectionComponent } from '../../utility/index.ts';
 
-export const AConsents = defineEntityCollection(`${EntityType.CONSENT}`);
+export const AConsents = defineEntityCollectionComponent(`${EntityType.CONSENT}`);
 
 export default AConsents;

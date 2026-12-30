@@ -6,8 +6,8 @@
  */
 
 import { EntityType } from '@authup/core-kit';
-import { defineEntityCollection } from '../../utility/index.ts';
+import { defineEntityCollectionComponent } from '../../utility/index.ts';
 
-export const AEvents = defineEntityCollection(`${EntityType.EVENT}`);
+export const AEvents = defineEntityCollectionComponent(`${EntityType.EVENT}`);
 
 export default AEvents;

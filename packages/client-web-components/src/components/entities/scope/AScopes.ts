@@ -6,8 +6,8 @@
  */
 
 import { EntityType } from '@authup/core-kit';
-import { defineEntityCollection } from '../../utility/index.ts';
+import { defineEntityCollectionComponent } from '../../utility/index.ts';
 
-export const AScopes = defineEntityCollection(`${EntityType.SCOPE}`);
+export const AScopes = defineEntityCollectionComponent(`${EntityType.SCOPE}`);
 
 export default AScopes;

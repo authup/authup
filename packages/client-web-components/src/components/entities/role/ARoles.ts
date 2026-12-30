@@ -6,8 +6,8 @@
  */
 
 import { EntityType } from '@authup/core-kit';
-import { defineEntityCollection } from '../../utility/index.ts';
+import { defineEntityCollectionComponent } from '../../utility/index.ts';
 
-export const ARoles = defineEntityCollection(`${EntityType.ROLE}`);
+export const ARoles = defineEntityCollectionComponent(`${EntityType.ROLE}`);
 
 export default ARoles;

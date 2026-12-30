@@ -19,7 +19,7 @@ import { defineEntityCollectionVEmitOptions, defineEntityCollectionVProps } from
  * The list component of an entity, for a list that needs nothing beyond the
  * manager. The type is also the translation key of the entity's name.
  */
-export function defineEntityCollection<TYPE extends keyof EntityTypeMap & `${TranslatorTranslationEntityKey}`>(type: TYPE) {
+export function defineEntityCollectionComponent<TYPE extends keyof EntityTypeMap & `${TranslatorTranslationEntityKey}`>(type: TYPE) {
     return defineComponent({
         props: defineEntityCollectionVProps<EntityTypeMap[TYPE]>(),
         emits: defineEntityCollectionVEmitOptions<EntityTypeMap[TYPE]>(),

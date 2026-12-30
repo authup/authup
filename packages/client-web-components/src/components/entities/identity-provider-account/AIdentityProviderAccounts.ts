@@ -6,8 +6,8 @@
  */
 
 import { EntityType } from '@authup/core-kit';
-import { defineEntityCollection } from '../../utility/index.ts';
+import { defineEntityCollectionComponent } from '../../utility/index.ts';
 
-export const AIdentityProviderAccounts = defineEntityCollection(`${EntityType.IDENTITY_PROVIDER_ACCOUNT}`);
+export const AIdentityProviderAccounts = defineEntityCollectionComponent(`${EntityType.IDENTITY_PROVIDER_ACCOUNT}`);
 
 export default AIdentityProviderAccounts;

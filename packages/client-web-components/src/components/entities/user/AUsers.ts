@@ -6,8 +6,8 @@
  */
 
 import { EntityType } from '@authup/core-kit';
-import { defineEntityCollection } from '../../utility/index.ts';
+import { defineEntityCollectionComponent } from '../../utility/index.ts';
 
-export const AUsers = defineEntityCollection(`${EntityType.USER}`);
+export const AUsers = defineEntityCollectionComponent(`${EntityType.USER}`);
 
 export default AUsers;

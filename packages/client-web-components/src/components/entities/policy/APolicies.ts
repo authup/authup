@@ -5,6 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 import { EntityType } from '@authup/core-kit';
-import { defineEntityCollection } from '../../utility/index.ts';
+import { defineEntityCollectionComponent } from '../../utility/index.ts';
 
-export const APolicies = defineEntityCollection(`${EntityType.POLICY}`);
+export const APolicies = defineEntityCollectionComponent(`${EntityType.POLICY}`);

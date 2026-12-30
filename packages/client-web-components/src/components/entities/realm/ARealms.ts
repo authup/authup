@@ -6,6 +6,6 @@
  */
 
 import { EntityType } from '@authup/core-kit';
-import { defineEntityCollection } from '../../utility/index.ts';
+import { defineEntityCollectionComponent } from '../../utility/index.ts';
 
-export const ARealms = defineEntityCollection(`${EntityType.REALM}`);
+export const ARealms = defineEntityCollectionComponent(`${EntityType.REALM}`);

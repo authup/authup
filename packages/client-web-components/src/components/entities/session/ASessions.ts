@@ -6,8 +6,8 @@
  */
 
 import { EntityType } from '@authup/core-kit';
-import { defineEntityCollection } from '../../utility/index.ts';
+import { defineEntityCollectionComponent } from '../../utility/index.ts';
 
-export const ASessions = defineEntityCollection(`${EntityType.SESSION}`);
+export const ASessions = defineEntityCollectionComponent(`${EntityType.SESSION}`);
 
 export default ASessions;

@@ -6,8 +6,8 @@
  */
 
 import { EntityType } from '@authup/core-kit';
-import { defineEntityCollection } from '../../utility/index.ts';
+import { defineEntityCollectionComponent } from '../../utility/index.ts';
 
-export const AClients = defineEntityCollection(`${EntityType.CLIENT}`);
+export const AClients = defineEntityCollectionComponent(`${EntityType.CLIENT}`);
 
 export default AClients;

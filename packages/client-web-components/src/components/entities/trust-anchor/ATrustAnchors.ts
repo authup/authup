@@ -6,8 +6,8 @@
  */
 
 import { EntityType } from '@authup/core-kit';
-import { defineEntityCollection } from '../../utility/index.ts';
+import { defineEntityCollectionComponent } from '../../utility/index.ts';
 
-export const ATrustAnchors = defineEntityCollection(`${EntityType.TRUST_ANCHOR}`);
+export const ATrustAnchors = defineEntityCollectionComponent(`${EntityType.TRUST_ANCHOR}`);
 
 export default ATrustAnchors;
