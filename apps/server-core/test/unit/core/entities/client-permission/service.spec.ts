@@ -55,7 +55,9 @@ describe('core/entities/client-permission/service', () => {
             await service.getMany({}, actor);
             expect(actor.permissionEvaluator.preEvaluateOneOfCalls).toContainEqual({
                 name: [
+                    PermissionName.CLIENT_PERMISSION_READ,
                     PermissionName.CLIENT_PERMISSION_CREATE,
+                    PermissionName.CLIENT_PERMISSION_UPDATE,
                     PermissionName.CLIENT_PERMISSION_DELETE,
                 ],
             });

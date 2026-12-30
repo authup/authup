@@ -70,6 +70,7 @@ describe('core/entities/user-role/service', () => {
                     PermissionName.USER_ROLE_READ,
                     PermissionName.USER_ROLE_CREATE,
                     PermissionName.USER_ROLE_UPDATE,
+                    PermissionName.USER_ROLE_DELETE,
                 ],
             });
         });

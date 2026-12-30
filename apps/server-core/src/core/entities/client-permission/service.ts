@@ -26,7 +26,9 @@ import type { IClientPermissionRepository, IClientPermissionService } from './ty
 import { clientPermissionSchema } from './schema.ts';
 
 const READ_PERMISSION_NAMES = [
+    PermissionName.CLIENT_PERMISSION_READ,
     PermissionName.CLIENT_PERMISSION_CREATE,
+    PermissionName.CLIENT_PERMISSION_UPDATE,
     PermissionName.CLIENT_PERMISSION_DELETE,
 ];
 

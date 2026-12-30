@@ -52,6 +52,7 @@ describe('core/entities/client-role/service', () => {
             expect(actor.permissionEvaluator.preEvaluateOneOfCalls).toContainEqual({
                 name: [
                     PermissionName.CLIENT_ROLE_READ,
+                    PermissionName.CLIENT_ROLE_CREATE,
                     PermissionName.CLIENT_ROLE_UPDATE,
                     PermissionName.CLIENT_ROLE_DELETE,
                 ],
