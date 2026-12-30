@@ -44,6 +44,11 @@ function buildSecondaryDatabaseName(name: string, database: unknown): string {
     return `${base}_${name}_${process.env.VITEST_POOL_ID || '0'}`;
 }
 
+// The counterpart of the sqlite worker copy on a mysql/postgres server.
+export function buildWorkerDatabaseName(database: string, poolId = process.env.VITEST_POOL_ID || '1'): string {
+    return `${database}_${poolId}`;
+}
+
 function applyDatabaseConnectionEnv() {
     const connection = inject('DATABASE_CONNECTION');
 
@@ -56,7 +61,7 @@ function applyDatabaseConnectionEnv() {
     process.env.DB_PORT = connection.port;
     process.env.DB_USERNAME = connection.username;
     process.env.DB_PASSWORD = connection.password;
-    process.env.DB_DATABASE = connection.database;
+    process.env.DB_DATABASE = buildWorkerDatabaseName(connection.database);
 
     if (connection.extra) {
         process.env.DB_DRIVER_EXTRA = connection.extra;
@@ -70,10 +75,17 @@ function applyDatabaseConnectionEnv() {
 export function readTestServerDataSourceOptions(): DataSourceOptions | undefined {
     applyDatabaseConnectionEnv();
 
-    return readDataSourceOptionsFromEnv() ?? undefined;
+    const options = readDataSourceOptionsFromEnv();
+
+    if (!options) {
+        return undefined;
+    }
+
+    // The env reader caches its first answer, which may predate the worker name.
+    return { ...options, database: process.env.DB_DATABASE } as DataSourceOptions;
 }
 
-async function resolveDataSourceOptions(container: IContainer, database: string) {
+async function resolveDataSourceOptions(container: IContainer, database: string, serverDatabase?: string) {
     const config = container.resolve(ConfigInjectionKey);
 
     if (config.env !== EnvironmentName.TEST) {
@@ -85,7 +97,10 @@ async function resolveDataSourceOptions(container: IContainer, database: string)
     if (options) {
         // the configuration surface is deliberately untyped: `db` is authup's
         // own loose shape and carries only the three supported dialects.
-        config.db = options as DatabaseConnectionOptions;
+        config.db = {
+            ...options,
+            ...(serverDatabase ? { database: serverDatabase } : {}),
+        } as DatabaseConnectionOptions;
     } else {
         config.db = {
             type: 'better-sqlite3',
@@ -96,9 +111,9 @@ async function resolveDataSourceOptions(container: IContainer, database: string)
     container.register(ConfigInjectionKey, { useValue: config });
 }
 
-export function createTestDatabaseModuleForSetup(): DatabaseModule {
+export function createTestDatabaseModuleForSetup(serverDatabase?: string): DatabaseModule {
     return new DatabaseModule({
-        prepareBuild: (container) => resolveDataSourceOptions(container, TEMPLATE_DATABASE_PATH),
+        prepareBuild: (container) => resolveDataSourceOptions(container, TEMPLATE_DATABASE_PATH, serverDatabase),
         async setup(_container, options) {
             if (options.type === 'better-sqlite3' && typeof options.database === 'string') {
                 fs.rmSync(options.database, { force: true });
@@ -141,15 +156,13 @@ export function createTestDatabaseModuleForSetup(): DatabaseModule {
 export function createTestDatabaseModuleForSecondaryInstance(name: string): DatabaseModule {
     return new DatabaseModule({
         async prepareBuild(container: IContainer) {
-            applyDatabaseConnectionEnv();
+            const options = readTestServerDataSourceOptions();
 
             const config = container.resolve(ConfigInjectionKey);
 
             if (config.env !== EnvironmentName.TEST) {
                 throw new Error('Test database module can only run with EnvironmentName.TEST');
             }
-
-            const options = readDataSourceOptionsFromEnv();
 
             if (options) {
                 config.db = {
@@ -191,9 +204,11 @@ export function createTestDatabaseModuleForSecondaryInstance(name: string): Data
 export function createTestDatabaseModuleForSuite(): DatabaseModule {
     return new DatabaseModule({
         async prepareBuild(container: IContainer) {
-            applyDatabaseConnectionEnv();
-
-            await resolveDataSourceOptions(container, buildWorkerDatabasePath());
+            await resolveDataSourceOptions(
+                container,
+                buildWorkerDatabasePath(),
+                readTestServerDataSourceOptions()?.database as string | undefined,
+            );
         },
         async setup(_container, options) {
             if (options.type !== 'better-sqlite3' || typeof options.database !== 'string' || fs.existsSync(options.database)) {
@@ -211,8 +226,7 @@ export function createTestDatabaseModuleForSuite(): DatabaseModule {
             fs.mkdirSync(path.dirname(options.database), { recursive: true });
             fs.copyFileSync(TEMPLATE_DATABASE_PATH, options.database);
         },
-        async migrate(_container, dataSource) {
-            await dataSource.synchronize();
-        },
+        // The global setup created the schema.
+        migrate: () => Promise.resolve(),
     });
 }

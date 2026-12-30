@@ -8,7 +8,6 @@
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import type { DataSourceOptions } from 'typeorm';
-import { readDataSourceOptionsFromEnv } from 'typeorm-extension';
 import {
     afterAll,
     beforeAll,
@@ -18,8 +17,9 @@ import {
 } from 'vitest';
 import { DataSourceOptionsBuilder } from '../../../../src/adapters/database/data-source/options/module.ts';
 import { RoleEntity } from '../../../../src/adapters/database/domains/index.ts';
+import { readTestServerDataSourceOptions } from '../../../app/index.ts';
 
-const env = readDataSourceOptionsFromEnv();
+const env = readTestServerDataSourceOptions();
 const type = env?.type;
 
 /**
