@@ -11,4 +11,3 @@ export * from './crypto/index.ts';
 export * from './domain-event/index.ts';
 export * from './logger/index.ts';
 export * from './redis/index.ts';
-export * from './utils/index.ts';

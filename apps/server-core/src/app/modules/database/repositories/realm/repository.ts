@@ -58,17 +58,6 @@ export class RealmRepositoryAdapter extends EntityRepositoryAdapter<Realm> imple
         return super.findOneByName(name.trim().toLowerCase(), options);
     }
 
-    /**
-     * A uuid-shaped key is tried as an id first and, on a miss, as a name:
-     * a realm name may be shaped like a uuid. An id match wins.
-     */
-
-    /**
-     * The settings are written with the realm row, in its transaction; the
-     * saved realm carries them afterwards. The losing side of two first
-     * writes of a setting meets its unique index: a conflict.
-     */
-
     /** No lookup carries the settings, see `loadSettings`. */
     protected override async hydrateKeys(): Promise<void> {
         // left out on purpose

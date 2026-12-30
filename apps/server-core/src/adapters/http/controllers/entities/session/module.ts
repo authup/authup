@@ -29,7 +29,6 @@ import type {
     IEntityStatsService,
     IIdentityPermissionProvider,
     IIdentityResolver,
-    ISessionRepository,
     ISessionService,
 } from '../../../../../core/index.ts';
 import {
@@ -66,7 +65,6 @@ export type SessionControllerContext = {
     baseURL?: string,
     identityResolver?: IIdentityResolver,
     identityPermissionProvider?: IIdentityPermissionProvider,
-    sessionRepository?: ISessionRepository,
     logger?: Logger,
     service: ISessionService,
 };
@@ -82,8 +80,6 @@ export class SessionController {
 
     protected identityPermissionProvider?: IIdentityPermissionProvider;
 
-    protected sessionRepository?: ISessionRepository;
-
     protected logger?: Logger;
 
     protected statsService: IEntityStatsService;
@@ -94,7 +90,6 @@ export class SessionController {
         this.baseURL = ctx.baseURL;
         this.identityResolver = ctx.identityResolver;
         this.identityPermissionProvider = ctx.identityPermissionProvider;
-        this.sessionRepository = ctx.sessionRepository;
         this.logger = ctx.logger;
     }
 

@@ -37,12 +37,6 @@ export interface IOAuth2AuthorizationCodeRepository {
 
     findRedemption(id: string): Promise<OAuth2AuthorizationCodeRedemption | null>;
 
-    removeById(id: string): Promise<void>;
-
-    remove(entity: OAuth2AuthorizationCode): Promise<void>;
-
-    findOneById(id: string) : Promise<OAuth2AuthorizationCode | null>;
-
     popOneById(id: string) : Promise<OAuth2AuthorizationCode | null>;
 
     save(

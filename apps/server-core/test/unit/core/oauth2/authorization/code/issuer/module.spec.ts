@@ -19,14 +19,6 @@ import type {
 class FakeAuthorizationCodeRepository implements IOAuth2AuthorizationCodeRepository {
     public saveCalls: OAuth2AuthorizationCodeInput[] = [];
 
-    async removeById(): Promise<void> { /* noop */ }
-
-    async remove(): Promise<void> { /* noop */ }
-
-    async findOneById(): Promise<OAuth2AuthorizationCode | null> {
-        return null;
-    }
-
     async popOneById(): Promise<OAuth2AuthorizationCode | null> {
         return null;
     }

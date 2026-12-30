@@ -7,7 +7,6 @@
 
 export * from './constants.ts';
 export * from './module.ts';
-export * from './check.ts';
 export * from './create.ts';
 export * from './helpers/index.ts';
 export * from './key-usages.ts';
