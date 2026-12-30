@@ -13,8 +13,15 @@ import type { TestProject } from 'vitest/node';
 import type { StartedTestContainer, WaitStrategy } from 'testcontainers';
 import { GenericContainer, Wait } from 'testcontainers';
 import { Redis } from 'ioredis';
-import { ApplicationBuilder, DefaultProvisioningSource, ProvisionerModule } from '../src/index.ts';
-import { TEST_REDIS_KEY_PREFIX, createTestDatabaseModuleForSetup } from './app/index.ts';
+import { hash } from '@authup/server-kit';
+import {
+    ApplicationBuilder,
+    DatabaseInjectionKey,
+    DefaultProvisioningSource,
+    ProvisionerModule,
+    UserEntity,
+} from '../src/index.ts';
+import { TEST_REDIS_KEY_PREFIX, buildWorkerDatabaseName, createTestDatabaseModuleForSetup } from './app/index.ts';
 
 export type DatabaseConnectionConfig = {
     type: string,
@@ -250,6 +257,28 @@ async function setupRedis() {
     }
 }
 
+async function provisionDatabase(database?: string) {
+    const app = new ApplicationBuilder()
+        .withConfig()
+        .withLogger()
+        .withDatabase(createTestDatabaseModuleForSetup(database))
+        .withProvisioning(new ProvisionerModule([
+            new DefaultProvisioningSource(),
+        ]))
+        .build();
+
+    await app.setup();
+
+    // Every request of the typed test client authenticates with Basic, so it
+    // pays one password comparison: a low cost keeps that cheap.
+    await app.container
+        .resolve(DatabaseInjectionKey.DataSource)
+        .getRepository(UserEntity)
+        .update({ name: 'admin' }, { password: await hash('start123', 4) });
+
+    await app.teardown();
+}
+
 async function setup(project: TestProject) {
     await Promise.all([
         setupLdap(project),
@@ -257,17 +286,15 @@ async function setup(project: TestProject) {
         setupRedis(),
     ]);
 
-    const app = new ApplicationBuilder()
-        .withConfig()
-        .withLogger()
-        .withDatabase(createTestDatabaseModuleForSetup())
-        .withProvisioning(new ProvisionerModule([
-            new DefaultProvisioningSource(),
-        ]))
-        .build();
+    const connection = project.getProvidedContext().DATABASE_CONNECTION;
 
-    await app.setup();
-    await app.teardown();
+    if (connection) {
+        for (let i = 1; i <= Number(project.config.maxWorkers); i++) {
+            await provisionDatabase(buildWorkerDatabaseName(connection.database, `${i}`));
+        }
+    } else {
+        await provisionDatabase();
+    }
 
     await wait(0);
 }
