@@ -71,7 +71,7 @@ describe('src/http/controllers/token', () => {
         const url = new URL(response.url);
 
         expect(url.searchParams.get('access_token')).toBeFalsy();
-        expect(url.searchParams.get('code')).toBeDefined();
+        expect(url.searchParams.get('code')).toBeTruthy();
         expect(url.searchParams.get('id_token')).toBeFalsy();
     });
 
@@ -171,7 +171,7 @@ describe('src/http/controllers/token', () => {
                 ...hint,
             });
 
-        expect(new URL(response.url).searchParams.get('code')).toBeDefined();
+        expect(new URL(response.url).searchParams.get('code')).toBeTruthy();
     });
 
     // OAuth 2.1 posture: the authorization endpoint issues codes only — the

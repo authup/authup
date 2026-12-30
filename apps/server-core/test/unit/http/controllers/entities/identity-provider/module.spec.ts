@@ -255,7 +255,7 @@ describe('src/http/controllers/identity-provider', () => {
             );
 
         expect(response.status).toEqual(302);
-        expect(response.headers.get('location')).toBeDefined();
+        expect(response.headers.get('location')).toBeTruthy();
 
         const responseURL = new URL(response.headers.get('location') as string);
 
@@ -269,7 +269,7 @@ describe('src/http/controllers/identity-provider', () => {
             responseURL.searchParams.get('redirect_uri')!.endsWith(buildIdentityProviderAuthorizeCallbackPath(oAuth2IdentityProvider.id!)),
         ).toBeTruthy();
 
-        expect(responseURL.searchParams.get('state')).toBeDefined();
+        expect(responseURL.searchParams.get('state')).toBeTruthy();
 
         // this provider declares no requiredAcr, so nothing is asked for
         expect(responseURL.searchParams.get('acr_values')).toBeNull();

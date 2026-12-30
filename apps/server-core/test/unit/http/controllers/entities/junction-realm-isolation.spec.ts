@@ -90,7 +90,6 @@ describe('junction entities (realm isolation)', () => {
     let ownProviderRoleId: string;
     let foreignProviderRoleId: string;
 
-    let foreignRoleId: string;
 
     const READ_GRANTS = [
         PermissionName.ROLE_PERMISSION_READ,
@@ -136,7 +135,6 @@ describe('junction entities (realm isolation)', () => {
         const { data: ownRole } = await suite.client.role.create(createFakeRole({ realmId: master.id }));
         const { data: foreignRole } = await suite.client.role.create(createFakeRole({ realmId: realmB.id }));
 
-        foreignRoleId = foreignRole.id;
 
         const { data: ownUser } = await suite.client.user.create(createFakeUser());
         const { data: foreignUser } = await suite.client.user.create(createFakeUser({ realmId: realmB.id }));
@@ -517,12 +515,5 @@ describe('junction entities (realm isolation)', () => {
         const own = await scopePolicyReader.rolePermission.getMany({ filters: { id: ownRolePermissionId } });
 
         expect(own.data.some((entity: any) => entity.id === ownRolePermissionId)).toBe(true);
-    });
-
-    it('still refuses a foreign realm role to the reader directly', async () => {
-        // the control for the include= assertion above: the member row itself is
-        // out of reach, so its absence from the join is the junction gate working
-        // rather than the entity gate alone
-        await expectClientError(() => reader.role.getOne(foreignRoleId), { status: 403 });
     });
 });

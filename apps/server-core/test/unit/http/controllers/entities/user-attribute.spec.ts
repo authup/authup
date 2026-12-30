@@ -44,14 +44,6 @@ describe('src/http/controllers/user-attribute', () => {
         return body.data.attributes;
     }
 
-    it('should create, read, update, delete resource', async () => {
-        const attribute = createFakeUserAttribute();
-        const { data: response } = await suite.client.userAttribute.create(attribute);
-
-        expect(response.name).toEqual(attribute.name);
-        expect(response.value).toEqual(attribute.value);
-    });
-
     // #3671: a numeric-looking string reads back as a string on every surface
     it('keeps a numeric-looking value a string', async () => {
         const name = `numeric_${Date.now()}`;

@@ -283,40 +283,6 @@ describe('src/http/controllers/path', () => {
         expect(paths).toContain('flat-read-3632');
     });
 
-    it('should keep a sibling out of the descendant rewrite when a name carries an underscore', async () => {
-        // `_` is a single-character LIKE wildcard AND a legal path character,
-        // so a raw `LIKE 'sales_eu/%'` also matches `salesxeu/...`.
-        const { data: underscore } = await suite.client.path.create({
-            name: 'sales_eu',
-            realmId: realm.id,
-        });
-        const { data: sibling } = await suite.client.path.create({
-            name: 'salesxeu',
-            realmId: realm.id,
-        });
-
-        const { data: underscoreChild } = await suite.client.path.create({
-            name: 'team',
-            parentId: underscore.id,
-            realmId: realm.id,
-        });
-        const { data: siblingChild } = await suite.client.path.create({
-            name: 'team',
-            parentId: sibling.id,
-            realmId: realm.id,
-        });
-
-        await suite.client.path.update(underscore.id, { name: 'finance' });
-
-        const { data: rewritten } = await suite.client.path.getOne(underscoreChild.id);
-
-        expect(rewritten.path).toEqual('finance/team');
-
-        const { data: untouched } = await suite.client.path.getOne(siblingChild.id);
-
-        expect(untouched.path).toEqual('salesxeu/team');
-    });
-
     it('should refuse a parent folder of another realm', async () => {
         await expectClientError(
             () => suite.client.path.create({

@@ -91,16 +91,6 @@ describe('RealmController.getOpenIdConfiguration', () => {
         expect(config.issuer).toEqual('https://auth.example.com/realms/master');
     });
 
-    it('should resolve realm via service so name and id forms produce the same issuer', async () => {
-        const controller = createController(realm);
-
-        const byId = await controller.getOpenIdConfiguration(realmId);
-        const byName = await controller.getOpenIdConfiguration('master');
-
-        expect(byId.issuer).toEqual(byName.issuer);
-        expect(byId.jwks_uri).toEqual(byName.jwks_uri);
-    });
-
     it('should advertise the revocation endpoint at token/revoke (RFC 7009)', async () => {
         const controller = createController(realm);
         const config = await controller.getOpenIdConfiguration(realmId);

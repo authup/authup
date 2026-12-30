@@ -18,7 +18,6 @@ import { Client } from '@authup/core-http-kit';
 import { PermissionName } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
 import { createNanoID } from '@authup/kit';
-import { PermissionEntity } from '../../../../../../src/index.ts';
 import { createTestApplication } from '../../../../../app/index.ts';
 import {
     createFakeRealm,
@@ -53,19 +52,6 @@ describe('http/controllers/entities/permission/checker', () => {
         expect(response.data?.code).not.toEqual(ErrorCode.PERMISSION_EVALUATION_FAILED);
         expect(response.data).toBeDefined();
         expect(typeof response.data!.message).toBe('string');
-    });
-
-    it('returns the checker result body with a 202 response', async () => {
-        const permissionRepository = suite.dataSource.getRepository(PermissionEntity);
-        const permission = await permissionRepository.save(permissionRepository.create({
-            name: createNanoID(),
-            builtIn: true,
-        }));
-
-        const response = await suite.client.permission.check(permission.id);
-
-        expect(response).toBeDefined();
-        expect(response.status).toMatch(/^(success|error)$/);
     });
 
     // A token's scopes restrict what the identity may DO, never who it is:

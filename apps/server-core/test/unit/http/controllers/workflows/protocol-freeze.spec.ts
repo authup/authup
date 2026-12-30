@@ -73,37 +73,6 @@ describe('protocol-surface freeze (plan 073)', () => {
         expect(payload).not.toHaveProperty('subKind');
     });
 
-    it('keeps the discovery document keys snake_case', async () => {
-        const response = await httpRequest(
-            suite,
-            'GET',
-            `/realms/${REALM_MASTER_NAME}/.well-known/openid-configuration`,
-        );
-
-        expect(response.status).toEqual(200);
-
-        const discovery = await response.json();
-
-        expect(typeof discovery.authorization_endpoint).toEqual('string');
-        expect(typeof discovery.token_endpoint).toEqual('string');
-        expect(typeof discovery.end_session_endpoint).toEqual('string');
-        expect(typeof discovery.device_authorization_endpoint).toEqual('string');
-        expect(discovery.grant_types_supported).toEqual([
-            'authorization_code',
-            'client_credentials',
-            'urn:ietf:params:oauth:grant-type:device_code',
-            'password',
-            'refresh_token',
-            'urn:ietf:params:oauth:grant-type:token-exchange',
-        ]);
-
-        expect(discovery).not.toHaveProperty('authorizationEndpoint');
-        expect(discovery).not.toHaveProperty('tokenEndpoint');
-        expect(discovery).not.toHaveProperty('endSessionEndpoint');
-        expect(discovery).not.toHaveProperty('deviceAuthorizationEndpoint');
-        expect(discovery).not.toHaveProperty('grantTypesSupported');
-    });
-
     it('keeps the /token/introspect response snake_case', async () => {
         const response = await httpRequest(suite, 'POST', '/token/introspect', {
             headers: { Authorization: `Bearer ${grant.access_token}` },

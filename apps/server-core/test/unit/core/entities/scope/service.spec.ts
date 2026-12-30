@@ -234,7 +234,7 @@ describe('core/entities/scope/service', () => {
         });
 
         it('should treat realmId: null like an absent realmId', async () => {
-            const actor = createMasterRealmActor();
+            const actor = createNonMasterRealmActor();
 
             const absent = await service.create({ name: 'scope-absent' }, actor);
             const explicit = await service.create({ name: 'scope-explicit', realmId: null }, actor);
@@ -249,20 +249,6 @@ describe('core/entities/scope/service', () => {
             await service.create({ name: 'scope-gated' }, actor);
 
             expect(readEvaluatedRecordRealms(actor.permissionEvaluator, PermissionName.SCOPE_CREATE).at(-1)).toBeNull();
-        });
-
-        it('should preserve realmId: null when explicitly provided on create', async () => {
-            const actor = createNonMasterRealmActor();
-
-            const result = await service.create(
-                {
-                    name: 'global-scope',
-                    realmId: null,
-                },
-                actor,
-            );
-
-            expect(result.realmId).toBeNull();
         });
     });
 

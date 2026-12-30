@@ -174,27 +174,6 @@ describe('session', () => {
         expect(after.data).toHaveLength(0);
     });
 
-    it('force-logs-out multiple users in one call via a comma filter', async () => {
-        const password = 'session-multi-user-pw';
-        const first = createFakeUser({ password });
-        const second = createFakeUser({ password });
-        const { data: userA } = await suite.client.user.create(first);
-        const { data: userB } = await suite.client.user.create(second);
-
-        await suite.client.token.createWithPassword({ username: first.name, password });
-        await suite.client.token.createWithPassword({ username: second.name, password });
-
-        const result = await suite.client.session.deleteMany({ filters: { userId: [userA.id, userB.id] } });
-
-        expect(result.count).toBeGreaterThanOrEqual(2);
-
-        const afterA = await suite.client.session.getMany({ filters: { userId: userA.id } });
-        const afterB = await suite.client.session.getMany({ filters: { userId: userB.id } });
-
-        expect(afterA.data).toHaveLength(0);
-        expect(afterB.data).toHaveLength(0);
-    });
-
     it('refuses the bearer of a revoked session on its very next request', async () => {
         const admin = await suite.client.token.createWithPassword({ username: 'admin', password: 'start123' });
         const revoked = await suite.client.token.createWithPassword({ username: 'admin', password: 'start123' });

@@ -13,13 +13,6 @@ import { OPT_IN_GRANT_TYPES, assertClientGrantAllowed } from '../../../../../src
 const buildClient = (grantTypes: string | null) => ({ grantTypes });
 
 describe('assertClientGrantAllowed', () => {
-    it('should allow every grant when grant_types is null', () => {
-        const client = buildClient(null);
-
-        expect(() => assertClientGrantAllowed(client, OAuth2TokenGrant.PASSWORD)).not.toThrow();
-        expect(() => assertClientGrantAllowed(client, OAuth2TokenGrant.CLIENT_CREDENTIALS)).not.toThrow();
-    });
-
     it('should allow every grant that is not opt-in when grant_types is null or empty', () => {
         const grants = Object.values(OAuth2TokenGrant)
             .filter((grant) => !OPT_IN_GRANT_TYPES.has(grant));
@@ -44,7 +37,6 @@ describe('assertClientGrantAllowed', () => {
 
     it('should keep the token exchange grant opt-in', () => {
         expect(OPT_IN_GRANT_TYPES.has(OAuth2TokenGrant.TOKEN_EXCHANGE)).toBe(true);
-        expect(OAuth2TokenGrant.TOKEN_EXCHANGE).toEqual('urn:ietf:params:oauth:grant-type:token-exchange');
     });
 
     it('should keep the device grant opt-in', () => {

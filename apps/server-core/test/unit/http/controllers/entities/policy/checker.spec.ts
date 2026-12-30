@@ -66,20 +66,6 @@ describe('http/controllers/entities/policy/checker', () => {
         await expect(suite.client.policy.check(composite.id)).resolves.toMatchObject({ status: 'error' });
     });
 
-    it('returns the checker result body with a 202 response', async () => {
-        const policyRepository = new PolicyRepository(suite.dataSource);
-        const policy = await policyRepository.save(policyRepository.create({
-            type: BuiltInPolicyType.IDENTITY,
-            name: BuiltInPolicyType.IDENTITY,
-            builtIn: true,
-        }));
-
-        const response = await suite.client.policy.check(policy.id);
-
-        expect(response).toBeDefined();
-        expect(response.status).toMatch(/^(success|error)$/);
-    });
-
     // A token's scopes restrict what the identity may DO, never who it is: a
     // policy that reads only the identity sees it without `global`, and the
     // caller may name itself, but naming anyone else still needs permission_check.

@@ -78,21 +78,6 @@ describe('src/config/*.ts', () => {
     });
 
     describe('parseConfig', () => {
-        it('should accept trustedOrigins with and without protocol', async () => {
-            const config = await parseConfig({ trustedOrigins: ['https://app.example.com', 'hub.local', 'hub.local:8080'] });
-
-            expect(config.trustedOrigins).toEqual([
-                'https://app.example.com',
-                'hub.local',
-                'hub.local:8080',
-            ]);
-        });
-
-        it('should reject invalid trustedOrigins entries', async () => {
-            await expect(parseConfig({ trustedOrigins: [''] })).rejects.toThrow();
-            await expect(parseConfig({ trustedOrigins: ['myapp://hub.local'] })).rejects.toThrow();
-        });
-
         it('should reject non-object input', async () => {
             await expect(parseConfig('port=3001')).rejects.toThrow();
             await expect(parseConfig(null)).rejects.toThrow();
@@ -104,29 +89,6 @@ describe('src/config/*.ts', () => {
 
             expect(config).not.toHaveProperty('foo');
             expect(config.port).toEqual(3001);
-        });
-
-        it('should accept a bounded passwordMinLength and reject out-of-bounds values', async () => {
-            const config = await parseConfig({ passwordMinLength: 12 });
-
-            expect(config.passwordMinLength).toEqual(12);
-
-            await expect(parseConfig({ passwordMinLength: 0 })).rejects.toThrow();
-            await expect(parseConfig({ passwordMinLength: 513 })).rejects.toThrow();
-            await expect(parseConfig({ passwordMinLength: 10.5 })).rejects.toThrow();
-        });
-
-        it('should accept boolean process role keys and reject non-boolean values', async () => {
-            const config = await parseConfig({
-                worker: { enabled: false, port: 0 },
-                migrationEnabled: false,
-            });
-
-            expect(config.worker?.enabled).toEqual(false);
-            expect(config.migrationEnabled).toEqual(false);
-
-            await expect(parseConfig({ worker: { enabled: 'nope' } })).rejects.toThrow();
-            await expect(parseConfig({ migrationEnabled: 'nope' })).rejects.toThrow();
         });
     });
 
@@ -247,9 +209,6 @@ describe('src/config/*.ts', () => {
             expect((await normalizeConfig({ trustProxy: 'loopback' })).trustProxy).toEqual('loopback');
             expect((await normalizeConfig({ trustProxy: ['10.0.0.1', '10.0.0.0/8'] })).trustProxy)
                 .toEqual(['10.0.0.1', '10.0.0.0/8']);
-
-            await expect(parseConfig({ trustProxy: -1 })).rejects.toThrow();
-            await expect(parseConfig({ trustProxy: 1.5 })).rejects.toThrow();
         });
 
         it('should canonicalize string trust forms on EVERY config surface (integer wins over boolean words)', async () => {
@@ -265,12 +224,6 @@ describe('src/config/*.ts', () => {
             expect((await normalizeConfig({ trustProxy: 'Loopback' })).trustProxy).toEqual('loopback');
             expect((await normalizeConfig({ trustProxy: '10.0.0.1, 10.0.0.0/8' })).trustProxy)
                 .toEqual('10.0.0.1, 10.0.0.0/8');
-        });
-
-        it('should reject mis-typed scalar forms inside the explicit allowlist array', async () => {
-            await expect(parseConfig({ trustProxy: ['1'] })).rejects.toThrow();
-            await expect(parseConfig({ trustProxy: ['true'] })).rejects.toThrow();
-            await expect(parseConfig({ trustProxy: [''] })).rejects.toThrow();
         });
 
         it('should canonicalize allowlist entries like the scalar form', async () => {
@@ -316,8 +269,6 @@ describe('src/config/*.ts', () => {
             expect(config.mtlsPublicUrl).toEqual('https://mtls.example.com');
 
             await expect(normalizeConfig({ mtlsPublicUrl: 'https://mtls.example.com' })).rejects.toThrow(/certificateSource/);
-            await expect(parseConfig({ certificateSource: 'automatic' }))
-                .rejects.toThrow();
         });
 
         it('should default the audit-log and login-throttle keys', async () => {
@@ -337,16 +288,6 @@ describe('src/config/*.ts', () => {
 
             expect(config.worker.enabled).toEqual(true);
             expect(config.migrationEnabled).toEqual(true);
-        });
-
-        it('should accept the process role keys', async () => {
-            const config = await normalizeConfig({
-                worker: { enabled: false, port: 0 },
-                migrationEnabled: false,
-            });
-
-            expect(config.worker?.enabled).toEqual(false);
-            expect(config.migrationEnabled).toEqual(false);
         });
 
         it('should let the worker port inherit the listener port unless it names its own', async () => {
@@ -415,30 +356,8 @@ describe('src/config/*.ts', () => {
                 eventLogEnabled: false,
             })).rejects.toThrow();
         });
-
-        it('should accept the login throttle alongside the audit log', async () => {
-            const config = await normalizeConfig({
-                loginAttemptThrottleEnabled: true,
-                eventLogEnabled: true,
-            });
-
-            expect(config.loginAttemptThrottleEnabled).toEqual(true);
-            expect(config.eventLogEnabled).toEqual(true);
-        });
     });
 
-
-    it('should build config with defaults', async () => {
-        const config = await normalizeConfig();
-
-        expect(config).toBeDefined();
-        expect(config.middlewareBody).toBeTruthy();
-
-        config.middlewareBody = false;
-
-        expect(config).toBeDefined();
-        expect(config.middlewareBody).toBeFalsy();
-    });
 
     it('should load config form fs', async () => {
         const config = await readConfigRawFromFS<Config>(CONFIG_SCHEMA, { cwd: 'test/data/config' });

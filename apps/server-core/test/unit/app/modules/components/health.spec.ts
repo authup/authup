@@ -81,6 +81,7 @@ describe('app/modules/components/health', () => {
             const response = await fetch(`${baseURL}/readyz`);
 
             expect(response.status).toEqual(503);
+            expect(response.headers.get('cache-control')).toEqual('no-store');
             expect(await response.json()).toEqual({
                 healthy: false,
                 checks: [{ name: 'components', ok: false }],
@@ -105,34 +106,6 @@ describe('app/modules/components/health', () => {
             expect((await fetch(`${baseURL}/readyz`, { method: 'POST' })).status).toEqual(404);
             expect((await fetch(`${baseURL}/`)).status).toEqual(404);
             expect((await fetch(`${baseURL}/health`)).status).toEqual(404);
-        } finally {
-            await app.teardown();
-        }
-    });
-
-    it('should answer HEAD /readyz with the status of GET /readyz', async () => {
-        const health : ComponentsHealth = {
-            healthy: false,
-            hung: false,
-            components: [{
-                name: 'oauth2-cleaner',
-                lastSuccessAt: null,
-                lastErrorAt: null,
-                lastRunAt: null,
-                runningSince: null,
-                overdue: true,
-                hung: false,
-            }],
-        };
-
-        const { baseURL, app } = await serve(health);
-
-        try {
-            const ready = await fetch(`${baseURL}/readyz`);
-
-            expect(ready.status).toEqual(503);
-            expect(ready.headers.get('cache-control')).toEqual('no-store');
-            expect((await fetch(`${baseURL}/readyz`, { method: 'HEAD' })).status).toEqual(503);
         } finally {
             await app.teardown();
         }

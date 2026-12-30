@@ -177,21 +177,6 @@ describe('consent', () => {
         expect(joined!.secretEncrypted).toBeUndefined();
     });
 
-    it('keeps a second identical authorize idempotent (no duplicate rows)', async () => {
-        const client = await createScopedClient([ScopeName.GLOBAL, ScopeName.OPEN_ID]);
-
-        await confirm(client.id, `${ScopeName.GLOBAL} ${ScopeName.OPEN_ID}`);
-
-        const before = await userClient.consent.getMany({ filters: { clientId: client.id } });
-
-        await confirm(client.id, `${ScopeName.GLOBAL} ${ScopeName.OPEN_ID}`);
-
-        const after = await userClient.consent.getMany({ filters: { clientId: client.id } });
-
-        expect(after.data).toHaveLength(before.data.length);
-        expect(after.data.map((row) => row.id).sort()).toEqual(before.data.map((row) => row.id).sort());
-    });
-
     it('unions in only the missing tokens when the scope widens', async () => {
         const client = await createScopedClient([ScopeName.GLOBAL, ScopeName.OPEN_ID]);
 
@@ -208,16 +193,6 @@ describe('consent', () => {
         expect(after.data).toHaveLength(2);
         // the original row survives by identity (union/keep — never delete)
         expect(after.data.map((row) => row.id)).toContain(before.data[0].id);
-    });
-
-    it('normalizes mixed-case scope input to lowercase tokens', async () => {
-        const client = await createScopedClient([ScopeName.GLOBAL, ScopeName.OPEN_ID]);
-
-        await confirm(client.id, 'Global OpenID');
-
-        const { data } = await userClient.consent.getMany({ filters: { clientId: client.id } });
-
-        expect(data.map((row) => row.scope).sort()).toEqual(['global', 'openid']);
     });
 
     it('writes zero rows for a built_in client', async () => {

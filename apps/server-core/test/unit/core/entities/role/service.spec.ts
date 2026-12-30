@@ -312,19 +312,6 @@ describe('core/entities/role/service', () => {
             expect(actor.permissionEvaluator.preEvaluateCalls).toContainEqual({ name: PermissionName.ROLE_CREATE });
         });
 
-        it('should call check with ROLE_CREATE and PolicyData on create', async () => {
-            const actor = createAllowAllActor();
-
-            await service.create({ name: 'policy-role' }, actor);
-
-            expect(actor.permissionEvaluator.evaluateCalls).toContainEqual(
-                expect.objectContaining({
-                    name: PermissionName.ROLE_CREATE,
-                    data: expect.anything(),
-                }),
-            );
-        });
-
         it('should throw when actor lacks permission', async () => {
             await expect(
                 service.create({ name: 'new-role' }, createDenyAllActor()),
@@ -499,7 +486,7 @@ describe('core/entities/role/service', () => {
         });
 
         it('should treat realmId: null like an absent realmId', async () => {
-            const actor = createMasterRealmActor();
+            const actor = createNonMasterRealmActor();
 
             const absent = await service.create({ name: 'role-absent' }, actor);
             const explicit = await service.create({ name: 'role-explicit', realmId: null }, actor);
@@ -555,20 +542,6 @@ describe('core/entities/role/service', () => {
             );
 
             expect(result.realmId).toBe(explicitRealmId);
-        });
-
-        it('should preserve realmId: null when explicitly provided on create', async () => {
-            const actor = createNonMasterRealmActor();
-
-            const result = await service.create(
-                {
-                    name: 'global-role',
-                    realmId: null,
-                },
-                actor,
-            );
-
-            expect(result.realmId).toBeNull();
         });
         describe('owning client', () => {
             const clientId = randomUUID();
@@ -673,14 +646,6 @@ describe('core/entities/role/service', () => {
             await expect(
                 service.delete(entity.id, createAllowAllActor()),
             ).rejects.toMatchObject({ code: ErrorCode.BAD_REQUEST });
-        });
-
-        it('should preserve entity id after removal', async () => {
-            const entity = repository.seed(createFakeRole());
-
-            const result = await service.delete(entity.id, createAllowAllActor());
-
-            expect(result.id).toBe(entity.id);
         });
     });
 

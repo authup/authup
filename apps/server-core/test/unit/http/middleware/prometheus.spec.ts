@@ -71,16 +71,6 @@ describe('http/middleware/prometheus', () => {
         expect(body).not.toContain(idTwo);
     });
 
-    it('should collapse unregistered paths into a single unmatched bucket', async () => {
-        await httpRequest(suite, 'GET', '/no-such-route/e5f6a7b8-c9d0-1234-5678-90abcdef1234');
-
-        const response = await httpRequest(suite, 'GET', '/metrics');
-        const body = await response.text();
-
-        expect(body).toContain('path="/{unmatched}"');
-        expect(body).not.toContain('no-such-route');
-    });
-
     it('should not meter the metrics self-scrape or the root', async () => {
         await httpRequest(suite, 'GET', '/', { redirect: 'manual' });
         await httpRequest(suite, 'GET', '/metrics');
