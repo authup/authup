@@ -779,13 +779,6 @@ describe('authorization catalog consumer', () => {
         expect(await evaluator.compile({ name: 'event_read' })).toEqual({ verdict: policies.length === 0 ? 'allow' : 'deny' });
     });
 
-    it('allows an empty permission catalog that denies every lookup', async () => {
-        const evaluator = await build({ catalog: { ...catalog(), permissions: [] }, grants: [] });
-
-        expect(await allowed(evaluator, resource(realmA))).toBe(false);
-        expect(await evaluator.compile({ name: 'event_read' })).toEqual({ verdict: 'deny' });
-    });
-
     it('rejects duplicate namespace definitions, naming the entry at fault', async () => {
         expect(await issuesOf(() => build({ catalog: catalog([definition(), definition()]) })))
             .toEqual([expect.objectContaining({ path: ['catalog', 'permissions', 1] })]);

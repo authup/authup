@@ -42,17 +42,6 @@ describe('src/policy/date', () => {
         expect(outcome.success).toBeFalsy();
     });
 
-    it('should parse options', async () => {
-        const validator = new DatePolicyValidator();
-        const output = await validator.run({
-            start: '2024-01-01',
-            end: '2024-05-01',
-        } satisfies DatePolicy);
-
-        expect(output.start).toEqual('2024-01-01');
-        expect(output.end).toEqual('2024-05-01');
-    });
-
     it('should parse options with unknown', async () => {
         const validator = new DatePolicyValidator();
         const input : DatePolicy & { foo?: string } = {

@@ -78,23 +78,9 @@ function requestsTo(httpClient: FakeClient, path: string) : FakeRequest[] {
 }
 
 describe('core/store (outage)', () => {
-    it.each([429, 503])('keeps the session when the refresh is answered %i', async (status) => {
-        const { store, httpClient } = buildStore({
-            'POST /token': () => {
-                throw answer(status);
-            },
-        });
-
-        store.refreshToken.value = 'rt-0';
-
-        await expect(store.resolve()).rejects.toMatchObject({ response: { status } });
-
-        expect(store.refreshToken.value).toEqual('rt-0');
-        expect(store.status.value).toEqual(StoreAuthStatus.RESTORING);
-        expect(requestsTo(httpClient, '/token/revoke')).toHaveLength(0);
-    });
-
     it.each([
+        [429, {}],
+        [503, {}],
         [403, {}],
         [404, {}],
         [400, { code: 'bad_request' }],
@@ -137,6 +123,7 @@ describe('core/store (outage)', () => {
 
     it.each([
         [401, {}],
+        [400, { error: 'invalid_grant' }],
         [400, { error: 'invalid_client' }],
         [400, { error: 'unauthorized_client' }],
     ])('ends the session when the refresh is answered %i %j', async (status, data) => {
@@ -149,22 +136,6 @@ describe('core/store (outage)', () => {
         store.refreshToken.value = 'rt-0';
 
         await expect(store.resolve()).rejects.toMatchObject({ response: { status } });
-
-        expect(store.refreshToken.value).toBeNull();
-        expect(store.status.value).toEqual(StoreAuthStatus.UNAUTHENTICATED);
-        expect(requestsTo(httpClient, '/token/revoke')).toHaveLength(1);
-    });
-
-    it('ends the session when the refresh is refused', async () => {
-        const { store, httpClient } = buildStore({
-            'POST /token': () => {
-                throw answer(400, { error: 'invalid_grant' });
-            },
-        });
-
-        store.refreshToken.value = 'rt-0';
-
-        await expect(store.resolve()).rejects.toMatchObject({ response: { status: 400 } });
 
         expect(store.refreshToken.value).toBeNull();
         expect(store.status.value).toEqual(StoreAuthStatus.UNAUTHENTICATED);

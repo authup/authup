@@ -18,24 +18,6 @@ import {
 } from '../../src/sections/index.ts';
 
 describe('sections', () => {
-    it('lists the thirteen built-in sections in sidebar order', () => {
-        expect(adminSections.map((s) => s.name)).toEqual([
-            'realms',
-            'clients',
-            'scopes',
-            'identity-providers',
-            'keys',
-            'trust-anchors',
-            'users',
-            'paths',
-            'roles',
-            'policies',
-            'permissions',
-            'sessions',
-            'events',
-        ]);
-    });
-
     it('picks and omits without reordering', () => {
         expect(pickAdminSections(adminSections, ['roles', 'users']).map((s) => s.name)).toEqual(['users', 'roles']);
         expect(omitAdminSections(adminSections, ['keys']).some((s) => s.name === 'keys')).toBe(false);

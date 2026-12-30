@@ -13,6 +13,10 @@ describe('src/status', () => {
         expect(httpStatusFromCode(ErrorCode.UPSTREAM_ERROR)).toEqual(502);
     });
 
+    it('should serve an upstream timeout as a gateway timeout', () => {
+        expect(httpStatusFromCode(ErrorCode.UPSTREAM_TIMEOUT)).toEqual(504);
+    });
+
     it('should fall back to bad request for an unknown code', () => {
         expect(httpStatusFromCode('something_unmapped')).toEqual(400);
     });

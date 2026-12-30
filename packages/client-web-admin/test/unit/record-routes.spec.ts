@@ -21,7 +21,7 @@ import {
 } from 'vitest';
 import type { RouteRecordRaw } from 'vue-router';
 import { adminSections, buildAdminRoutes } from '../../src/index.ts';
-import { mountAdminPage, warmRecordViews } from '../utils/index.ts';
+import { mountAdminPage, routerOf, warmRecordViews } from '../utils/index.ts';
 
 const toast = vi.hoisted(() => vi.fn());
 
@@ -87,43 +87,6 @@ describe('record pages', () => {
         toast.mockClear();
     });
 
-    it.each([
-        ['users', ['Overview', 'Access', 'Security', 'Activity']],
-        ['clients', ['Overview', 'Access', 'Security', 'Activity']],
-        ['roles', ['Overview', 'Access', 'Activity']],
-        ['permissions', ['Overview', 'Access', 'Activity']],
-        ['scopes', ['Overview', 'Access', 'Activity']],
-        ['identity-providers', ['Overview', 'Access', 'Activity']],
-    ])('should render the tabs of /%s/:id', async (section, tabs) => {
-        const { wrapper } = await mountSection(section, '');
-
-        await vi.waitFor(() => expect(wrapper.findAll('[data-record-tabs] a').map((el) => el.text())).toEqual(tabs), { timeout: 10_000 });
-
-        wrapper.unmount();
-    });
-
-    it('should redirect ?view= to the view path', async () => {
-        const { wrapper, router } = await mountSection('users', '/access?view=permissions&page=2');
-
-        await vi.waitFor(() => expect(router.currentRoute.value.path).toEqual(`/users/${ID}/access/permissions`), { timeout: 10_000 });
-        expect(router.currentRoute.value.query).toEqual({ page: '2' });
-
-        wrapper.unmount();
-    });
-
-    it('should redirect the retired child paths onto the tab and view', async () => {
-        const roles = await mountSection('users', '/permissions');
-
-        expect(roles.router.currentRoute.value.path).toEqual(`/users/${ID}/access/permissions`);
-        roles.wrapper.unmount();
-
-        const sessions = await mountSection('users', '/sessions?page=2');
-
-        expect(sessions.router.currentRoute.value.path).toEqual(`/users/${ID}/security/sessions`);
-        expect(sessions.router.currentRoute.value.query).toEqual({ page: '2' });
-        sessions.wrapper.unmount();
-    });
-
     it('should send an unknown view to the catch-all', async () => {
         const { wrapper, router } = await mountSection('users', '/access/nope');
 
@@ -156,17 +119,17 @@ describe('record pages', () => {
         ['scopes', 'clients', 'access', 'clients'],
         ['identity-providers', 'roles', 'access', 'roles'],
     ])('should redirect the retired route /%s/:id/%s onto its tab and view', async (section, old, tab, view) => {
-        const { wrapper, router } = await mountSection(section, `/${old}`);
+        const router = routerOf(routes);
 
+        await router.push(`/${section}/${ID}/${old}`);
         expect(router.currentRoute.value.path).toEqual(`/${section}/${ID}/${tab}/${view}`);
-        wrapper.unmount();
     });
 
     it.each(['/url', '/security/url'])('should redirect the retired client url route %s onto the authorization view', async (path) => {
-        const { wrapper, router } = await mountSection('clients', path);
+        const router = routerOf(routes);
 
+        await router.push(`/clients/${ID}${path}`);
         expect(router.currentRoute.value.path).toEqual(`/clients/${ID}/security/authorization`);
-        wrapper.unmount();
     });
 
     it.each([

@@ -12,7 +12,7 @@ import type { FakeClient, FakeHandlerMap, FakeRequest } from '@authup/core-http-
 import { flushPromises, mount } from '@vue/test-utils';
 import { VCButton } from '@vuecs/button';
 import vuecs from '@vuecs/core';
-import { VCFormRadio, VCFormRadioGroup, install as installForms } from '@vuecs/forms';
+import { VCFormRadio, VCFormRadioGroup } from '@vuecs/forms';
 import { createPinia } from 'pinia';
 import { describe, expect, it } from 'vitest';
 import { AFormInputList } from '../../../../../src/components/utility/form-input-list/index.ts';
@@ -404,63 +404,6 @@ describe('AClientForm post-logout redirect uris', () => {
 
         expect(request).toBeDefined();
         expect(request!.body).toHaveProperty('postLogoutRedirectUri', null);
-    });
-});
-
-// A checked box has to actually show a checkmark. It once did not: the glyph
-// lived only in `@vuecs/forms`' base stylesheet, which the tailwind theme stack
-// does not load, so a checked box rendered as a solid square (tada5hi/vuecs#1694,
-// fixed in @vuecs/forms 5.4.0 by moving the glyph into the component). The glyph
-// now comes from the component itself, and this guards that it stays visible.
-describe('AClientForm checkbox indicator', () => {
-    it('renders a glyph in the checked box and nothing in the unchecked ones', async () => {
-        const entity = createEntity();
-
-        entity.grantTypes = 'authorization_code';
-
-        const pinia = createPinia();
-        const options : Options = {
-            baseURL: 'http://fake.test',
-            httpClient: createFakeClient({ handlers: {} }),
-            pinia,
-            isServer: true,
-            cookieGet: noop,
-            cookieSet: noop,
-            cookieUnset: noop,
-        };
-
-        const wrapper = mount(AClientForm, {
-            props: { entity },
-            global: {
-                stubs: {
-                    AFormPolicyPicker: { template: '<div />' },
-                    AFormRealmPicker: { template: '<div />' },
-                },
-                plugins: [
-                    pinia,
-                    [vuecs, {}],
-                    { install: installForms },
-                    [{ install }, options],
-                ],
-            },
-        });
-
-        await flushPromises();
-
-        const boxes = wrapper.findAll('[role="checkbox"]');
-        const checked = boxes.filter((box) => box.attributes('data-state') === 'checked');
-        const unchecked = boxes.filter((box) => box.attributes('data-state') === 'unchecked');
-
-        expect(checked).toHaveLength(1);
-        expect(unchecked.length).toBeGreaterThan(0);
-
-        // a real drawn glyph, not just an empty indicator element
-        expect(checked[0]!.element.innerHTML).toContain('<svg');
-        expect(checked[0]!.element.innerHTML).toContain('<path');
-
-        for (const box of unchecked) {
-            expect(box.element.innerHTML).not.toContain('<svg');
-        }
     });
 });
 

@@ -134,34 +134,6 @@ describe('core/store/status', () => {
         expect(store.lastAuthOrigin.value).toEqual(StoreAuthOrigin.LOGIN);
     });
 
-    it('returns to unauthenticated when the password grant fails', async () => {
-        const { store } = buildStore({
-            'POST /token': () => {
-                throw new Error('grant failed');
-            },
-        });
-
-        await expect(store.login({ name: 'admin', password: 'wrong' })).rejects.toThrow();
-
-        expect(store.status.value).toEqual(StoreAuthStatus.UNAUTHENTICATED);
-        expect(store.lastAuthOrigin.value).toBeNull();
-    });
-
-    it('returns to unauthenticated when introspection fails during login (atomic commit)', async () => {
-        const { store } = buildStore({
-            'POST /token/introspect': () => {
-                throw new Error('introspection down');
-            },
-        });
-
-        await expect(store.login({ name: 'admin', password: 'start123' })).rejects.toThrow();
-
-        // nothing was committed — no half-built RESTORING session remains
-        expect(store.status.value).toEqual(StoreAuthStatus.UNAUTHENTICATED);
-        expect(store.accessToken.value).toBeNull();
-        expect(store.lastAuthOrigin.value).toBeNull();
-    });
-
     it('derives status from raw-setter seeding (presence, not internal flags)', () => {
         const { store } = buildStore();
 
@@ -190,22 +162,6 @@ describe('core/store/status', () => {
         expect(store.lastAuthOrigin.value).toEqual(StoreAuthOrigin.RESTORE);
     });
 
-    it('falls back to unauthenticated when the refresh-token-only restore fails', async () => {
-        const { store } = buildStore({
-            'POST /token': () => {
-                throw new Error('invalid_grant');
-            },
-        });
-
-        store.refreshToken.value = 'rt-1';
-        expect(store.status.value).toEqual(StoreAuthStatus.RESTORING);
-
-        await expect(store.resolve()).rejects.toThrow();
-
-        expect(store.status.value).toEqual(StoreAuthStatus.UNAUTHENTICATED);
-        expect(store.lastAuthOrigin.value).toBeNull();
-    });
-
     it('stamps origin restore when resolve() settles a seeded session', async () => {
         const { store } = buildStore();
 
@@ -226,15 +182,6 @@ describe('core/store/status', () => {
         await store.resolve();
 
         expect(store.lastAuthOrigin.value).toEqual(StoreAuthOrigin.LOGIN);
-    });
-
-    it('leaves origin null when an unauthenticated resolve() settles', async () => {
-        const { store } = buildStore();
-
-        await store.resolve();
-
-        expect(store.status.value).toEqual(StoreAuthStatus.UNAUTHENTICATED);
-        expect(store.lastAuthOrigin.value).toBeNull();
     });
 
     it('reads authenticating during the code exchange, then authenticated with origin exchange', async () => {

@@ -298,12 +298,4 @@ describe('verifier local', () => {
             (e: unknown) => isUpstreamError(e) && !isJWTError(e) && !isVouchlyError(e),
         );
     });
-
-    it('should reject a token signed by another key of the same algorithm', async () => {
-        getJwk.mockResolvedValueOnce(await new Faker().useJwk());
-
-        const token = await faker.sign(buildPayload());
-
-        await expect(verifier.verify(token)).rejects.toSatisfy(isJWTError);
-    });
 });

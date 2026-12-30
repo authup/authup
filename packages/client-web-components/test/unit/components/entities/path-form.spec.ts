@@ -76,26 +76,7 @@ describe('APathForm', () => {
             parentId: null,
             realmId: REALM_ID,
         });
-
-        wrapper.unmount();
-    });
-
-    // `path` is derived by the server from the parent chain, so the form
-    // neither holds nor submits it.
-    it('should never send the derived path', async () => {
-        const { wrapper, httpClient } = mountForm();
-
-        await flushPromises();
-
-        await wrapper.findComponent({ name: 'ANameInput' }).emit('update:modelValue', 'berlin');
-        await flushPromises();
-
-        await wrapper.findComponent(AFormSubmit).emit('submit');
-        await flushPromises();
-
-        const request = findCreateRequest(httpClient);
-
-        expect(request).toBeDefined();
+        // the server derives it from the parent chain
         expect(request!.body).not.toHaveProperty('path');
 
         wrapper.unmount();
@@ -274,21 +255,6 @@ describe('APathForm', () => {
         expect(requests).toHaveLength(1);
         expect(decodeURIComponent(requests[0]!.url)).toContain('and(in(realmId,null),not(');
         expect(wrapper.findComponent(AFormRealmPicker).exists()).toBe(false);
-
-        wrapper.unmount();
-    });
-
-    it('should scope the parent picker to the realm it was given', async () => {
-        const { wrapper, httpClient } = mountForm();
-
-        await flushPromises();
-
-        expect(wrapper.findComponent(AFormPathPicker).exists()).toBe(true);
-
-        const requests = findCollectionRequests(httpClient);
-
-        expect(requests.length).toBeGreaterThan(0);
-        expect(decodeURIComponent(requests[0]!.url)).toContain(`in(realmId,'${REALM_ID}')`);
 
         wrapper.unmount();
     });

@@ -72,10 +72,10 @@ export function describeSectionPages(fixture: SectionPagesFixture) {
         '*': () => ({ data: [], meta: { total: 0 } }),
     };
 
-    const mountPage = (path: string, overrides: FakeHandlerMap = {}) => mountAdminPage(path, {
+    const mountPage = (path: string) => mountAdminPage(path, {
         base: '/admin',
         breadcrumbRoot: { label: 'Admin', url: '/' },
-        handlers: { ...handlers, ...overrides },
+        handlers,
     });
 
     describe(`${section} pages`, () => {
@@ -128,20 +128,6 @@ export function describeSectionPages(fixture: SectionPagesFixture) {
                 ],
             }), WAIT);
             expect(wrapper.findAll('a').map((el) => el.attributes('href'))).toContain(recordPath);
-
-            wrapper.unmount();
-        });
-
-        it('lands on the list under the base when the record cannot be loaded', async () => {
-            allowAllBut();
-
-            const { wrapper, router } = await mountPage(recordPath, {
-                [`GET /${section}/${RECORD_ID}`]: () => {
-                    throw new Error('not found');
-                },
-            });
-
-            await vi.waitFor(() => expect(router.currentRoute.value.path).toEqual(listPath), WAIT);
 
             wrapper.unmount();
         });

@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+    AdminRouteMetaKey,
     AdminRouteName,
     adminSections,
     buildAdminRoutes,
@@ -80,6 +81,22 @@ describe('admin routes', () => {
             requirePermissions: ['user_create'],
             navigationId: 'admin',
         });
+    });
+
+    it.each(adminSections)('gates every page of $name on the permissions of its entity', (section) => {
+        const routes = flatten(buildAdminRoutes({ sections: [section] }));
+        const gateOf = (suffix: string) => routes
+            .find((route) => route.path === `/${section.path}${suffix}`)
+            ?.meta?.[AdminRouteMetaKey.REQUIRED_PERMISSIONS] as string[] | undefined;
+
+        const collection = gateOf('') ?? [];
+        const create = collection.filter((name) => name.endsWith('_create'));
+
+        expect(collection.length).toBeGreaterThan(0);
+        expect(gateOf('/add') ?? []).toEqual(create);
+        expect(gateOf('/:id')).toContain(create[0]?.replace('_create', '_update') ?? collection[0]);
+        // the sidebar shows an entry to whoever may open its collection
+        expect(section.permissions).toEqual(expect.arrayContaining(collection));
     });
 
     it('names no permission gate for a page without permissions', () => {

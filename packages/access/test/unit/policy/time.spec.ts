@@ -82,43 +82,28 @@ describe('src/policy/time', () => {
         },
     );
 
-    it('should parse options', async () => {
+    it('should parse options with unknown', async () => {
         const validator = new TimePolicyValidator();
-        const output = await validator.run({
+        const input: TimePolicy & { foo?: string } = {
             start: '08:00:00',
             end: '16:00:00',
             interval: 'daily',
             dayOfWeek: 0,
             dayOfMonth: 1,
             dayOfYear: 1,
-        } satisfies TimePolicy);
-
-        expect(output.start)
-            .toEqual('08:00:00');
-        expect(output.end)
-            .toEqual('16:00:00');
-        expect(output.interval)
-            .toEqual('daily');
-        expect(output.dayOfWeek)
-            .toEqual(0);
-        expect(output.dayOfMonth)
-            .toEqual(1);
-        expect(output.dayOfYear)
-            .toEqual(1);
-    });
-
-    it('should parse options with unknown', async () => {
-        const validator = new TimePolicyValidator();
-        const input: TimePolicy & { foo?: string } = {
-            start: '08:00:00',
             foo: 'bar',
         };
         const output = await validator.run(input) as Partial<TimePolicy> & { foo?: string };
 
-        expect(output.start)
-            .toEqual('08:00:00');
-        expect(output.foo)
-            .toBeUndefined();
+        expect(output).toMatchObject({
+            start: '08:00:00',
+            end: '16:00:00',
+            interval: 'daily',
+            dayOfWeek: 0,
+            dayOfMonth: 1,
+            dayOfYear: 1,
+        });
+        expect(output.foo).toBeUndefined();
     });
     it('applies a bound at the epoch', async () => {
         // 23:59 local is after the epoch's local time of day in every zone

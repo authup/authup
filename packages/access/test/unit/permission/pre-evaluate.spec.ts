@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { ErrorCode } from '@authup/errors';
 import { DecisionStrategy } from '@authup/kit';
 import type { Grant, RealmScope } from '../../../src/index.ts';
 import {
@@ -81,7 +82,7 @@ describe('src/permission/evaluator (derived pre-gate)', () => {
         await expect(evaluator.evaluate({
             name: 'user_edit',
             data: new PolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { name: 'guest' } }),
-        })).rejects.toBeInstanceOf(PermissionError);
+        })).rejects.toMatchObject({ code: ErrorCode.PERMISSION_EVALUATION_FAILED });
     });
 
     it('should deny a settled-false identity policy at the pre-gate', async () => {

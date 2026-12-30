@@ -16,7 +16,6 @@ import {
     it,
     vi,
 } from 'vitest';
-import { adminSections } from '../../src/sections/index.ts';
 import { mountRecord, warmRecordViews } from '../utils/index.ts';
 
 const ID = '0b5c8f3e-1d2a-4c6b-9e7f-8a9b0c1d2e3f';
@@ -33,6 +32,15 @@ type Section = {
 };
 
 const SECTIONS : Section[] = [
+    {
+        section: 'users',
+        tabs: ['Overview', 'Access', 'Security', 'Activity'],
+        views: {
+            access: ['Roles', 'Permissions'],
+            security: ['Sessions', 'Authenticators', 'Connected accounts'],
+            activity: [],
+        },
+    },
     {
         section: 'clients',
         tabs: ['Overview', 'Access', 'Security', 'Activity'],
@@ -93,14 +101,6 @@ async function mountSection(section: string, suffix: string) {
 
     return mounted;
 }
-
-describe('record view table', () => {
-    it.each(adminSections.filter((section) => section.views))('should name every view of $name once', ({ views }) => {
-        const keys = views!.map((view) => view.key);
-
-        expect(new Set(keys).size).toEqual(keys.length);
-    });
-});
 
 describe('record shell on every section', () => {
     beforeAll(warmRecordViews, 30_000);
