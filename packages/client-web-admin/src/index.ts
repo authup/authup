@@ -72,13 +72,21 @@ export {
     pickAdminSections,
 } from './sections/index.ts';
 
+export type {
+    EntityEventStatsLoadFn,
+    EntityEventStatsResponse,
+    EntityStats,
+    EntityStatsLoadFn,
+    EntityStatsLoadQuery,
+    EntityStatsOptions,
+    EntityStatsResponseLike,
+    EntityStatsWindow,
+    EntityStatsWindowEntry,
+    StatsWindowCoverage,
+} from './composables/index.ts';
+export { ENTITY_STATS_WINDOWS, useEntityStats } from './composables/index.ts';
+export { AEntityActivity, AStatsWindowSwitch } from './stats/index.ts';
+
 // Used by the dashboard and the login page of Authup's console only. Not part
 // of the public API.
-export type { EntityStats, EntityStatsLoadFn } from './composables/index.ts';
-export {
-    ENTITY_STATS_WINDOWS,
-    useAdminErrorToast,
-    useEntityStats,
-    useEventStats,
-} from './composables/index.ts';
-export { AStatsWindowSwitch } from './stats/index.ts';
+export { useAdminErrorToast, useEventStats } from './composables/index.ts';

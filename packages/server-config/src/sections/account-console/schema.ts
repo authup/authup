@@ -10,6 +10,7 @@ import {
     readEnvBool,
     readEnvInt,
     readEnvString,
+    readEnvStringTrimmed,
 } from 'confinity';
 import { createValidator } from '@validup/zod';
 import { z } from 'zod';
@@ -91,7 +92,7 @@ export const ACCOUNT_CONSOLE_SCHEMA = defineSchema<
             default: '',
             description: 'Host address the HTTP listener binds. Inherits the deployment-wide `host` (HOST) unless it names its own.',
             env: EnvironmentVariable.ACCOUNT_CONSOLE_HOST,
-            readEnv: readEnvString,
+            readEnv: readEnvStringTrimmed,
             resolve: ({ value, get }) => value || get('host') as string,
         },
     },

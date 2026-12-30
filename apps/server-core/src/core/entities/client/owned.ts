@@ -22,28 +22,19 @@ export async function removeClientOwnedDefinitions(
 
         if (policy && policy.clientId === client.id) {
             // inactive too, so a failure further down leaves a closed client;
-            // only the two columns, on the locked row, so a concurrent write
-            // to the client survives
+            // only the two columns, so a concurrent write to the client survives
             const detached: Pick<Client, 'accessPolicyId' | 'active'> = {
                 accessPolicyId: null,
                 active: false,
             };
 
-            await ctx.repository.transaction(async (repository) => {
-                const row = await repository.findOneBy({ id: client.id });
-
-                if (row) {
-                    await repository.save(repository.merge(row, detached));
-                }
-            }, { lock: 'write-non-key' });
+            await ctx.repository.updateById(client.id, detached);
 
             Object.assign(client, detached);
         }
     }
 
-    const permissions = await ctx.permissionRepository.findManyBy({ clientId: client.id });
-
-    await ctx.permissionRepository.removeMany(permissions);
+    await ctx.permissionRepository.removeManyBy({ clientId: client.id });
 
     const roots = await ctx.policyRepository.findManyBy({ clientId: client.id, parentId: null });
 

@@ -122,11 +122,12 @@ export type StatsWindowCoverage = {
 /**
  * What any `GET /<collection>/@stats` answers, stated structurally so the
  * event read (whose buckets carry `scope` and `name`, and whose meta carries
- * `enabled`) and the plain entity reads fit the same composable.
+ * `enabled`), the plain entity reads and those of another service, which owes
+ * the total alone, fit the same composable.
  */
 export type EntityStatsResponseLike = {
     data: { createdAt?: string, count: number }[],
-    meta: EntityStatsMeta,
+    meta: Pick<EntityStatsMeta, 'total'> & Partial<EntityStatsMeta>,
 };
 
 /**
@@ -141,6 +142,21 @@ export type EntityStatsLoadQuery = Omit<EntityStatsQuery, 'groups'> & { groups: 
  * knows no entity and a page hands it whichever facet it lists.
  */
 export type EntityStatsLoadFn<R extends EntityStatsResponseLike = EntityStatsResponseLike> = (query: EntityStatsLoadQuery) => Promise<R>;
+
+/**
+ * What the event read of the activity boxes answers: rows counted per event
+ * `name`. The meta may carry the source's own coverage.
+ */
+export type EntityEventStatsResponse = {
+    data: {
+        createdAt?: string,
+        name: string,
+        count: number
+    }[],
+    meta: { total: number } & Record<string, any>,
+};
+
+export type EntityEventStatsLoadFn = EntityStatsLoadFn<EntityEventStatsResponse>;
 
 export type EntityStatsOptions<R extends EntityStatsResponseLike = EntityStatsResponseLike> = {
     load: EntityStatsLoadFn<R>,

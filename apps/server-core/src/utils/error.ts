@@ -15,6 +15,7 @@ import {
     isAuthupError,
     normalizeError,
 } from '@authup/errors';
+import { defineIssueItem } from '@ebec/core';
 import { isHTTPError } from '@ebec/http';
 import {
     isEntityConflictError,
@@ -88,7 +89,13 @@ export function sanitizeError(input: unknown): AuthupError {
                     input.message,
                 stack: input.stack,
             }) :
-            new ValidationError({ message: input.message, stack: input.stack });
+            new ValidationError({
+                message: input.message,
+                stack: input.stack,
+                issues: input.property ?
+                    [defineIssueItem({ path: input.property.split('.'), message: input.message })] :
+                    [],
+            });
     }
 
     if (isValidupError(input)) {

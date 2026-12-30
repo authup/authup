@@ -15,7 +15,7 @@ import type { DataSource, Repository } from 'typeorm';
 import type { IQueryCache } from '../../../database/cache/index.ts';
 import { QUERY_CACHE_SCOPED_VALUE_NORMALIZER } from '../../../database/cache/index.ts';
 import { fetchMany } from '@repoly/typeorm';
-import { applyQuery } from '../../../database/repositories/query.ts';
+import { applyPageQuery } from '../../../database/repositories/query.ts';
 import { ConsentEntity } from '../../../../../adapters/database/domains/index.ts';
 import { isDatabaseUniqueViolationError } from 'typeorm-extension';
 import type {
@@ -40,7 +40,7 @@ export class ConsentRepositoryAdapter implements IConsentRepository {
     ): Promise<EntityRepositoryFindManyResult<Consent>> {
         const qb = this.repository.createQueryBuilder('consent');
 
-        const { pagination, complete } = applyQuery(qb, query);
+        const { pagination, complete } = applyPageQuery(qb, query);
 
 
         // Always expose only a client SUMMARY (id / name / displayName /

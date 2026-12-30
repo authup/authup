@@ -24,11 +24,7 @@ export class FakePolicyRepository extends MemoryEntityRepository<Policy> impleme
      * out is gone.
      */
     override async save(entity: Policy): Promise<Policy> {
-        if (entity.id) {
-            await super.remove(entity);
-        }
-
-        return super.save(entity);
+        return entity.id ? this.upsert(entity) : super.save(entity);
     }
 
     async findDescendantsTree(entity: Policy): Promise<Policy> {

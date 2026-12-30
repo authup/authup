@@ -144,14 +144,24 @@ export class ComponentsModule implements IModule {
         const stopped = await Promise.allSettled(components.map((component) => component.stop()));
         const settled = await Promise.allSettled(components.map((component) => component.settled?.()));
 
-        [...stopped, ...settled].forEach((result) => {
-            if (result.status === 'fulfilled' || !logger.success) {
-                return;
-            }
+        const reasons = [...stopped, ...settled]
+            .filter((result) => result.status === 'rejected')
+            .map((result) => result.reason);
 
-            logger.data.warn('Stopping a background component failed.');
-            logger.data.warn(result.reason);
-        });
+        if (reasons.length === 0) {
+            return;
+        }
+
+        if (logger.success) {
+            reasons.forEach((reason) => {
+                logger.data.warn('Stopping a background component failed.');
+                logger.data.warn(reason);
+            });
+        }
+
+        // orkos tears the remaining modules down before it reports this, so
+        // the process ends with a failure and the database is closed anyway.
+        throw new AggregateError(reasons, 'Stopping the background components failed.');
     }
 
     /**

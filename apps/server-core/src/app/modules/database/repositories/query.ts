@@ -10,7 +10,7 @@ import type { IQuery } from '@rapiq/core';
 import type { TypeormGroupedOutput } from '@rapiq/adapter-typeorm';
 import { TypeormAdapter } from '@rapiq/adapter-typeorm';
 import type { ApplyQueryOutput, TypeormQueryOptions } from '@repoly/typeorm';
-import { applyQuery as applyTypeormQuery } from '@repoly/typeorm';
+import { applyQuery as applyTypeormQuery, boundQueryPagination } from '@repoly/typeorm';
 import type { EntityTarget, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { schemaRegistry } from '../../../../core/index.ts';
 import { ATTRIBUTE_KEY_RESOLVERS } from './attribute/store.ts';
@@ -63,6 +63,20 @@ export function applyQuery(
     query?: IQuery,
 ) : ApplyQueryOutput {
     return applyTypeormQuery(queryBuilder, query, buildQueryOptions(readRootTarget(queryBuilder)));
+}
+
+/**
+ * `applyQuery` for a read that answers a page: a query built in code is kept
+ * within the `maxLimit` of the schema as well. A read that has to reach every
+ * matching row (a bulk revoke) stays with `applyQuery`.
+ */
+export function applyPageQuery(
+    queryBuilder: SelectQueryBuilder<any>,
+    query: IQuery,
+) : ApplyQueryOutput {
+    const options = buildQueryOptions(readRootTarget(queryBuilder));
+
+    return applyTypeormQuery(queryBuilder, boundQueryPagination(query, options), options);
 }
 
 /**

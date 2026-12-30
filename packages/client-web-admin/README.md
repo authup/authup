@@ -4,7 +4,7 @@
 
 You decide which sections of the admin area your app shows and under which path. The package supplies their pages, routes, navigation entries, breadcrumbs and record tabs, so your app does not keep its own copy.
 
-[Installation](#installation) · [Quick start](#quick-start) · [Sections](#sections) · [Routes and navigation](#routes-and-navigation) · [The admin definition](#the-admin-definition) · [Page building blocks](#page-building-blocks) · [Record views](#record-views) · [API](#api) · [Notes](#notes)
+[Installation](#installation) · [Quick start](#quick-start) · [Sections](#sections) · [Routes and navigation](#routes-and-navigation) · [The admin definition](#the-admin-definition) · [Page building blocks](#page-building-blocks) · [Record views](#record-views) · [Statistics](#statistics) · [API](#api) · [Notes](#notes)
 
 ## Why @authup/client-web-admin?
 
@@ -424,6 +424,53 @@ const section = defineAdminSection({
 - The route of a view carries its key under `AdminRouteMetaKey.RECORD_VIEW`. `useRecordViewRoute` and `useRecordViewCrumb` read it.
 - `useRecordTabs(section, entityId)` returns the tab bar items, and `<ARecordSummaries :section :entity-id>` renders the summary cards of the overview. `<ARealmCounts :realm-id>` is the realm overview's count row.
 
+## Statistics
+
+`<AEntityActivity>` renders the boxes above an entity list: its total, and how many records were created, updated and deleted in the chosen window. For an entity of Authup, `type` and `load` are enough:
+
+```vue
+<AEntityActivity type="user" :load="(query) => client.user.getStats(query)" />
+```
+
+An app with entities and events of its own passes the event read as well. Here the events come from another service, which names its retention `retentionDays`:
+
+```vue
+<script setup lang="ts">
+import { AEntityActivity } from '@authup/client-web-admin';
+import type { EntityEventStatsLoadFn, EntityStatsLoadFn } from '@authup/client-web-admin';
+
+defineProps<{ loadProjects: EntityStatsLoadFn, loadEvents: EntityEventStatsLoadFn }>();
+</script>
+<template>
+    <AEntityActivity
+        type="project"
+        :load="loadProjects"
+        :load-events="loadEvents"
+        :event-coverage="(meta) => ({ retentionDays: meta.retentionDays })"
+    />
+</template>
+```
+
+| Prop | Purpose |
+|------|---------|
+| `type` | The entity type, the `refType` of its events |
+| `load` | The statistic of the entity, for the total (`meta.total`) |
+| `audited` | `false` for an entity without events: only the total is shown |
+| `realmScoped` | `false` for an entity without a realm: neither read is filtered by the managed realm |
+| `loadEvents` | The event read. It receives the query (`filters`, a time bucket and `name` as `groups`, the `count` aggregate) and answers `{ data, meta }`: rows with `name` and `count`, and a `meta` with `total`. Default: `client.event.getStats` |
+| `eventFilters` | Merged over the filters of the event read, which are `scope: 'entity'`, `refType` and `realmId` (the managed realm and `null`). A key set to `undefined` drops that filter |
+| `eventNames` | The event names behind the boxes, e.g. `{ deleted: 'removed' }`. Default: `created`, `updated`, `deleted` |
+| `eventCoverage` | How far back the events reach, from the `meta` of the answer: `{ retentionDays, aggregateFrom? }`, with `0` for no limit. A window past it is disabled, and a selected one gives way to the longest that is covered. Default: the retention Authup reports, so an event source of your own that deletes old events has to pass it, or a long window counts too few |
+| `eventPermission` | The permission the three operation boxes need. Default: `event_read` |
+
+A new `loadEvents` alone does not reload the boxes, so an inline function is fine. Give the component a `:key` to switch it to another source.
+
+The query a read receives is built with `@rapiq/core` and bounds `createdAt` from below. Hand it to a client that takes such a query, or encode it with `buildQueryString` of `@authup/core-http-kit`; it is not plain JSON.
+
+The `aside` slot sits at the end of the row of the window switch.
+
+For boxes of your own, `useEntityStats({ load, filters, window, groups?, paused?, onError? })` runs one read and repeats it when its filters or its window change. It returns `response`, `busy`, `forbidden` (the read answered 403) and `load`. `ENTITY_STATS_WINDOWS` holds the windows `24h`, `7d`, `30d` and `90d`, and `<AStatsWindowSwitch v-model :coverage :disabled-title>` lets a visitor pick one.
+
 ## API
 
 | Group | Exports |
@@ -434,8 +481,9 @@ const section = defineAdminSection({
 | Navigation | `buildAdminNavigation`; types `AdminNavigationOptions`, `AdminNavigationItemMeta` |
 | Page building blocks | `APageOutlet` and the values of [Page building blocks](#page-building-blocks); types `SectionBreadcrumbOptions`, `BreadcrumbChild`, `EntityBreadcrumbContext`, `EntityBreadcrumbAncestor`, `RecordNamed`, `RecordHeading` |
 | Record views | `ARecordSummaries`, `ARealmCounts`, `useVisibleViews`, `useRecordTabs`, `useRecordViewRoute`, `useRecordViewCrumb`; types `RecordView`, `RecordTab`, `VisibleViews` |
+| Statistics | `AEntityActivity`, `AStatsWindowSwitch`, `useEntityStats`, `ENTITY_STATS_WINDOWS`; types `EntityStatsLoadFn`, `EntityStatsLoadQuery`, `EntityStatsResponseLike`, `EntityStatsOptions`, `EntityStats`, `EntityStatsWindow`, `EntityStatsWindowEntry`, `EntityEventStatsLoadFn`, `EntityEventStatsResponse`, `StatsWindowCoverage` |
 
-The page components are not exported: they are reached through `section.pages`. `ENTITY_STATS_WINDOWS`, `useEntityStats`, `useEventStats`, `useAdminErrorToast`, `AStatsWindowSwitch` and the types `EntityStats` and `EntityStatsLoadFn` are exported for Authup's console and are not part of the API.
+The page components are not exported: they are reached through `section.pages`. `useEventStats` and `useAdminErrorToast` are exported for Authup's console and are not part of the API.
 
 ## Notes
 

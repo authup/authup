@@ -16,7 +16,7 @@ import type {
     Repository,
 } from 'typeorm';
 import { fetchMany } from '@repoly/typeorm';
-import { applyQuery } from '../query.ts';
+import { applyPageQuery } from '../query.ts';
 import { IdentityProviderAccountEntity } from '../../../../../adapters/database/domains/index.ts';
 import { isDatabaseUniqueViolationError, isRowLockSupported, runInTransaction } from 'typeorm-extension';
 import type {
@@ -41,7 +41,7 @@ export class IdentityProviderAccountRepositoryAdapter implements IIdentityProvid
     ): Promise<EntityRepositoryFindManyResult<IdentityProviderAccount>> {
         const qb = this.repository.createQueryBuilder('identityProviderAccount');
 
-        const { pagination, complete } = applyQuery(qb, query);
+        const { pagination, complete } = applyPageQuery(qb, query);
 
         if (options.userId) {
             // mandatory constraint — not overridable by a rapiq filter

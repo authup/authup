@@ -10,7 +10,7 @@ import type { IQuery } from '@rapiq/core';
 import { isUUID } from '@authup/kit';
 import type { Repository } from 'typeorm';
 import { fetchMany } from '@repoly/typeorm';
-import { applyQuery } from '../query.ts';
+import { applyPageQuery } from '../query.ts';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import type {
     IUserAuthenticatorRepository,
@@ -126,7 +126,7 @@ export class UserAuthenticatorRepositoryAdapter implements IUserAuthenticatorRep
     ): Promise<EntityRepositoryFindManyResult<UserAuthenticator>> {
         const qb = this.repository.createQueryBuilder('userAuthenticator');
 
-        const { pagination, complete } = applyQuery(qb, query);
+        const { pagination, complete } = applyPageQuery(qb, query);
 
         if (options.owner) {
             if (!isUUID(options.owner.userId)) {

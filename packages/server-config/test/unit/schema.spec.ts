@@ -157,6 +157,29 @@ describe('SCHEMA', () => {
         expect((named as any).core.host).toEqual('10.0.0.5');
     });
 
+    it('trims a listener host of the environment and reads a blank one as unset', () => {
+        const read = (env: Record<string, string>) => resolveSchemaData<AuthupConfig>(
+            SCHEMA,
+            mergeSchemaData<AuthupConfig>(
+                SCHEMA,
+                buildSchemaDefaults<AuthupConfig>(SCHEMA),
+                readSchemaFromEnv<AuthupConfig>(SCHEMA, new Envix({ read: (key) => env[key] })),
+            ),
+        ) as any;
+
+        const config = read({
+            HOST: ' 10.0.0.5 ',
+            ADMIN_CONSOLE_HOST: '127.0.0.1\n',
+            ACCOUNT_CONSOLE_HOST: '  ',
+            AUTH_CONSOLE_HOST: ' ::1',
+        });
+
+        expect(config.defaultHost).toEqual('10.0.0.5');
+        expect(config.adminConsole.host).toEqual('127.0.0.1');
+        expect(config.accountConsole.host).toEqual('10.0.0.5');
+        expect(config.authConsole.host).toEqual('::1');
+    });
+
     it('lets the worker port inherit core.port unless it names its own', () => {
         const resolve = (...layers: Partial<AuthupConfig>[]) => resolveSchemaData<AuthupConfig>(
             SCHEMA,
