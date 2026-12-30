@@ -5,48 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { TrustAnchor } from '@authup/core-kit';
 import { EntityType } from '@authup/core-kit';
-import {
-    TranslatorTranslationEntityKey,
-    TranslatorTranslationNamespace,
-    TranslatorTranslationVuecsKey,
-} from '@authup/i18n';
-import type { SlotsType } from 'vue';
-import { defineComponent } from 'vue';
-import { useTranslation } from '@authup/client-web-kit';
-import type { EntityCollectionVSlots } from '../../utility/index.ts';
-import {
-    defineEntityCollectionManager,
-    defineEntityCollectionVEmitOptions,
-    defineEntityCollectionVProps,
-} from '../../utility/index.ts';
+import { defineEntityCollection } from '../../utility/index.ts';
 
-export const ATrustAnchors = defineComponent({
-    props: defineEntityCollectionVProps<TrustAnchor>(),
-    emits: defineEntityCollectionVEmitOptions<TrustAnchor>(),
-    slots: Object as SlotsType<EntityCollectionVSlots<TrustAnchor>>,
-    setup(props, ctx) {
-        const { render } = defineEntityCollectionManager({
-            type: `${EntityType.TRUST_ANCHOR}`,
-            props,
-            setup: ctx,
-        });
-
-        const translationName = useTranslation({
-            namespace: TranslatorTranslationNamespace.ENTITY,
-            key: TranslatorTranslationEntityKey.TRUST_ANCHOR,
-            count: 2,
-        });
-
-        const translation = useTranslation({
-            namespace: TranslatorTranslationNamespace.VUECS,
-            key: TranslatorTranslationVuecsKey.NO_MORE,
-            data: { name: translationName },
-        });
-
-        return () => render({ noMore: { content: translation.value } });
-    },
-});
+export const ATrustAnchors = defineEntityCollection(`${EntityType.TRUST_ANCHOR}`);
 
 export default ATrustAnchors;

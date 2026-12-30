@@ -6,43 +6,8 @@
  */
 
 import { EntityType } from '@authup/core-kit';
-import type { Event as EventEntity } from '@authup/core-kit';
-import { TranslatorTranslationEntityKey, TranslatorTranslationNamespace, TranslatorTranslationVuecsKey } from '@authup/i18n';
-import type { SlotsType } from 'vue';
-import { defineComponent } from 'vue';
-import { useTranslation } from '@authup/client-web-kit';
-import type { EntityCollectionVSlots } from '../../utility/index.ts';
-import {
-    defineEntityCollectionManager,
-    defineEntityCollectionVEmitOptions,
-    defineEntityCollectionVProps,
-} from '../../utility/index.ts';
+import { defineEntityCollection } from '../../utility/index.ts';
 
-export const AEvents = defineComponent({
-    props: defineEntityCollectionVProps<EventEntity>(),
-    emits: defineEntityCollectionVEmitOptions<EventEntity>(),
-    slots: Object as SlotsType<EntityCollectionVSlots<EventEntity>>,
-    setup(props, ctx) {
-        const { render } = defineEntityCollectionManager({
-            type: `${EntityType.EVENT}`,
-            props,
-            setup: ctx,
-        });
-
-        const translationName = useTranslation({
-            namespace: TranslatorTranslationNamespace.ENTITY,
-            key: TranslatorTranslationEntityKey.EVENT,
-            count: 2,
-        });
-
-        const translation = useTranslation({
-            namespace: TranslatorTranslationNamespace.VUECS,
-            key: TranslatorTranslationVuecsKey.NO_MORE,
-            data: { name: translationName },
-        });
-
-        return () => render({ noMore: { content: translation.value } });
-    },
-});
+export const AEvents = defineEntityCollection(`${EntityType.EVENT}`);
 
 export default AEvents;
