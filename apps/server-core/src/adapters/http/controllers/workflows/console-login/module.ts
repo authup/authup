@@ -340,10 +340,6 @@ export class ConsoleLogin {
         return this.baseURL.replace(/\/+$/, '');
     }
 
-    protected basePath() : string {
-        return getURLBasePath(this.baseURL);
-    }
-
     protected buildConsoleURL() : string {
         return getURLBasePath(this.definition.consoleUrl);
     }

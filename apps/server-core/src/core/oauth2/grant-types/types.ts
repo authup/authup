@@ -56,10 +56,6 @@ export type OAuth2AuthorizeGrantContext = BaseGrantContext & {
     codeRedemptionManager?: IOAuth2AuthorizationCodeRedemptionManager,
 };
 
-export type OAuth2IdentityGrantContext = BaseGrantContext & {
-    refreshTokenIssuer: IOAuth2TokenIssuer,
-};
-
 export type OAuth2PasswordGrantContext = BaseGrantContext & {
     mfaChallengeProvider: IUserAuthenticatorRequirementProvider,
     refreshTokenIssuer: IOAuth2TokenIssuer,

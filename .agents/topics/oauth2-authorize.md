@@ -49,8 +49,6 @@ realm-mismatch card in `Authorize.vue` is UX only. Server-side, three points:
   re-authorizing itself still gains scope and lifetime (`resolveGrantedScope`
   admits any request asking for `global`; consent is recorded, not gated).
 - `lookup` / `deny` take any user bearer (neither mints).
-  `HTTPOAuth2IdentityGrantType` is unregistered; wiring it means calling the
-  assert there too.
 
 ### Response types: code only
 

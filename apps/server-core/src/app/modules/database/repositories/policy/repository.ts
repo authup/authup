@@ -138,6 +138,10 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
         }
     }
 
+    async findDescendantsTree(entity: Policy): Promise<Policy> {
+        return this.repository.findDescendantsTree(entity);
+    }
+
     /**
      * Walks parent_id, the column the delete cascade follows, so the set is
      * exactly what a delete of the entity removes. Under a transaction()
@@ -146,10 +150,6 @@ export class PolicyRepositoryAdapter extends EntityRepositoryAdapter<Policy, Pol
      * exclusive lock blocks a child insert referencing one of its rows until
      * commit, which the cascade would otherwise remove unevaluated.
      */
-    async findDescendantsTree(entity: Policy): Promise<Policy> {
-        return this.repository.findDescendantsTree(entity);
-    }
-
     async findDescendants(entity: Policy): Promise<Policy[]> {
         const isLocking = !!this.options.lock && this.options.lock !== 'none';
         const output: Policy[] = [];

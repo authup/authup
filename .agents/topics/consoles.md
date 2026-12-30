@@ -262,8 +262,7 @@ the split topology works unchanged.
   via the auto-consenting `account-console` client. The match runs on
   `event.path` before routing and normalizes like routup (case, one trailing
   slash, repeated slashes). Account-link routes are deliberately not denied.
-  `HTTPOAuth2IdentityGrantType` is unregistered but would mint from the
-  request identity; the deny-list keeps wiring it safe. Do not narrow it.
+  Do not narrow the deny-list.
 - **Residual, stated accurately.** XSS on the IdP origin can act as the user
   and leave with a portable credential: `POST /users/@me` sets a password
   without the current one, and `CLIENT_CREATE` allows a self-made confidential

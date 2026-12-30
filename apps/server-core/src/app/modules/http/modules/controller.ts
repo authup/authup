@@ -1125,7 +1125,6 @@ export class HTTPControllerModule {
             baseURL: config.publicUrl,
             identityResolver: container.resolve(IdentityInjectionKey.Resolver),
             identityPermissionProvider: container.resolve(IdentityInjectionKey.PermissionProvider),
-            sessionRepository: repository,
             logger: container.resolve(LoggerInjectionKey),
             statsService: this.createStatsService(container, SessionEntity, {
                 type: EntityType.SESSION,

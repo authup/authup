@@ -33,10 +33,6 @@ class FakeCodeRepository implements IOAuth2AuthorizationCodeRepository {
         return entity;
     }
 
-    async findOneById(id: string): Promise<OAuth2AuthorizationCode | null> {
-        return this.store.get(id) ?? null;
-    }
-
     async popOneById(id: string): Promise<OAuth2AuthorizationCode | null> {
         const entity = this.store.get(id) ?? null;
 
@@ -45,14 +41,6 @@ class FakeCodeRepository implements IOAuth2AuthorizationCodeRepository {
         }
 
         return entity;
-    }
-
-    async removeById(id: string): Promise<void> {
-        this.store.delete(id);
-    }
-
-    async remove(entity: OAuth2AuthorizationCode): Promise<void> {
-        this.store.delete(entity.id);
     }
 
     async save(): Promise<OAuth2AuthorizationCode> {

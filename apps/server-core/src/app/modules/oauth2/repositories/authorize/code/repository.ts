@@ -24,19 +24,6 @@ export class OAuth2AuthorizationCodeRepository implements IOAuth2AuthorizationCo
         this.cache = cache;
     }
 
-    async findOneById(id: string): Promise<OAuth2AuthorizationCode | null> {
-        const entity = await this.cache.get<OAuth2AuthorizationCode>(buildCacheKey({
-            prefix: CacheOAuth2Prefix.AUTHORIZATION_CODE,
-            key: id,
-        }));
-
-        if (entity) {
-            return entity;
-        }
-
-        return null;
-    }
-
     async popOneById(id: string): Promise<OAuth2AuthorizationCode | null> {
         return this.cache.pop<OAuth2AuthorizationCode>(buildCacheKey({
             prefix: CacheOAuth2Prefix.AUTHORIZATION_CODE,
@@ -78,16 +65,5 @@ export class OAuth2AuthorizationCodeRepository implements IOAuth2AuthorizationCo
             prefix: CacheOAuth2Prefix.AUTHORIZATION_CODE_REDEMPTION,
             key: id,
         })) ?? null;
-    }
-
-    async remove(entity: OAuth2AuthorizationCode): Promise<void> {
-        return this.removeById(entity.id);
-    }
-
-    async removeById(id: string): Promise<void> {
-        await this.cache.drop(buildCacheKey({
-            prefix: CacheOAuth2Prefix.AUTHORIZATION_CODE,
-            key: id,
-        }));
     }
 }

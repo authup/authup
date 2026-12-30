@@ -54,9 +54,6 @@ export function setRequestTokenPayload(event: IAppEvent, payload: OAuth2TokenPay
  * browser and no consent screen. It also needs nothing but the request, where
  * a comparison needs the resolved client, which on the device path only core
  * knows.
- *
- * `HTTPOAuth2IdentityGrantType` is unregistered today but mints a grant
- * straight from the request identity: wiring it means calling this too.
  */
 export function assertTokenMayAuthorize(event: IAppEvent) {
     if (useRequestTokenPayload(event)?.client_id) {
