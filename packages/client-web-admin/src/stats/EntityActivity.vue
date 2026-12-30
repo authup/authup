@@ -13,7 +13,7 @@ import {
     useTranslation,
     useTranslations,
 } from '@authup/client-web-kit';
-import type { EntityStatsQuery, EventStatsResponse } from '@authup/core-http-kit';
+import type { EntityStatsQuery, EventStatsMeta } from '@authup/core-http-kit';
 import { EntityDefaultEventName, EventScope, PermissionName } from '@authup/core-kit';
 import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@authup/i18n';
 import { VCStatCard } from '@vuecs/elements';
@@ -21,8 +21,11 @@ import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
 import { computed, defineComponent, ref } from 'vue';
 import type {
+    EntityEventStatsLoadFn,
+    EntityEventStatsResponse,
     EntityStatsLoadFn,
     EntityStatsWindow,
+    StatsWindowCoverage,
 } from '../composables/index.ts';
 import {
     ENTITY_STATS_WINDOWS,
@@ -77,6 +80,49 @@ export default defineComponent({
             type: Boolean,
             default: true,
         },
+        /**
+         * The event read behind the operation boxes, for an app that keeps
+         * its events elsewhere. Rows are counted by their `name`. default:
+         * the events of the injected Authup client
+         */
+        loadEvents: {
+            type: Function as PropType<EntityEventStatsLoadFn>,
+            default: undefined,
+        },
+        /**
+         * Merged over the filters of the event read: the entity scope, `type`
+         * as the `refType`, and the realm.
+         */
+        eventFilters: {
+            type: Object as PropType<Record<string, unknown>>,
+            default: undefined,
+        },
+        /**
+         * The event names each operation box counts, where they are not
+         * `created`, `updated` and `deleted`.
+         */
+        eventNames: {
+            type: Object as PropType<Partial<Record<`${EntityDefaultEventName}`, string>>>,
+            default: undefined,
+        },
+        /**
+         * How far back the events reach, read from the meta of the answer.
+         * default: the retention and rollups Authup reports
+         */
+        eventCoverage: {
+            type: Function as PropType<(meta: EntityEventStatsResponse['meta']) => StatsWindowCoverage>,
+            default: ({ entityRetentionDays, entityAggregateFrom }: Partial<EventStatsMeta>) => ({
+                retentionDays: entityRetentionDays ?? 0,
+                aggregateFrom: entityAggregateFrom,
+            }),
+        },
+        /**
+         * The permission the operation boxes need.
+         */
+        eventPermission: {
+            type: String,
+            default: PermissionName.EVENT_READ,
+        },
     },
     setup(props) {
         const client = injectHTTPClient();
@@ -84,7 +130,7 @@ export default defineComponent({
         const { realmManagementId } = storeToRefs(store);
         const locale = injectTranslatorLocale();
 
-        const mayReadEvents = usePermissionCheck({ name: PermissionName.EVENT_READ });
+        const mayReadEvents = usePermissionCheck(() => ({ name: props.eventPermission }));
         const canReadEvents = computed(() => props.audited && mayReadEvents.value);
 
         const window = ref<EntityStatsWindow>('7d');
@@ -101,12 +147,15 @@ export default defineComponent({
             window: ENTITY_STATS_WINDOWS['7d'],
         });
 
-        const eventStats = useEntityStats<EventStatsResponse>({
-            load: (query) => client.event.getStats(query),
+        const eventStats = useEntityStats<EntityEventStatsResponse>({
+            load: (query) => (props.loadEvents ?
+                props.loadEvents(query) :
+                client.event.getStats(query)),
             filters: () => ({
                 scope: EventScope.ENTITY,
                 refType: props.type,
                 ...realmFilter(),
+                ...props.eventFilters,
             }) as EntityStatsQuery['filters'],
             window: windowEntry,
             groups: ['name'],
@@ -115,7 +164,8 @@ export default defineComponent({
 
         const numberFormat = computed(() => new Intl.NumberFormat(locale.value));
 
-        const countOf = (name: `${EntityDefaultEventName}`) : number => {
+        const countOf = (operation: `${EntityDefaultEventName}`) : number => {
+            const name = props.eventNames?.[operation] ?? operation;
             const data = eventStats.response.value?.data ?? [];
 
             return data
@@ -149,11 +199,10 @@ export default defineComponent({
             inHours.value :
             inDays.value));
 
-        const retentionDays = computed(() => eventStats.response.value?.meta.entityRetentionDays ?? 0);
-        const coverage = computed(() => ({
-            retentionDays: retentionDays.value,
-            aggregateFrom: eventStats.response.value?.meta.entityAggregateFrom,
-        }));
+        const coverage = computed<StatsWindowCoverage>(() => (eventStats.response.value ?
+            props.eventCoverage(eventStats.response.value.meta) :
+            { retentionDays: 0 }));
+        const retentionDays = computed(() => coverage.value.retentionDays);
         const retentionTitle = useTranslation({
             namespace: TranslatorTranslationNamespace.APP,
             key: TranslatorTranslationAppKey.STATS_WINDOW_RETAINED,

@@ -6,6 +6,8 @@
  */
 
 import { PermissionEvaluator } from '@authup/access';
+import { buildQueryString } from '@authup/core-http-kit';
+import { h } from 'vue';
 import {
     afterEach,
     describe,
@@ -13,17 +15,19 @@ import {
     it,
     vi,
 } from 'vitest';
-import { mountAdminPage } from '../utils/index.ts';
+import type { EntityEventStatsLoadFn, EntityStatsLoadQuery } from '../../src/index.ts';
+import { AEntityActivity } from '../../src/index.ts';
+import { mountAdminPage, mountWithAdminContext } from '../utils/index.ts';
 
 vi.mock('../../src/composables/toast.ts', () => ({ useAdminToast: () => ({ show: vi.fn() }) }));
 
 const empty = () => ({
     data: [],
     meta: {
-        total: 0, 
-        limit: 10, 
-        offset: 0, 
-    }, 
+        total: 0,
+        limit: 10,
+        offset: 0,
+    },
 });
 const stats = () => ({ data: [], meta: { total: 4 } });
 
@@ -64,6 +68,72 @@ describe('the activity boxes of a list', () => {
         });
 
         expect(wrapper.text()).not.toContain('Deleted');
+
+        wrapper.unmount();
+    });
+});
+
+describe('the activity boxes of an app with events of its own', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it('should count the events the app reads and follow their retention', async () => {
+        const checked : string[] = [];
+
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockImplementation(async ({ name }) => {
+            checked.push(...[name].flat());
+        });
+
+        const queries : EntityStatsLoadQuery[] = [];
+        const loadEvents : EntityEventStatsLoadFn = async (query) => {
+            queries.push(query);
+
+            return {
+                data: [
+                    { name: 'created', count: 11 },
+                    { name: 'created', count: 2 },
+                    { name: 'removed', count: 17 },
+                    { name: 'deleted', count: 99 },
+                ],
+                meta: {
+                    total: 0,
+                    retentionDays: 7,
+                },
+            };
+        };
+
+        const { wrapper, httpClient } = await mountWithAdminContext({
+            render: () => h(AEntityActivity, {
+                type: 'project',
+                load: async () => ({ data: [], meta: { total: 42 } }),
+                loadEvents,
+                eventFilters: { scope: 'domain' },
+                eventNames: { deleted: 'removed' },
+                eventCoverage: (meta) => ({ retentionDays: meta.retentionDays }),
+                eventPermission: 'project_event_read',
+            }),
+        });
+
+        await vi.waitFor(() => expect(wrapper.text()).toContain('Deleted'));
+
+        const values = wrapper.findAllComponents({ name: 'VCStatCard' }).map((card) => card.props('value'));
+
+        expect(values).toEqual(['42', '13', '0', '17']);
+        expect(checked).toContain('project_event_read');
+        expect(checked).not.toContain('event_read');
+
+        const query = decodeURIComponent(buildQueryString(queries[0]!));
+
+        expect(query).toContain("eq(scope,'domain')");
+        expect(query).toContain("eq(refType,'project')");
+        expect(httpClient.requests.some((request) => `${request.url}`.includes('/events/'))).toBe(false);
+
+        const disabled = wrapper.findAll('[role="radio"]')
+            .filter((radio) => radio.attributes('disabled') !== undefined)
+            .map((radio) => radio.text());
+
+        expect(disabled).toEqual(['Last 30 days', 'Last 90 days']);
 
         wrapper.unmount();
     });
