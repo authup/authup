@@ -134,12 +134,6 @@ describe('src/composables/path-scope -> collectPathPages', () => {
         expect(buildPathScopeFilters('sales', result.data, result.truncated)).toEqual({});
     });
 
-    // both ceilings hold: a subtree that fits the id budget but not the page
-    // budget would need a page wider than the server's own maxLimit
-    it('should stop at the page ceiling as well', () => {
-        expect(PATH_SCOPE_ID_LIMIT).toBeLessThanOrEqual(PATH_SCOPE_LIMIT * PATH_SCOPE_PAGE_LIMIT);
-    });
-
     it('should not truncate a subtree that exactly fills the id budget', async () => {
         const pages = createPathPages(PATH_SCOPE_ID_LIMIT);
 
@@ -211,14 +205,6 @@ describe('src/composables/path-scope -> buildPathCollectionFilters', () => {
     it('should keep the realm leg when no realm is known', () => {
         expect(encodeFilters(buildPathCollectionFilters(null, null)))
             .toBe('?codec=url-expression&filter=in(realmId,null)');
-    });
-
-    // What the folder collection page watches: leaving `?path=` behind is a
-    // query-only navigation, which vue-router answers by reusing the page,
-    // so the filter changing is the only signal a reload can hang on.
-    it('should differ between a scoped and an unscoped route value', () => {
-        expect(encodeFilters(buildPathCollectionFilters('sales', REALM_ID)))
-            .not.toBe(encodeFilters(buildPathCollectionFilters(null, REALM_ID)));
     });
 });
 

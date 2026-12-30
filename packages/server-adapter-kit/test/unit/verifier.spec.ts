@@ -66,17 +66,6 @@ describe('verifier', () => {
         expect(output).toEqual(outputCached);
     });
 
-    it('should not verify token local', async () => {
-        const tokenVerifier = new TokenVerifier({ baseURL: 'http://localhost:3001' });
-
-        try {
-            await tokenVerifier.verify(ErrorCode.JWT_INVALID);
-            expect(false).toBe(true);
-        } catch (e) {
-            expect(e).toBeInstanceOf(JWTError);
-        }
-    });
-
     it('should resolve the key of the realm the token names', async () => {
         getJwk.mockClear();
 

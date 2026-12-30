@@ -215,25 +215,9 @@ describe('permission check dialog', () => {
         wrapper.unmount();
     });
 
-    it('should mark a denied check', async () => {
+    it('should keep the result of every checked row, and toast a check that could not be evaluated', async () => {
         allow('all');
-
-        const { wrapper } = await mountPermissions();
-
-        await openCheck(wrapper);
-        await vi.waitFor(() => expect(option(DENIED_ID)).not.toBeNull(), { timeout: 10_000 });
-
-        await runCheck(DENIED_ID);
-
-        await vi.waitFor(() => expect(rowIcon(DENIED_ID)?.getAttribute('data-check-icon')).toEqual('denied'), { timeout: 10_000 });
-        expect(rowIcon(DENIED_ID)!.getAttribute('aria-label')).toEqual('Denied');
-        expect(option(DENIED_ID)!.textContent).toContain('The evaluation of permission custom_write failed.');
-
-        wrapper.unmount();
-    });
-
-    it('should keep the result of every checked row', async () => {
-        allow('all');
+        toast.mockClear();
 
         const { wrapper } = await mountPermissions();
 
@@ -245,6 +229,10 @@ describe('permission check dialog', () => {
 
         await vi.waitFor(() => expect(rowIcon(DENIED_ID)).not.toBeNull(), { timeout: 10_000 });
         expect(rowIcon(GRANTED_ID)?.getAttribute('data-check-icon')).toEqual('granted');
+        expect(toast).not.toHaveBeenCalled();
+
+        await runCheck(MISSING_ID);
+        await vi.waitFor(() => expect(toast).toHaveBeenCalledTimes(1), { timeout: 10_000 });
 
         wrapper.unmount();
     });
@@ -286,24 +274,6 @@ describe('permission check dialog', () => {
             .map((request) => new URL(request.url, 'http://localhost').searchParams.get('page[offset]'));
 
         expect(reads.at(-1)).toEqual('20');
-
-        wrapper.unmount();
-    });
-
-    it('should report a check that could not be evaluated instead of marking it denied', async () => {
-        allow('all');
-        toast.mockClear();
-
-        const { wrapper } = await mountPermissions();
-
-        await openCheck(wrapper);
-        await vi.waitFor(() => expect(option(MISSING_ID)).not.toBeNull(), { timeout: 10_000 });
-
-        await runCheck(MISSING_ID);
-        await flushPromises();
-
-        expect(rowIcon(MISSING_ID)).toBeNull();
-        expect(toast).toHaveBeenCalled();
 
         wrapper.unmount();
     });

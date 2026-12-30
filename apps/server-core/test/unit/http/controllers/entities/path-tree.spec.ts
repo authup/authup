@@ -103,7 +103,7 @@ describe('http/controllers/path (tree)', () => {
     it('does not treat `_` in a folder name as a LIKE wildcard', async () => {
         const underscore = await create('a_b');
 
-        await create('leaf', underscore.id);
+        const leaf = await create('leaf', underscore.id);
 
         // `axb` matches the LIKE pattern `a_b/%` but is NOT a descendant
         const other = await create('axb');
@@ -111,8 +111,10 @@ describe('http/controllers/path (tree)', () => {
 
         await suite.client.path.update(underscore.id, { name: 'a_c' } as any);
 
+        const { data: rewritten } = await suite.client.path.getOne(leaf.id);
         const { data: after } = await suite.client.path.getOne(otherLeaf.id);
 
+        expect(rewritten.path).toBe('a_c/leaf');
         expect(after.path).toBe('axb/leaf');
     });
 

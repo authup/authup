@@ -239,6 +239,54 @@ describe('core/identity/permission — IdentityPermissionProvider disjunction (#
 
             expect(result).toBe(true);
         });
+
+        it('allows assigning a role restricted by the same configuration filed in another folder', async () => {
+            const build = (id: string, folder: Record<string, unknown>) => [{
+                permission: { name: 'user_read' },
+                policies: [{
+                    id,
+                    type: BuiltInPolicyType.COMPOSITE,
+                    ...folder,
+                    children: [{
+                        id: `${id}-child`,
+                        type: BuiltInPolicyType.ATTRIBUTES,
+                        query: { department: 'X' },
+                        ...folder,
+                    }],
+                } as any],
+            }];
+            const parent = build('row-1', { pathId: 'folder-a', path: { id: 'folder-a', path: 'forum' } });
+
+            await expect(isRoleSuperset(createProvider({
+                parent,
+                child: build('row-2', { pathId: 'folder-b', path: { id: 'folder-b', path: 'billing' } }),
+            }))).resolves.toBe(true);
+            await expect(isRoleSuperset(createProvider({
+                parent,
+                child: build('row-3', { pathId: null }),
+            }))).resolves.toBe(true);
+        });
+
+        it('allows a role one of the actor\'s grants matches when another one differs', async () => {
+            const provider = createProvider({
+                parent: [
+                    { permission: { name: 'user_update' }, policies: [policy] },
+                    { permission: { name: 'user_update' }, policies: [policyOther] },
+                ],
+                child: [{ permission: { name: 'user_update' }, policies: [policyOther] }],
+            });
+
+            await expect(isRoleSuperset(provider)).resolves.toBe(true);
+        });
+
+        it('blocks a role over a permission of the same name in another realm', async () => {
+            const provider = createProvider({
+                parent: [{ permission: { name: 'user_read', realmId: 'realm-a' } }],
+                child: [{ permission: { name: 'user_read', realmId: 'realm-b' } }],
+            });
+
+            await expect(isRoleSuperset(provider)).resolves.toBe(false);
+        });
     });
 
     // #3855: an actor managing the permission definitions of a realm may hand out

@@ -60,8 +60,21 @@ describe('buildEntityDiff', () => {
         ['createdAt'],
         ['updatedAt'],
         ['expiresAt'],
+        ['created_at'],
+        ['updated_at'],
+        ['expires_at'],
+        ['mfa_at'],
     ])('skips the timestamp key %s', (key) => {
         expect(buildEntityDiff({ [key]: 'b' }, { [key]: 'a' })).toEqual({});
+    });
+
+    it.each([
+        ['format'],
+        ['chat'],
+        ['habitat'],
+    ])('keeps the key %s, which only ends in "at"', (key) => {
+        expect(buildEntityDiff({ [key]: 'next' }, { [key]: 'previous' }))
+            .toEqual({ [key]: { next: 'next', previous: 'previous' } });
     });
 
     it.each([
@@ -70,6 +83,8 @@ describe('buildEntityDiff', () => {
         ['clientSecret'],
         ['secretHashed'],
         ['hash'],
+        ['resetHash'],
+        ['activateHash'],
         ['token'],
         ['refreshTokenId'],
         ['credential'],

@@ -122,6 +122,19 @@ function buildMixes<T>(items: T[], sizes: number[]) : T[][] {
     return sizes.flatMap((size) => build(size));
 }
 
+// every mix of the given sizes, whatever its order
+function buildUnorderedMixes<T>(items: T[], sizes: number[]) : T[][] {
+    const build = (size: number, from: number) : T[][] => {
+        if (size === 0) {
+            return [[]];
+        }
+
+        return items.slice(from).flatMap((item, index) => build(size - 1, from + index).map((rest) => [item, ...rest]));
+    };
+
+    return sizes.flatMap((size) => build(size, 0));
+}
+
 function buildNodes(children: Tree[][]) : Node[] {
     return STRATEGIES.flatMap((strategy) => [false, true].flatMap((invert) => children.map((mix) => ({
         strategy,
@@ -378,9 +391,10 @@ async function checkTree(tree: Node) : Promise<void> {
 
 const LEAF_MIXES = buildMixes<Tree>(LEAVES, [1, 2, 3]);
 
-// a child is a leaf, or a composite of any strategy and inversion over one or two leaves
-const CHILDREN : Tree[] = [...LEAVES, ...buildNodes(buildMixes<Tree>(LEAVES, [1, 2]))];
-const CHILD_MIXES = buildMixes(CHILDREN, [1, 2]);
+// A child is a leaf, or a composite of any strategy and inversion over one or two
+// leaves. The order of the children is covered by LEAF_MIXES.
+const CHILDREN : Tree[] = [...LEAVES, ...buildNodes(buildUnorderedMixes<Tree>(LEAVES, [1, 2]))];
+const CHILD_MIXES = buildUnorderedMixes(CHILDREN, [1, 2]);
 
 describe('src/policy (not evaluable): truth table', () => {
     describe.each(STRATEGIES)('%s', (strategy) => {

@@ -98,20 +98,18 @@ describe('http/controllers/client (self-manage)', () => {
         expect(response.realmId).toBe(originalRealmId);
     });
 
-    it('should reject self-update of active flag (rejected by ATTRIBUTE_NAMES policy)', async () => {
-        await expect(
-            selfClient.client.update(entity.id, { active: false } as Partial<ClientEntity>),
-        ).rejects.toThrow();
-    });
-
-    it('should reject self-update of access_policy_id (rejected by ATTRIBUTE_NAMES policy)', async () => {
-        // a real policy id — the rejection must come from the self-manage
+    it.each([
+        ['active', async () => ({ active: false })],
+        // a real policy id: the rejection must come from the self-manage
         // denylist, not from a dangling-FK validation error
-        const { data: policy } = await suite.client.policy.create(createFakeTimePolicy());
+        ['accessPolicyId', async () => ({ accessPolicyId: (await suite.client.policy.create(createFakeTimePolicy())).data.id })],
+    ])('should reject self-update of %s (rejected by ATTRIBUTE_NAMES policy)', async (_name, build) => {
+        const data = await build();
 
-        await expect(
-            selfClient.client.update(entity.id, { accessPolicyId: policy.id }),
-        ).rejects.toThrow();
+        await expectClientError(
+            () => selfClient.client.update(entity.id, data),
+            { status: 403, code: ErrorCode.PERMISSION_EVALUATION_FAILED },
+        );
     });
 
     it('should reject self-update of path_id (rejected by ATTRIBUTE_NAMES policy)', async () => {

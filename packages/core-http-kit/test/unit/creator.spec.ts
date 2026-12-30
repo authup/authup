@@ -28,7 +28,7 @@ const tokenGrantResponse : OAuth2TokenGrantResponse = {
 const createWithClientCredentials = vi.spyOn(OAuth2TokenAPI.prototype, 'createWithClientCredentials')
     .mockImplementation(() => Promise.resolve(tokenGrantResponse));
 
-vi.spyOn(OAuth2TokenAPI.prototype, 'createWithPassword')
+const createWithPassword = vi.spyOn(OAuth2TokenAPI.prototype, 'createWithPassword')
     .mockImplementation(() => Promise.resolve(tokenGrantResponse));
 
 describe('src/creator', () => {
@@ -40,35 +40,28 @@ describe('src/creator', () => {
             realmName: 'bar',
         });
 
-        expect(creator).toBeDefined();
-
         const output = await creator();
 
         expect(output).toEqual(tokenGrantResponse);
-    });
-
-    it('should create token grant response with client', async () => {
-        const creator = createClientTokenCreator({
-            id: 'system',
-            secret: 'start123',
+        expect(createWithPassword).toHaveBeenCalledWith({
+            username: 'admin',
+            password: 'start123',
+            realm_id: 'foo',
+            realm_name: 'bar',
         });
-
-        expect(creator).toBeDefined();
-
-        const output = await creator();
-
-        expect(output).toEqual(tokenGrantResponse);
     });
 
     it('should send the realm of a client', async () => {
         createWithClientCredentials.mockClear();
 
-        await createClientTokenCreator({
+        const output = await createClientTokenCreator({
             id: 'system',
             secret: 'start123',
             realmId: 'foo',
             realmName: 'bar',
         })();
+
+        expect(output).toEqual(tokenGrantResponse);
 
         expect(createWithClientCredentials).toHaveBeenCalledWith({
             client_id: 'system',

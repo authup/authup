@@ -43,22 +43,9 @@ describe('FakePermissionEvaluator', () => {
 });
 
 describe('actor factories', () => {
-    it('createAllowAllActor returns an actor without an identity', () => {
-        const actor = createAllowAllActor();
-
-        expect(actor.permissionEvaluator).toBeInstanceOf(FakePermissionEvaluator);
-        expect(actor.identity).toBeUndefined();
-    });
-
     it('keeps a supplied identity even when it is falsy', () => {
         expect(createAllowAllActor(0)).toHaveProperty('identity', 0);
         expect(createDenyAllActor(false)).toHaveProperty('identity', false);
-    });
-
-    it('createDenyAllActor sets the evaluator to deny every call', async () => {
-        const actor = createDenyAllActor();
-
-        await expect(actor.permissionEvaluator.evaluate({ name: 'x' })).rejects.toThrow();
     });
 
     it('createMasterRealmActor sets master realm identity', () => {

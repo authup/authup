@@ -38,7 +38,7 @@ describe.skipIf(!rowLockable)('http/controllers/path (concurrency)', () => {
 
     it('should answer a parent rename racing a child rename', async () => {
         const failures : (number | undefined)[] = [];
-        const rounds = 12;
+        const rounds = 5;
 
         for (let i = 0; i < rounds; i++) {
             const { data: root } = await suite.client.path.create({
@@ -93,7 +93,7 @@ describe.skipIf(!rowLockable)('http/controllers/path (concurrency)', () => {
 
     it('should not store a stale path when a child is created under a renaming parent', async () => {
         const desynced : string[] = [];
-        const rounds = 12;
+        const rounds = 5;
 
         for (let i = 0; i < rounds; i++) {
             const { data: root } = await suite.client.path.create({

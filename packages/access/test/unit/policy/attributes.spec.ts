@@ -46,13 +46,6 @@ describe('src/policy/attributes', () => {
         expect(outcome.success).toBeTruthy();
     });
 
-    it('should parse options', async () => {
-        const validator = new AttributesPolicyValidator();
-        const output = await validator.run({ query: { name: { $eq: 'admin' } } } satisfies AttributesPolicy);
-
-        expect(output.query).toBeDefined();
-    });
-
     it('should parse options with unknown', async () => {
         const validator = new AttributesPolicyValidator();
         const input : AttributesPolicy & { foo?: string } = {

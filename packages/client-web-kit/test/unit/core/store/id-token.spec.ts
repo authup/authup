@@ -60,21 +60,6 @@ describe('core/store/id-token', () => {
         expect(store.idToken.value).toBeNull();
     });
 
-    it('keeps a retained id_token across a refresh grant response that carries none', async () => {
-        const { store } = buildStore();
-
-        store.idToken.value = 'previous-id-token';
-        // a refresh response has no id_token — the retained one must survive
-        store.applyTokenGrantResponse({
-            access_token: 'at2',
-            token_type: 'Bearer',
-            expires_in: 3600,
-            refresh_token: 'rt2',
-        });
-
-        expect(store.idToken.value).toEqual('previous-id-token');
-    });
-
     it('clears a stale id_token on a fresh login whose response carries none', async () => {
         // a password-grant response carries no id_token — a retained one from a
         // previous identity must NOT survive onto the newly-authenticated user

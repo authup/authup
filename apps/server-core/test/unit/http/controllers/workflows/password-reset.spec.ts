@@ -14,6 +14,7 @@ import {
 } from 'vitest';
 import { EntityType, EventName } from '@authup/core-kit';
 import { ErrorCode } from '@authup/errors';
+import { UserEntity } from '../../../../../src/index.ts';
 import { MailInjectionKey } from '../../../../../src/app/index.ts';
 import { FakeMailClient } from '../../../core/helpers/index.ts';
 import { createFakeUser, expectClientError } from '../../../../utils/index.ts';
@@ -35,8 +36,9 @@ describe('http/controller/password-reset', () => {
     it('should reset the password with the mailed code', async () => {
         const { data: user } = await suite.client.user.create(createFakeUser());
 
-        await suite.client.user.passwordForgot({ name: user.name });
+        const { resetExpires } = await suite.client.user.passwordForgot({ name: user.name });
 
+        expect(resetExpires).toBeDefined();
         expect(mailClient.sent).toHaveLength(1);
 
         const token = /([0-9a-f]{64})/.exec(mailClient.sent[0].text ?? '')![1];
@@ -112,5 +114,24 @@ describe('http/controller/password-reset', () => {
             }),
             { status: 404, code: ErrorCode.ENTITY_NOT_FOUND },
         );
+    });
+
+    it('should reset the account that verified an address several accounts carry', async () => {
+        const email = 'shared-address@example.com';
+
+        const { data: older } = await suite.client.user.create(createFakeUser({ email }));
+        const { data: inactive } = await suite.client.user.create(createFakeUser({ email, active: false }));
+        const { data: verified } = await suite.client.user.create(createFakeUser({ email, emailVerified: true }));
+
+        await suite.client.user.passwordForgot({ email });
+
+        const rows = await suite.dataSource.getRepository(UserEntity)
+            .createQueryBuilder('user')
+            .addSelect('user.resetHash')
+            .where('user.id IN (:...ids)', { ids: [older.id, inactive.id, verified.id] })
+            .getMany();
+
+        expect(rows).toHaveLength(3);
+        expect(rows.filter((row) => row.resetHash).map((row) => row.id)).toEqual([verified.id]);
     });
 });

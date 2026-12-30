@@ -213,7 +213,7 @@ describe('identity-provider authorization code grant', () => {
         const redirectURL = new URL(location);
 
         expect(redirectURL.origin).toEqual(fakeIdpBaseURL);
-        expect(redirectURL.searchParams.get('state')).toBeDefined();
+        expect(redirectURL.searchParams.get('state')).toBeTruthy();
     });
 
     it('should exchange IDP code for authup authorization code via authorize-in, then for tokens', async () => {

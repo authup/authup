@@ -26,9 +26,6 @@ const truthy = typedPolicy(BuiltInPolicyType.IDENTITY, { types: ['user'] });
 // settles false: the identity data below is not of type `client`.
 const falsy = typedPolicy(BuiltInPolicyType.IDENTITY, { types: ['client'] });
 
-// stays pending: no ATTRIBUTES key in the data bag.
-const pending = typedPolicy(BuiltInPolicyType.ATTRIBUTES, { query: { name: { $eq: 'admin' } } });
-
 const context = () => definePolicyEvaluationContext({
     data: new PolicyData({
         [BuiltInPolicyType.IDENTITY]: {
@@ -51,103 +48,7 @@ function composite(
     });
 }
 
-describe('src/policy/composite (tri-state algebra)', () => {
-    describe(DecisionStrategy.AFFIRMATIVE, () => {
-        it('should settle true on a settled-true child despite pendings', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.AFFIRMATIVE, [pending, truthy]),
-                context(),
-            );
-
-            expect(outcome.success).toBeTruthy();
-            expect(outcome.pending).toBeFalsy();
-        });
-
-        it('should stay pending when no child settled true and one is pending', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.AFFIRMATIVE, [pending, falsy]),
-                context(),
-            );
-
-            expect(outcome.success).toBeFalsy();
-            expect(outcome.pending).toBeTruthy();
-        });
-
-        it('should settle false when every child settled false', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.AFFIRMATIVE, [falsy, falsy]),
-                context(),
-            );
-
-            expect(outcome.success).toBeFalsy();
-            expect(outcome.pending).toBeFalsy();
-        });
-    });
-
-    describe(DecisionStrategy.UNANIMOUS, () => {
-        it('should settle false on a settled-false child despite pendings', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.UNANIMOUS, [pending, falsy]),
-                context(),
-            );
-
-            expect(outcome.success).toBeFalsy();
-            expect(outcome.pending).toBeFalsy();
-        });
-
-        it('should stay pending when every settled child succeeded and one is pending', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.UNANIMOUS, [pending, truthy]),
-                context(),
-            );
-
-            expect(outcome.success).toBeFalsy();
-            expect(outcome.pending).toBeTruthy();
-        });
-
-        it('should settle true when every child settled true', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.UNANIMOUS, [truthy, truthy]),
-                context(),
-            );
-
-            expect(outcome.success).toBeTruthy();
-            expect(outcome.pending).toBeFalsy();
-        });
-    });
-
-    describe(DecisionStrategy.CONSENSUS, () => {
-        it('should settle true when pendings cannot flip the balance', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.CONSENSUS, [truthy, truthy, pending]),
-                context(),
-            );
-
-            expect(outcome.success).toBeTruthy();
-            expect(outcome.pending).toBeFalsy();
-        });
-
-        it('should settle false when pendings cannot flip the balance', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.CONSENSUS, [falsy, falsy, pending]),
-                context(),
-            );
-
-            expect(outcome.success).toBeFalsy();
-            expect(outcome.pending).toBeFalsy();
-        });
-
-        it('should stay pending when the balance straddles zero', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.CONSENSUS, [truthy, falsy, pending]),
-                context(),
-            );
-
-            expect(outcome.success).toBeFalsy();
-            expect(outcome.pending).toBeTruthy();
-        });
-    });
-
+describe('src/policy/composite', () => {
     describe('childless', () => {
         it('should fail closed with a non-empty issue list', async () => {
             const outcome = await engine.evaluate(
@@ -160,109 +61,12 @@ describe('src/policy/composite (tri-state algebra)', () => {
             expect(outcome.issues).toBeDefined();
             expect(outcome.issues!.length).toBeGreaterThan(0);
         });
-
-        it('should fail closed regardless of decision strategy', async () => {
-            for (const decisionStrategy of Object.values(DecisionStrategy)) {
-                const outcome = await engine.evaluate(
-                    composite(decisionStrategy, []),
-                    context(),
-                );
-
-                expect(outcome.success).toBeFalsy();
-                expect(outcome.pending).toBeFalsy();
-            }
-        });
-
-        it('should fail closed even when inverted', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.UNANIMOUS, [], true),
-                context(),
-            );
-
-            expect(outcome.success).toBeFalsy();
-            expect(outcome.issues!.length).toBeGreaterThan(0);
-        });
-    });
-
-    describe('invert', () => {
-        it('should never apply invert to a pending composite', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.AFFIRMATIVE, [pending], true),
-                context(),
-            );
-
-            expect(outcome.success).toBeFalsy();
-            expect(outcome.pending).toBeTruthy();
-        });
-
-        it('should apply invert to a settled composite', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.UNANIMOUS, [truthy], true),
-                context(),
-            );
-
-            expect(outcome.success).toBeFalsy();
-            expect(outcome.pending).toBeFalsy();
-        });
     });
 
     // An unevaluable child is an unknown that never resolves: it neither counts
     // nor early-returns, and `invert` is never applied to it.
     describe('unevaluable', () => {
         const unevaluable : AnyPolicy = { type: 'unregistered' };
-
-        it('should still settle false on a failing child seen after an unevaluable one', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.UNANIMOUS, [unevaluable, falsy]),
-                context(),
-            );
-
-            expect(outcome.success).toBeFalsy();
-            expect(outcome.unevaluable).toBeFalsy();
-
-            const inverted = await engine.evaluate(
-                composite(DecisionStrategy.UNANIMOUS, [unevaluable, falsy], true),
-                context(),
-            );
-
-            expect(inverted.success).toBeTruthy();
-        });
-
-        it('should stay pending next to a pending child, able to fail only, when unanimous', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.UNANIMOUS, [pending, unevaluable]),
-                context(),
-            );
-
-            expect(outcome.success).toBeFalsy();
-            expect(outcome.pending).toBeTruthy();
-            expect(outcome.reachable).toEqual('fail');
-            expect(outcome.unevaluable).toBeFalsy();
-        });
-
-        it('should swap what a pending composite can still reach when inverted', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.UNANIMOUS, [pending, unevaluable], true),
-                context(),
-            );
-
-            expect(outcome.success).toBeFalsy();
-            expect(outcome.pending).toBeTruthy();
-            expect(outcome.reachable).toEqual('pass');
-        });
-
-        it('should never apply invert to an unevaluable composite', async () => {
-            for (const decisionStrategy of Object.values(DecisionStrategy)) {
-                const outcome = await engine.evaluate(
-                    composite(decisionStrategy, [unevaluable], true),
-                    context(),
-                );
-
-                expect(outcome.success).toBeFalsy();
-                expect(outcome.pending).toBeFalsy();
-                expect(outcome.unevaluable).toBeTruthy();
-            }
-        });
 
         it('should group the issues of the children like a failure', async () => {
             const outcome = await engine.evaluate(
@@ -273,19 +77,6 @@ describe('src/policy/composite (tri-state algebra)', () => {
             expect(outcome.unevaluable).toBeTruthy();
             expect(outcome.condition).toBeUndefined();
             expect(outcome.issues).toHaveLength(1);
-        });
-
-        it('should propagate through nested composites', async () => {
-            const outcome = await engine.evaluate(
-                composite(DecisionStrategy.UNANIMOUS, [
-                    truthy,
-                    composite(DecisionStrategy.AFFIRMATIVE, [unevaluable], true),
-                ], true),
-                context(),
-            );
-
-            expect(outcome.success).toBeFalsy();
-            expect(outcome.unevaluable).toBeTruthy();
         });
     });
 

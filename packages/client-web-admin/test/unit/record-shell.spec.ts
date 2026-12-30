@@ -66,6 +66,7 @@ describe('src/pages/RecordShell.vue', () => {
             { name: '', url: '/keys' },
             { name: 'General', url: `/keys/${ID}` },
         ]);
+        expect(wrapper.findAll('[data-record-tabs] a').map((el) => el.attributes('href'))).toEqual(['/keys', `/keys/${ID}`]);
 
         wrapper.unmount();
     });
@@ -162,10 +163,7 @@ describe('src/pages/RecordShell.vue', () => {
 
     it.each([
         'keys',
-        'paths',
-        'realms',
-        'trust-anchors',
-        'events',
+        // frames its record itself
         'sessions',
     ])('leaves a visitor who moved on where they are when the read of %s fails', async (section) => {
         const { promise: held, reject: fail } = Promise.withResolvers<void>();

@@ -515,7 +515,7 @@ describe('core/entities/permission/service', () => {
         });
 
         it('should treat realmId: null like an absent realmId', async () => {
-            const actor = createMasterRealmActor();
+            const actor = createNonMasterRealmActor();
 
             const absent = await service.create({ name: 'permission-absent' }, actor);
             const explicit = await service.create({ name: 'permission-explicit', realmId: null }, actor);
@@ -530,20 +530,6 @@ describe('core/entities/permission/service', () => {
             await service.create({ name: 'permission-gated' }, actor);
 
             expect(readEvaluatedRecordRealms(actor.permissionEvaluator, PermissionName.PERMISSION_CREATE).at(-1)).toBeNull();
-        });
-
-        it('should preserve realmId: null when explicitly provided on create', async () => {
-            const actor = createNonMasterRealmActor();
-
-            const result = await service.create(
-                {
-                    name: 'global-perm',
-                    realmId: null,
-                },
-                actor,
-            );
-
-            expect(result.realmId).toBeNull();
         });
         describe('owning client', () => {
             const clientId = randomUUID();

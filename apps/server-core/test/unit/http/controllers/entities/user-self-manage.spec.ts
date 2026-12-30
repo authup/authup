@@ -137,28 +137,16 @@ describe('http/controllers/user (self-manage)', () => {
         expect(response.lastName).toBe('Lovelace');
     });
 
-    it('should reject self-update of active flag (denylisted)', async () => {
-        await expect(
-            selfClient.user.update(entity.id, { active: false } as Partial<UserEntity>),
-        ).rejects.toThrow();
-    });
-
-    it('should reject self-update of nameLocked flag (denylisted)', async () => {
-        await expect(
-            selfClient.user.update(entity.id, { nameLocked: true } as Partial<UserEntity>),
-        ).rejects.toThrow();
-    });
-
-    it('should reject self-update of emailVerified (denylisted)', async () => {
-        await expect(
-            selfClient.user.update(entity.id, { emailVerified: true } as Partial<UserEntity>),
-        ).rejects.toThrow();
-    });
-
-    it('should reject self-update of status (denylisted)', async () => {
-        await expect(
-            selfClient.user.update(entity.id, { status: 'banned' } as Partial<UserEntity>),
-        ).rejects.toThrow();
+    it.each([
+        ['active', { active: false }],
+        ['nameLocked', { nameLocked: true }],
+        ['emailVerified', { emailVerified: true }],
+        ['status', { status: 'banned' }],
+    ])('should reject self-update of %s (denylisted)', async (_name, data) => {
+        await expectClientError(
+            () => selfClient.user.update(entity.id, data),
+            { status: 403, code: ErrorCode.PERMISSION_EVALUATION_FAILED },
+        );
     });
 
     // the user half of the refile denylist (#3632); the client half lives in
@@ -411,16 +399,6 @@ describe('http/controllers/user (self-manage)', () => {
             expect(response.name).toBe('theme');
             expect(response.value).toBe('dark');
             expect(response.userId).toBe(entity.id);
-        });
-
-        it('should allow user to create a UserAttribute with another arbitrary key', async () => {
-            const { data: response } = await selfClient.userAttribute.create({
-                name: 'preferred_language',
-                value: 'de-DE',
-            });
-
-            expect(response.name).toBe('preferred_language');
-            expect(response.value).toBe('de-DE');
         });
 
         it('should allow user to update their own UserAttribute through an own-reach grant', async () => {

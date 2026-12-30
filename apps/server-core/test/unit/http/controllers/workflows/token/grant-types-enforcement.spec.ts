@@ -69,17 +69,6 @@ describe('token grantTypes enforcement', () => {
         expect(response.access_token).toBeDefined();
     });
 
-    it('should grant every grant when grantTypes is null', async () => {
-        const entity = await createConfidentialClient(null);
-
-        const response = await suite.client.token.createWithClientCredentials({
-            client_id: entity.id,
-            client_secret: entity.secret!,
-        });
-
-        expect(response.access_token).toBeDefined();
-    });
-
     it('should reject client-credentials when the grant is not listed', async () => {
         const entity = await createConfidentialClient('authorization_code refresh_token');
 

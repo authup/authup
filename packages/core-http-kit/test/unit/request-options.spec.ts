@@ -9,7 +9,7 @@ import { EntityType } from '@authup/core-kit';
 import type { TransportRequest } from 'hapic';
 import { ErrorCode, MemoryTransport, isClientError } from 'hapic';
 import { describe, expect, it } from 'vitest';
-import type { APIRequestOptions, IClient } from '../../src/index.ts';
+import type { APIRequestOptions } from '../../src/index.ts';
 import { Client, isClientErrorDueTimeout } from '../../src/index.ts';
 import { createFakeClient } from '../../src/testing/index.ts';
 
@@ -351,15 +351,6 @@ describe('per-call request options', () => {
             expect(isClientErrorDueTimeout(error)).toBe(true);
         },
     );
-
-    it('should accept the options on userInfo.get through the client contract', async () => {
-        const client : IClient = createClient(createStalledTransport());
-
-        const error = await client.userInfo.get('token', { timeout: 10 })
-            .catch((e: unknown) => e);
-
-        expect(isClientErrorDueTimeout(error)).toBe(true);
-    });
 
     it('should record the options with the request on the fake client', async () => {
         const client = createFakeClient();

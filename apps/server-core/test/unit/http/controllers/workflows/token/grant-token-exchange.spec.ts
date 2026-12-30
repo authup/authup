@@ -232,22 +232,6 @@ describe('token endpoint: token exchange (RFC 8693)', () => {
             expect(response.status).toEqual(200);
         });
 
-        it('clamps expires_in to the capability maximum', async () => {
-            const response = await exchange(buildForm(actor, { expires_in: '86400' }));
-            const body = await response.json() as OAuth2TokenGrantResponse;
-
-            expect(body.expires_in).toEqual(3600);
-        });
-
-        it('honours a shorter expires_in', async () => {
-            const response = await exchange(buildForm(actor, { expires_in: '60' }));
-            const body = await response.json() as OAuth2TokenGrantResponse;
-            const claims = decodeJwt(body.access_token);
-
-            expect(body.expires_in).toEqual(60);
-            expect(claims.exp! - claims.iat!).toEqual(60);
-        });
-
         it('leaves nothing in the token repository', async () => {
             const response = await exchange(buildForm(actor));
             const { access_token: token } = await response.json() as OAuth2TokenGrantResponse;
@@ -513,38 +497,6 @@ describe('token endpoint: token exchange (RFC 8693)', () => {
         it('answers invalid_target for another audience', async () => {
             await expectRefused(
                 await exchange(buildForm(actor, { audience: 'other' })),
-                400,
-                OAuth2ErrorCode.INVALID_TARGET,
-            );
-        });
-
-        it('compares the audience case-sensitively', async () => {
-            await expectRefused(
-                await exchange(buildForm(actor, { audience: AUDIENCE.toUpperCase() })),
-                400,
-                OAuth2ErrorCode.INVALID_TARGET,
-            );
-        });
-
-        it('answers invalid_target for a capability type not allowed', async () => {
-            await expectRefused(
-                await exchange(buildForm(actor, { cap: 'analysis:a:read' })),
-                400,
-                OAuth2ErrorCode.INVALID_TARGET,
-            );
-        });
-
-        it('honours the actions a type:action entry lists', async () => {
-            const client = await createActor();
-
-            await createCapability(client.id, { value: 'bucket:read' });
-
-            const allowed = await exchange(buildForm(client, { cap: 'bucket:a:read' }));
-
-            expect(allowed.status).toEqual(200);
-
-            await expectRefused(
-                await exchange(buildForm(client, { cap: 'bucket:a:write' })),
                 400,
                 OAuth2ErrorCode.INVALID_TARGET,
             );

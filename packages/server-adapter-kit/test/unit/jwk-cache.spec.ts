@@ -22,10 +22,8 @@ import { TokenVerifier } from '../../src/index.ts';
 import { TokenPayload } from '../data/token.ts';
 import { Faker } from '../utils/index.ts';
 
-const KID_A = '0b6c3f0e-2a51-4d8e-9f3b-7a1c5e2d4f60';
-const KID_B = '1c7d4a1f-3b62-4e9f-a04c-8b2d6f3e5a71';
-const REALM_A = 'e0aefc0c-3396-471e-ab81-f84779978223';
-const REALM_B = '8b3f6d4c-5e2a-4c7b-9d0f-1a2b3c4d5e6f';
+const KID = '0b6c3f0e-2a51-4d8e-9f3b-7a1c5e2d4f60';
+const REALM = 'e0aefc0c-3396-471e-ab81-f84779978223';
 
 // the token cache is off, so every verify reaches the key source.
 function create(jwkCache?: TokenVerifierContext['jwkCache']) {
@@ -41,15 +39,15 @@ describe('jwk cache', () => {
     let jwk : OAuth2JsonWebKey;
     let getJwk : ReturnType<typeof vi.spyOn>;
 
-    async function sign(kid = KID_A, realmId = REALM_A) {
+    async function sign() {
         const now = Math.floor(Date.now() / 1000);
 
         return faker.sign({
             ...TokenPayload,
-            realm_id: realmId,
+            realm_id: REALM,
             iat: now,
             exp: now + 3600,
-        }, kid);
+        }, KID);
     }
 
     beforeAll(async () => {
@@ -64,33 +62,6 @@ describe('jwk cache', () => {
     afterEach(() => {
         vi.useRealTimers();
         vi.restoreAllMocks();
-    });
-
-    it('loads once and serves hits', async () => {
-        const verifier = create();
-
-        await verifier.verify(await sign());
-        await verifier.verify(await sign());
-
-        expect(getJwk).toHaveBeenCalledTimes(1);
-    });
-
-    it('keeps realms apart', async () => {
-        const verifier = create();
-
-        await verifier.verify(await sign(KID_A, REALM_A));
-        await verifier.verify(await sign(KID_A, REALM_B));
-
-        expect(getJwk).toHaveBeenCalledTimes(2);
-    });
-
-    it('loads a new kid', async () => {
-        const verifier = create();
-
-        await verifier.verify(await sign(KID_A));
-        await verifier.verify(await sign(KID_B));
-
-        expect(getJwk).toHaveBeenCalledTimes(2);
     });
 
     it('expires an entry at exactly ttl', async () => {

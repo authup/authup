@@ -22,6 +22,7 @@ import {
     expect,
     it,
 } from 'vitest';
+import { RoleEntity } from '../../../../../src/index.ts';
 import { createTestApplication } from '../../../../app/index.ts';
 import { BuiltInPolicyType, RealmScope } from '@authup/access';
 import { PermissionName } from '@authup/core-kit';
@@ -118,24 +119,6 @@ describe('src/http/controllers/entities/* (@stats)', () => {
         expect(body.meta.from).toMatch(DAY_BUCKET);
         expect(body.meta.schema.groups).toBeDefined();
         expect(body.meta.schema.aggregates).toBeDefined();
-    });
-
-    it('refuses a statistic without a lower bound on the date column', async () => {
-        const query = buildQueryString(defineQuery({
-            groups: [{ name: 'bucket', params: ['createdAt', 'day'] }],
-            aggregates: ['count'],
-        }));
-        const { status, body } = await read(`/users/@stats${query}`);
-
-        expect(status).toEqual(400);
-        expect((body as unknown as { message: string }).message).toEqual('The filter must carry a lower bound on createdAt.');
-    });
-
-    it('no longer reads granularity and days', async () => {
-        const { status, body } = await read('/users/@stats?granularity=day&days=30');
-
-        expect(status).toEqual(400);
-        expect((body as unknown as { message: string }).message).toEqual('At least one group is required.');
     });
 
     it.each([
@@ -258,19 +241,13 @@ describe('src/http/controllers/entities/* (@stats)', () => {
     it('counts in the total only the rows a date range of the read policy lets the reader see', async () => {
         const { data: realm } = await suite.client.realm.create(createFakeRealm());
 
+        const { data: older } = await suite.client.role.create({ ...createFakeRole(), realmId: realm.id });
+
+        await suite.dataSource.getRepository(RoleEntity)
+            .update({ id: older.id }, { createdAt: new Date(Date.now() - (2 * DAY_IN_MS)).toISOString() });
         await suite.client.role.create({ ...createFakeRole(), realmId: realm.id });
 
-        await new Promise((resolve) => {
-            setTimeout(resolve, 1100); 
-        });
-
-        const visibleFrom = new Date().toISOString();
-
-        await new Promise((resolve) => {
-            setTimeout(resolve, 1100); 
-        });
-
-        await suite.client.role.create({ ...createFakeRole(), realmId: realm.id });
+        const visibleFrom = new Date(Date.now() - DAY_IN_MS).toISOString();
 
         const { data: policy } = await suite.client.policy.create({
             name: `stats-created-after-${Date.now()}`,

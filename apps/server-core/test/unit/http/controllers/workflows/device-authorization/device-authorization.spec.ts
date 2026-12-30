@@ -316,27 +316,6 @@ describe('src/http/controllers/workflows/device-authorization', () => {
         expect(body.error).toEqual(OAuth2ErrorCode.UNAUTHORIZED_CLIENT);
     });
 
-    it('should refuse a scope the client does not hold', async () => {
-        const client = await createPublicClient({}, [ScopeName.OPEN_ID]);
-
-        const response = await request({ client_id: client.id, scope: 'email phone' });
-
-        expect(response.status).toEqual(400);
-
-        const body = await response.json();
-
-        expect(body.code).toEqual(ErrorCode.OAUTH_SCOPE_INSUFFICIENT);
-        expect(body.error).toEqual(OAuth2ErrorCode.INSUFFICIENT_SCOPE);
-    });
-
-    it('should pass a request carrying the global scope', async () => {
-        const client = await createPublicClient({}, [ScopeName.OPEN_ID]);
-
-        const response = await request({ client_id: client.id, scope: ScopeName.GLOBAL });
-
-        expect(response.status).toEqual(200);
-    });
-
     it('should resolve a name-identified client through the realm hint', async () => {
         const { data: realm } = await suite.client.realm.create(createFakeRealm());
         const client = await createPublicClient({ realmId: realm.id });

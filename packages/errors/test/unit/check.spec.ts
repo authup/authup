@@ -14,8 +14,11 @@ import {
     DeviceVerificationThrottledError,
     ErrorCode,
     INSTANCEOF_PROPERTY,
+    InternalError,
     MfaThrottledError,
     UnauthorizedError,
+    UpstreamError,
+    UpstreamTimeoutError,
     ValidationError,
     isAuthHeaderError,
     isAuthupError,
@@ -23,6 +26,8 @@ import {
     isDeviceVerificationThrottledError,
     isMfaThrottledError,
     isUnauthorizedError,
+    isUpstreamError,
+    isUpstreamTimeoutError,
     isValidationError,
     serializeError,
 } from '../../src/index.ts';
@@ -168,26 +173,34 @@ describe('duck-type guards (JSON-rehydrated)', () => {
     });
 });
 
-describe('isDeviceVerificationThrottledError', () => {
-    it('matches the instance', () => {
-        const error = new DeviceVerificationThrottledError({ retryAfter: 42 });
+describe('sibling error classes', () => {
+    const errors = [
+        new UpstreamError(),
+        new UpstreamTimeoutError(),
+        new DeviceVerificationThrottledError({ retryAfter: 42 }),
+        new MfaThrottledError(),
+        new InternalError(),
+    ];
 
-        expect(isDeviceVerificationThrottledError(error)).toBe(true);
-        expect(error.code).toEqual(ErrorCode.OAUTH_DEVICE_VERIFICATION_THROTTLED);
-        expect(error.data).toMatchObject({ retryAfter: 42 });
+    it.each([
+        ['upstream_error', isUpstreamError],
+        ['upstream_timeout', isUpstreamTimeoutError],
+        ['device_verification_throttled', isDeviceVerificationThrottledError],
+        ['mfa_attempt_throttled', isMfaThrottledError],
+    ])('matches %s alone, in process and after a JSON round-trip', (code, guard) => {
+        expect(errors.filter((error) => guard(error)).map((error) => error.code)).toEqual([code]);
+        expect(errors.map((error) => roundtrip(error)).filter((error) => guard(error)).map((error) => error.code)).toEqual([code]);
+        expect(guard(new Error('foo'))).toBe(false);
     });
 
-    it('matches its JSON round-trip', () => {
-        const rehydrated = roundtrip(new DeviceVerificationThrottledError({ retryAfter: 42 }));
-
-        expect(isDeviceVerificationThrottledError(rehydrated)).toBe(true);
-        expect(isAuthupError(rehydrated)).toBe(true);
-        expect(rehydrated.retryAfter).toEqual(42);
+    it('carries the retry delay of a throttled verification through the round-trip', () => {
+        expect(roundtrip(new DeviceVerificationThrottledError({ retryAfter: 42 }))).toMatchObject({ retryAfter: 42 });
     });
 
-    it('rejects the MFA throttle it is modelled on, in both directions', () => {
-        expect(isDeviceVerificationThrottledError(new MfaThrottledError())).toBe(false);
-        expect(isMfaThrottledError(new DeviceVerificationThrottledError())).toBe(false);
+    it.each([UpstreamError, UpstreamTimeoutError])('keeps the cause of a %o', (ErrorClass) => {
+        const cause = new Error('refused');
+
+        expect(new ErrorClass({ cause }).cause).toBe(cause);
     });
 });
 

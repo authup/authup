@@ -117,6 +117,7 @@ describe('core/store/lifecycle', () => {
         expect(events).toEqual([]);
         expect(store.accessToken.value).toBeNull();
         expect(store.status.value).toEqual(StoreAuthStatus.UNAUTHENTICATED);
+        expect(store.lastAuthOrigin.value).toBeNull();
     });
 
     // Deliberately flipped by the plan-045 atomic commit: previously the token
@@ -276,6 +277,7 @@ describe('core/store/lifecycle', () => {
 
         expect(store.refreshToken.value).toBeNull();
         expect(store.status.value).toEqual(StoreAuthStatus.UNAUTHENTICATED);
+        expect(store.lastAuthOrigin.value).toBeNull();
 
         const tokenRequests = requestsTo(httpClient, 'POST', '/token');
 
@@ -345,6 +347,7 @@ describe('core/store/lifecycle', () => {
         expect(events).toEqual([]);
         expect(httpClient.requests).toHaveLength(0);
         expect(store.status.value).toEqual(StoreAuthStatus.UNAUTHENTICATED);
+        expect(store.lastAuthOrigin.value).toBeNull();
     });
 
     it('exchangeAuthorizationCode wipes the previous identity on success', async () => {
@@ -419,14 +422,6 @@ describe('core/store/lifecycle', () => {
 
         expect(store.accessToken.value).toEqual('at-2');
         expect(store.idToken.value).toEqual('previous-id-token');
-    });
-
-    it('populates sessionId through the login path', async () => {
-        const { store } = buildStore();
-
-        await store.login({ name: 'admin', password: 'start123' });
-
-        expect(store.sessionId.value).toEqual('sess-1');
     });
 
     it('shares one in-flight resolution across concurrent resolve() calls', async () => {

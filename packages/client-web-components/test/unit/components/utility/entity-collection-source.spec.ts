@@ -228,50 +228,6 @@ describe('defineEntityCollectionManager (data source)', () => {
         expect(filters[1]).toContain('needle');
     });
 
-    it('a load issued while another is in flight supersedes it', async () => {
-        let manager : EntityCollectionManager<Role> | undefined;
-
-        const { promise: blocked, resolve: release } = Promise.withResolvers<void>();
-
-        const { wrapper } = mountKitComponent(
-            createCollection((value) => {
-                manager = value; 
-            }),
-            { loadOnSetup: false },
-            {
-                'GET /roles': async (req: FakeRequest) => {
-                    const url = new URL(req.url, 'http://fake.test');
-
-                    if (url.searchParams.get('page[offset]') === '20') {
-                        await blocked;
-
-                        return respond([{ id: 'stale', name: 'stale' }]);
-                    }
-
-                    return respond([{ id: 'latest', name: 'latest' }]);
-                },
-            },
-        );
-
-        const first = (wrapper.vm as any).load({ pagination: { offset: 20 } });
-
-        await flushPromises();
-
-        const second = (wrapper.vm as any).load({ pagination: { offset: 0 } });
-
-        await flushPromises();
-
-        expect(manager?.busy.value).toBe(true);
-
-        release();
-        await Promise.all([first, second]);
-        await flushPromises();
-
-        expect(manager?.busy.value).toBe(false);
-        expect(manager?.data.value.map((row) => row.id)).toEqual(['latest']);
-        expect(manager?.meta.value.pagination?.offset).toEqual(0);
-    });
-
     it('a superseded load still running leaves the list out of its loading state', async () => {
         let manager : EntityCollectionManager<Role> | undefined;
 
@@ -320,6 +276,7 @@ describe('defineEntityCollectionManager (data source)', () => {
 
         expect(manager?.busy.value).toBe(false);
         expect(manager?.data.value.map((row) => row.id)).toEqual(['latest']);
+        expect(manager?.meta.value.pagination?.offset).toEqual(0);
     });
 
     it('renders the empty state with its noResults variant while a search is active', async () => {

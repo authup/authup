@@ -155,7 +155,11 @@ describe('APermissionCheckDialog', () => {
         await vi.waitFor(() => expect(option(DENIED_ID)).not.toBeNull());
         await runCheck(DENIED_ID);
 
-        expect(option(DENIED_ID)!.querySelector('[data-check-icon]')!.getAttribute('data-check-icon')).toEqual('denied');
+        const icon = option(DENIED_ID)!.querySelector('[data-check-icon]')!;
+
+        expect(icon.getAttribute('data-check-icon')).toEqual('denied');
+        expect(icon.getAttribute('aria-label')).toEqual('Denied');
+        expect(option(DENIED_ID)!.textContent).toContain('The evaluation of permission custom_write failed.');
         expect(wrapper.emitted('failed')).toBeUndefined();
     });
 

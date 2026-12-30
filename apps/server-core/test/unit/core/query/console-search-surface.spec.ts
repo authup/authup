@@ -64,16 +64,6 @@ describe('core/query (console search surface)', () => {
     );
 
     it.each(Object.entries(CONSOLE_SEARCH_FIELDS))(
-        'should keep every field the console searches filterable on %s',
-        (name, fields) => {
-            const description = byName.get(name)!.describe();
-            const allowed = description.filters?.allowed || [];
-
-            expect(allowed).toEqual(expect.arrayContaining(fields));
-        },
-    );
-
-    it.each(Object.entries(CONSOLE_SEARCH_FIELDS))(
         'should decode the unscoped compound search for %s',
         async (name, fields) => {
             const schema = byName.get(name)!;

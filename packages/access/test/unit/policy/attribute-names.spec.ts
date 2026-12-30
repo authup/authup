@@ -42,13 +42,6 @@ describe('src/policy/attribute-names', () => {
             .toBeTruthy();
     });
 
-    it('should parse options', async () => {
-        const validator = new AttributeNamesPolicyValidator();
-        const output = await validator.run({ names: ['foo', 'bar'] } satisfies AttributeNamesPolicy);
-
-        expect(output.names).toEqual(['foo', 'bar']);
-    });
-
     it('should allow a field name shorter than an entity name, and refuse an empty one', async () => {
         const outcome = await evaluator.evaluate({ names: ['id', 'ip'] }, definePolicyEvaluationContext({ data: new PolicyData({ attributeNames: ['id'] }) }));
 
@@ -78,7 +71,7 @@ describe('src/policy/attribute-names', () => {
         };
         const output = await validator.run(input) as Partial<AttributeNamesPolicy> & { foo?: string };
 
-        expect(output.names).toBeDefined();
+        expect(output.names).toEqual(['foo', 'bar']);
         expect(output.foo).toBeUndefined();
     });
 
@@ -362,32 +355,6 @@ describe('src/policy/attribute-names', () => {
 
             expect(outcome.success).toBeFalsy();
             expect(outcome.issues![0].code).toEqual(PolicyIssueCode.DATA_INVALID);
-        });
-
-        it('should answer both questions with the same policy', async () => {
-            const policy : AttributeNamesPolicy = {
-                invert: true,
-                names: ['secret'],
-            };
-
-            let outcome = await evaluator.evaluate(
-                policy,
-                definePolicyEvaluationContext({ data: new PolicyData({ attributes: { name: 'admin' } }) }),
-            );
-
-            expect(outcome.success).toBeTruthy();
-
-            outcome = await evaluator.evaluate(
-                policy,
-                definePolicyEvaluationContext({ data: new PolicyData({ attributeNames: ['name'] }) }),
-            );
-            expect(outcome.success).toBeTruthy();
-
-            outcome = await evaluator.evaluate(
-                policy,
-                definePolicyEvaluationContext({ data: new PolicyData({ attributeNames: ['secret'] }) }),
-            );
-            expect(outcome.success).toBeFalsy();
         });
 
         describe('engine data-availability (tri-state)', () => {

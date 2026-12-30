@@ -320,6 +320,10 @@ async function checkNode(terms: Term[], invert: boolean, withConditions: boolean
         expect(result.reachable, label).toBeUndefined();
     }
 
+    if (result.unevaluable) {
+        expect((result.issues ?? []).length, label).toBeGreaterThan(0);
+    }
+
     if (result.reachable === 'fail') {
         expect(result.condition, label).toBeUndefined();
     }

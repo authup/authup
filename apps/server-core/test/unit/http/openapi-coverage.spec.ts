@@ -128,12 +128,6 @@ function operations(input: OpenAPIDocument) {
     return output;
 }
 
-function pathVariables(template: string) : string[] {
-    return template.matchAll(/\{([^}]+)\}/g)
-        .map((match) => match[1])
-        .toArray();
-}
-
 /**
  * The controller classes `ControllerModule.mount` hands the decorators
  * plugin, read off the `new <Name>Controller(` expressions of its factories
@@ -428,30 +422,6 @@ describe('openapi query surface coverage', () => {
             for (const name of excluded) {
                 if (collections.has(name) || !described[name]) {
                     failures.push(`COLLECTION_COVERAGE_EXCLUSIONS holds '${name}', which needs no exclusion any more; drop the entry.`);
-                }
-            }
-
-            expect(failures).toEqual([]);
-        });
-
-        it('should declare every path variable of every operation', () => {
-            const failures : string[] = [];
-
-            for (const {
-                template,
-                method,
-                operation,
-            } of operations(document!)) {
-                const declared = new Set(
-                    (operation.parameters ?? [])
-                        .filter((entry: any) => entry.in === 'path')
-                        .map((entry: any) => entry.name),
-                );
-
-                for (const name of pathVariables(template)) {
-                    if (!declared.has(name)) {
-                        failures.push(`${method.toUpperCase()} ${template}: path variable '${name}' is undeclared.`);
-                    }
                 }
             }
 

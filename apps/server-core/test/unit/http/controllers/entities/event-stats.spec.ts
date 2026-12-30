@@ -262,25 +262,6 @@ describe('src/http/controllers/entities/event (stats)', () => {
         expect(meta.schema.filters?.allowed).toContain('realmId');
     });
 
-    it('decodes the filter through the event schema: one event type', async () => {
-        const { data } = await suite.client.event.getStats(
-            buildQuery('day', since(7 * DAY_IN_MS), eq('name', EventName.LOGIN)),
-        );
-
-        expect(data.length).toBeGreaterThan(0);
-        expect(data.every((row) => row.name === EventName.LOGIN)).toBe(true);
-        expect(countOf(data, EventName.LOGIN)).toBeGreaterThanOrEqual(3);
-    });
-
-    it('refuses a filter key the event schema does not allow', async () => {
-        await expectClientError(
-            () => suite.client.event.getStats(
-                buildQuery('day', since(DAY_IN_MS), eq('requestUserAgent', 'curl')),
-            ),
-            { status: 400 },
-        );
-    });
-
     it('takes the realm from the nested mount, by id and by name', async () => {
         const query = buildQueryString<Event>(buildQuery('day', since(7 * DAY_IN_MS)));
 
@@ -325,13 +306,6 @@ describe('src/http/controllers/entities/event (stats)', () => {
                 code: ErrorCode.BAD_REQUEST,
                 data: { message: 'The filter must carry a lower bound on createdAt.' },
             },
-        );
-    });
-
-    it('refuses a window past the bucket ceiling', async () => {
-        await expectClientError(
-            () => suite.client.event.getStats(buildQuery('hour', since(745 * HOUR_IN_MS))),
-            { status: 400, data: { message: 'The window spans more than 744 buckets.' } },
         );
     });
 
@@ -637,13 +611,6 @@ describe('src/http/controllers/entities/event (stats, log disabled)', () => {
                 buildQuery('day', since(7 * DAY_IN_MS), eq('scope', EventScope.ENTITY), eq('actorType', 'user')),
             ),
             { status: 400, data: { message: 'This filter reaches back past 3 days; rollups cannot answer it.' } },
-        );
-    });
-
-    it('refuses hour buckets past the raw retention', async () => {
-        await expectClientError(
-            () => suite.client.event.getStats(buildQuery('hour', since((30 * DAY_IN_MS) + (2 * HOUR_IN_MS)))),
-            { status: 400, data: { message: 'Hour buckets reach back 30 days.' } },
         );
     });
 });

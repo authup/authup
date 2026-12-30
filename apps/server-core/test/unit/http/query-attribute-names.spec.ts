@@ -10,9 +10,10 @@ import { readFileSync } from 'node:fs';
 import { BuiltInPolicyType, RealmScope } from '@authup/access';
 import { Client as HTTPClient, pickEntityAPI } from '@authup/core-http-kit';
 import { EntityType, PermissionName } from '@authup/core-kit';
-import type { EntityTypeMap } from '@authup/core-kit';
+import type { EntityTypeMap, Permission } from '@authup/core-kit';
 import { isObject } from '@authup/kit';
 import type { Schema } from '@rapiq/core';
+import { In, IsNull } from 'typeorm';
 import {
     afterAll,
     beforeAll,
@@ -22,9 +23,11 @@ import {
 } from 'vitest';
 import { readDefaultFieldNames, schemaRegistry } from '../../../src/core/query/index.ts';
 import {
+    ClientPermissionEntity,
     ConsentEntity,
     EventEntity,
     IdentityProviderAccountEntity,
+    PermissionEntity,
     UserAuthenticatorEntity,
 } from '../../../src/adapters/database/domains/index.ts';
 import { DatabaseInjectionKey } from '../../../src/app/modules/database/index.ts';
@@ -132,6 +135,7 @@ describe('the attribute names of a list read', () => {
     let userId: string;
     let eventId: string;
     let readers: [string, HTTPClient, string][];
+    let permissions: Permission[];
 
     const read = (client: HTTPClient, name: string, query: Record<string, any>) => {
         // the authenticators are listed below their user
@@ -168,16 +172,14 @@ describe('the attribute names of a list read', () => {
             secretEncrypted: false,
         });
 
-        for (const name of Object.values(PermissionName)) {
-            const { data: permission } = await suite.client.permission.getOne(name);
-
-            await suite.client.clientPermission.create({
-                clientId: client.id,
-                permissionId: permission.id,
-                realmScope: RealmScope.ANY,
-                policyId,
-            });
-        }
+        await suite.dataSource.getRepository(ClientPermissionEntity).save(permissions.map((permission) => ({
+            clientId: client.id,
+            clientRealmId: client.realmId,
+            permissionId: permission.id,
+            permissionRealmId: permission.realmId,
+            realmScope: RealmScope.ANY,
+            policyId,
+        })));
 
         const token = await suite.client.token.createWithClientCredentials({ client_id: client.id, client_secret: secret });
         const output = new HTTPClient({ baseURL: suite.baseURL });
@@ -273,6 +275,14 @@ describe('the attribute names of a list read', () => {
             providerRealmId: provider.realmId,
         });
 
+        permissions = await dataSource.getRepository(PermissionEntity).findBy({
+            name: In(Object.values(PermissionName)),
+            realmId: IsNull(),
+            clientId: IsNull(),
+        });
+
+        expect(permissions).toHaveLength(Object.values(PermissionName).length);
+
         // every name under which a list answers a value, the keys of the
         // maps among them
         const names = new Set<string>();
@@ -305,15 +315,9 @@ describe('the attribute names of a list read', () => {
     // field, or row by row), it never answers a value under a name the
     // policy withholds: a key its query does not project and the keys of a
     // map included.
-    it.each(schemaRegistry.getAll().map((schema) => [`${schema.name}`, schema] as const))(
+    it.each(listed())(
         'should answer a %s list with the allowed name alone',
         async (name, schema) => {
-            const isListed = listed().some(([item]) => item === name);
-
-            if (!isListed) {
-                return;
-            }
-
             let total = 0;
 
             for (const query of readVariants(schema)) {

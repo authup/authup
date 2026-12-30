@@ -30,7 +30,7 @@ const event = {
     createdAt: '2026-01-01T00:00:00.000Z',
 };
 
-const mountPage = (path: string, fails = false) => mountAdminPage(path, {
+const mountPage = (path: string) => mountAdminPage(path, {
     base: '/admin',
     breadcrumbRoot: { label: 'Admin', url: '/' },
     handlers: {
@@ -42,13 +42,7 @@ const mountPage = (path: string, fails = false) => mountAdminPage(path, {
                 offset: 0,
             },
         }),
-        [`GET /events/${EVENT_ID}`]: () => {
-            if (fails) {
-                throw new Error('not found');
-            }
-
-            return { data: event, meta: {} };
-        },
+        [`GET /events/${EVENT_ID}`]: () => ({ data: event, meta: {} }),
         '*': () => ({ data: [], meta: { total: 0 } }),
     },
 });
@@ -84,14 +78,6 @@ describe('events pages', () => {
                 { to: `/admin/events/${EVENT_ID}` },
             ],
         }), WAIT);
-
-        wrapper.unmount();
-    });
-
-    it('lands on the list under the base when the record cannot be loaded', async () => {
-        const { wrapper, router } = await mountPage(`/admin/events/${EVENT_ID}`, true);
-
-        await vi.waitFor(() => expect(router.currentRoute.value.path).toEqual('/admin/events'), WAIT);
 
         wrapper.unmount();
     });

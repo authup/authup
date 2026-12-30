@@ -13,6 +13,7 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 import { ThemeProvider } from '../../src/theme/index.ts';
 import { THEME_MANIFEST_REVALIDATE_INTERVAL } from '../../src/theme/constants.ts';
@@ -34,8 +35,15 @@ function createDirectory(files: Record<string, string>) : string {
     return root;
 }
 
+/** Moves the clock the provider reads past its reload debounce. */
+function passRevalidateInterval() {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + THEME_MANIFEST_REVALIDATE_INTERVAL);
+}
+
 describe('theme (ThemeProvider)', () => {
     afterEach(() => {
+        vi.restoreAllMocks();
+
         while (roots.length > 0) {
             fs.rmSync(roots.pop() as string, { recursive: true, force: true });
         }
@@ -114,9 +122,7 @@ describe('theme (ThemeProvider)', () => {
         fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
 
         // The resolution rides the same debounce as the manifest reload.
-        await new Promise((resolve) => {
-            setTimeout(resolve, THEME_MANIFEST_REVALIDATE_INTERVAL + 50);
-        });
+        passRevalidateInterval();
 
         expect(await provider.getAssetsPath()).toBeDefined();
     });
@@ -221,9 +227,7 @@ describe('theme (ThemeProvider)', () => {
 
             // A broken theme must never take down a login page, so the
             // request path keeps serving the previous value.
-            await new Promise((resolve) => {
-                setTimeout(resolve, 1_100);
-            });
+            passRevalidateInterval();
             expect(await provider.getHead('')).toContain('red');
         });
 
@@ -249,9 +253,7 @@ describe('theme (ThemeProvider)', () => {
                 'utf-8',
             );
 
-            await new Promise((resolve) => {
-                setTimeout(resolve, 1_100);
-            });
+            passRevalidateInterval();
             expect(await provider.getHead('')).toContain('blue');
             expect(await provider.getHead('')).not.toContain('red');
         });

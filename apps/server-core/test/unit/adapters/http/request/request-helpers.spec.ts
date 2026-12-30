@@ -19,12 +19,8 @@ import {
     setRequestIdentity,
     setRequestPermissionEvaluator,
     setRequestRealmId,
-    setRequestScopes,
-    setRequestToken,
     useRequestIdentity,
     useRequestIdentityOrFail,
-    useRequestScopes,
-    useRequestToken,
 } from '../../../../../src/adapters/http/request/index.ts';
 import { createFakeEvent } from './fake-event.ts';
 
@@ -97,32 +93,6 @@ describe('request identity helpers', () => {
 
         setRequestIdentity(event, clientIdentity({ id: 'c1' }));
         expect(useRequestIdentityOrFail(event).id).toEqual('c1');
-    });
-});
-
-describe('request scopes', () => {
-    it('should default to an empty array', () => {
-        expect(useRequestScopes(createFakeEvent())).toEqual([]);
-    });
-
-    it('should store and read scopes', () => {
-        const event = createFakeEvent();
-
-        setRequestScopes(event, ['global']);
-        expect(useRequestScopes(event)).toEqual(['global']);
-    });
-});
-
-describe('request token', () => {
-    it('should default to undefined', () => {
-        expect(useRequestToken(createFakeEvent())).toBeUndefined();
-    });
-
-    it('should store and read the token', () => {
-        const event = createFakeEvent();
-
-        setRequestToken(event, 'abc');
-        expect(useRequestToken(event)).toEqual('abc');
     });
 });
 
