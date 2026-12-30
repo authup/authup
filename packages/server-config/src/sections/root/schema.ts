@@ -14,6 +14,7 @@ import {
     readEnvBoolOrString,
     readEnvInt,
     readEnvString,
+    readEnvStringTrimmed,
 } from 'confinity';
 import { createValidator } from '@validup/zod';
 import { z } from 'zod';
@@ -64,7 +65,7 @@ export const ROOT_SCHEMA = defineSchema<RootConfig, 'publicUrl' | 'internalUrl' 
             'HOST sets it for all of them at once.',
         path: DEFAULT_HOST_PATH,
         env: EnvironmentVariable.HOST,
-        readEnv: readEnvString,
+        readEnv: readEnvStringTrimmed,
     },
     shutdownDelay: {
         validator: createValidator(z.number().nonnegative()),
