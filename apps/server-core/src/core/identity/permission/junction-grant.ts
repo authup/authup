@@ -5,9 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { RealmScope, minRealmScope } from '@authup/access';
+import { PermissionError, RealmScope, minRealmScope } from '@authup/access';
+import type { Grant } from '@authup/access';
 import { hasOwnProperty } from '@authup/kit';
+import type { ActorContext } from '@authup/server-kit';
 import type {
+    IIdentityPermissionProvider,
     PermissionJunctionContext,
     PermissionJunctionUpdateContext,
     ResolveJunctionGrantResult,
@@ -241,4 +244,30 @@ export function buildJunctionUpdateData(input: BuildJunctionUpdateDataInput): Re
     }
 
     return updateData;
+}
+
+/**
+ * Refuse to hand out a role the actor does not cover: binding it confers
+ * every permission of the role. Without an identity (system context) the
+ * record check alone decides.
+ */
+export async function assertRoleGrantable(
+    provider: IIdentityPermissionProvider,
+    grants: Grant[],
+    roleId: string,
+    actor: ActorContext,
+): Promise<void> {
+    if (!actor.identity) {
+        return;
+    }
+
+    const isCovered = await provider.isSuperset(
+        grants,
+        await provider.getFor({ type: 'role', id: roleId }),
+        actor,
+    );
+
+    if (!isCovered) {
+        throw new PermissionError({ message: 'You don\'t own the required permissions.' });
+    }
 }

@@ -50,3 +50,23 @@ export type JunctionReadOptions<T extends Record<string, any>> = {
     realm: (row: T) => string | null | false,
     attributes: (row: T) => Record<string, any>,
 };
+
+export type JunctionRow = Record<string, any> & { id: string };
+
+export type JunctionServiceOptions<T extends JunctionRow, R extends IEntityRepository<T>> = {
+    repository: R,
+    schema: Schema<T>,
+    /**
+     * The junction column holding the OWNER entity's realm.
+     */
+    ownerRealmKey: string,
+    /**
+     * Any one of them opens a read.
+     */
+    readPermissionNames: string[],
+    deletePermissionName: string,
+    /**
+     * Set when the junction binds a definition a client can own.
+     */
+    definition?: JunctionDefinition,
+};

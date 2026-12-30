@@ -7,4 +7,5 @@
 
 export * from './module.ts';
 export * from './read.ts';
+export * from './service.ts';
 export * from './types.ts';

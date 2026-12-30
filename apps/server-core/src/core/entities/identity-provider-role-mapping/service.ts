@@ -7,28 +7,19 @@
 
 import {
     BuiltInPolicyType,
-    PermissionError,
     evaluateRecord,
-    evaluateRecordOneOf,
 } from '@authup/access';
-import { EntityConflictError, EntityNotFoundError, ValidationError } from '@authup/errors';
+import { EntityConflictError, ValidationError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
 import { IdentityProviderRoleMappingValidator, PermissionName } from '@authup/core-kit';
 import type { IdentityProviderRoleMapping, Role } from '@authup/core-kit';
 import type { ActorContext } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
-import { JunctionEntityService } from '@authup/server-kit';
-import { readJunctionCollection } from '../junction-owner/index.ts';
+import type { IEntityRepository } from 'repoly';
+import { JunctionService } from '../junction-owner/index.ts';
+import { assertRoleGrantable } from '../../identity/permission/junction-grant.ts';
 import type { IIdentityPermissionProvider } from '../../identity/permission/types.ts';
 import type { IIdentityProviderRoleMappingRepository, IIdentityProviderRoleMappingService } from './types.ts';
 import { identityProviderRoleMappingSchema } from './schema.ts';
-
-const READ_PERMISSION_NAMES = [
-    PermissionName.IDENTITY_PROVIDER_ROLE_READ,
-    PermissionName.IDENTITY_PROVIDER_READ,
-    PermissionName.IDENTITY_PROVIDER_UPDATE,
-    PermissionName.IDENTITY_PROVIDER_DELETE,
-];
 
 export type IdentityProviderRoleMappingServiceContext = {
     repository: IIdentityProviderRoleMappingRepository;
@@ -36,11 +27,9 @@ export type IdentityProviderRoleMappingServiceContext = {
     identityPermissionProvider: IIdentityPermissionProvider;
 };
 
-export class IdentityProviderRoleMappingService extends JunctionEntityService implements IIdentityProviderRoleMappingService {
-    protected readonly ownerRealm = { key: 'providerRealmId' } as const;
-
-    protected repository: IIdentityProviderRoleMappingRepository;
-
+export class IdentityProviderRoleMappingService
+    extends JunctionService<IdentityProviderRoleMapping, IIdentityProviderRoleMappingRepository>
+    implements IIdentityProviderRoleMappingService {
     protected roleRepository: IEntityRepository<Role>;
 
     protected identityPermissionProvider: IIdentityPermissionProvider;
@@ -48,46 +37,21 @@ export class IdentityProviderRoleMappingService extends JunctionEntityService im
     protected validator: IdentityProviderRoleMappingValidator;
 
     constructor(ctx: IdentityProviderRoleMappingServiceContext) {
-        super();
-        this.repository = ctx.repository;
+        super({
+            repository: ctx.repository,
+            schema: identityProviderRoleMappingSchema,
+            ownerRealmKey: 'providerRealmId',
+            readPermissionNames: [
+                PermissionName.IDENTITY_PROVIDER_ROLE_READ,
+                PermissionName.IDENTITY_PROVIDER_READ,
+                PermissionName.IDENTITY_PROVIDER_UPDATE,
+                PermissionName.IDENTITY_PROVIDER_DELETE,
+            ],
+            deletePermissionName: PermissionName.IDENTITY_PROVIDER_ROLE_DELETE,
+        });
         this.roleRepository = ctx.roleRepository;
         this.identityPermissionProvider = ctx.identityPermissionProvider;
         this.validator = new IdentityProviderRoleMappingValidator();
-    }
-
-    async getMany(
-        query: Record<string, any>,
-        actor: ActorContext,
-    ): Promise<EntityRepositoryFindManyResult<IdentityProviderRoleMapping>> {
-        return readJunctionCollection<IdentityProviderRoleMapping>(query, actor, {
-            names: READ_PERMISSION_NAMES,
-            schema: identityProviderRoleMappingSchema,
-            repository: this.repository,
-            ownerRealmKey: this.ownerRealm.key,
-            realm: (row) => this.junctionResourceRealm(row),
-            attributes: (row) => this.junctionAttributes(row),
-        });
-    }
-
-    async getOne(
-        id: string,
-        actor: ActorContext,
-    ): Promise<IdentityProviderRoleMapping> {
-        await actor.permissionEvaluator.preEvaluateOneOf({ name: READ_PERMISSION_NAMES });
-
-        const entity = await this.repository.findOneBy({ id });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
-
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: READ_PERMISSION_NAMES,
-            realm: this.junctionResourceRealm(entity),
-            data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
-        });
-
-        return entity;
     }
 
     async create(
@@ -125,19 +89,8 @@ export class IdentityProviderRoleMappingService extends JunctionEntityService im
             throw new ValidationError('It is not possible to map an identity provider to a role of another realm.');
         }
 
-        if (validated.role && actor.identity) {
-            const hasPermissions = await this.identityPermissionProvider.isSuperset(
-                await this.getActorGrants(actor),
-                await this.identityPermissionProvider.getFor({
-                    type: 'role',
-                    id: validated.roleId,
-                }),
-                actor,
-            );
-
-            if (!hasPermissions) {
-                throw new PermissionError({ message: 'You don\'t own the required permissions.' });
-            }
+        if (validated.role) {
+            await assertRoleGrantable(this.identityPermissionProvider, await this.getActorGrants(actor), validated.roleId, actor);
         }
 
         // Stamp the owner (identity-provider) realm so the realmScope factor gates cross-realm writes.
@@ -161,11 +114,7 @@ export class IdentityProviderRoleMappingService extends JunctionEntityService im
     ): Promise<IdentityProviderRoleMapping> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.IDENTITY_PROVIDER_ROLE_UPDATE });
 
-        const entity = await this.repository.findOneBy({ id });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
+        const entity = await this.findOneOrFail(id);
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.UPDATE });
 
@@ -178,19 +127,8 @@ export class IdentityProviderRoleMappingService extends JunctionEntityService im
         // mapping for a role you no longer own.
         const role = await this.roleRepository.findOneById(entity.roleId);
 
-        if (role && actor.identity) {
-            const hasPermissions = await this.identityPermissionProvider.isSuperset(
-                await this.getActorGrants(actor),
-                await this.identityPermissionProvider.getFor({
-                    type: 'role',
-                    id: role.id,
-                }),
-                actor,
-            );
-
-            if (!hasPermissions) {
-                throw new PermissionError({ message: 'You don\'t own the required permissions.' });
-            }
+        if (role) {
+            await assertRoleGrantable(this.identityPermissionProvider, await this.getActorGrants(actor), role.id, actor);
         }
 
         const current = this.junctionAttributes(entity);
@@ -206,32 +144,5 @@ export class IdentityProviderRoleMappingService extends JunctionEntityService im
         );
 
         return this.repository.save(merged);
-    }
-
-    async delete(
-        id: string,
-        actor: ActorContext,
-    ): Promise<IdentityProviderRoleMapping> {
-        await actor.permissionEvaluator.preEvaluate({ name: PermissionName.IDENTITY_PROVIDER_ROLE_DELETE });
-
-        const entity = await this.repository.findOneBy({ id });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
-
-        // Stamp the owner (identity-provider) realm so the realmScope factor gates cross-realm writes.
-        await evaluateRecord(actor.permissionEvaluator, {
-            name: PermissionName.IDENTITY_PROVIDER_ROLE_DELETE,
-            realm: this.junctionResourceRealm(entity),
-            data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
-        });
-
-        const { id: entityId } = entity;
-
-        await this.repository.remove(entity);
-        entity.id = entityId;
-
-        return entity;
     }
 }
