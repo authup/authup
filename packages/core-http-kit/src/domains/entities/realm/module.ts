@@ -8,18 +8,10 @@
 import type { EntityQueryInput } from '../../../helpers/index.ts';
 import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { Realm } from '@authup/core-kit';
-import { BaseAPI } from '../../base.ts';
-import {
-    createEntity,
-    createOrUpdateEntity,
-    deleteEntity,
-    getEntityCollection,
-    getEntitySchema,
-    getEntityStats,
-    updateEntity,
-} from '../../entity-request.ts';
-import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
+import { EntityAPI } from '../../entity-api.ts';
+import { createOrUpdateEntity, getEntityStats } from '../../entity-request.ts';
+import type { EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
+import type { APIRequestOptions, BaseAPIContext, EntityRecordResponse } from '../../types-base.ts';
 import type {
     IRealmAPI,
     RealmCreatePayload,
@@ -29,17 +21,13 @@ import type {
 } from './types.ts';
 import { buildRequestConfig } from '../../utils.ts';
 
-export class RealmAPI extends BaseAPI implements IRealmAPI {
+export class RealmAPI extends EntityAPI<Realm, RealmCreatePayload, RealmUpdatePayload> implements IRealmAPI {
+    constructor(context?: BaseAPIContext) {
+        super('realms', context);
+    }
+
     getStats(query: EntityStatsQuery<Realm> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        return getEntityStats(this.client, 'realms', query, options);
-    }
-
-    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        return getEntitySchema(this.client, 'realms', options);
-    }
-
-    getMany(data?: EntityQueryInput<Realm>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Realm>> {
-        return getEntityCollection(this.client, 'realms', data, options);
+        return getEntityStats(this.client, this.path, query, options);
     }
 
     async getOne(id: Realm['id'], record?: EntityQueryInput<Realm>, options?: APIRequestOptions): Promise<RealmRecordResponse> {
@@ -48,23 +36,11 @@ export class RealmAPI extends BaseAPI implements IRealmAPI {
         return response.data;
     }
 
-    delete(id: Realm['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<Realm>> {
-        return deleteEntity(this.client, 'realms', id, options);
-    }
-
-    create(data: RealmCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Realm>> {
-        return createEntity(this.client, 'realms', data, options);
-    }
-
-    update(realmId: Realm['id'], data: RealmUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Realm>> {
-        return updateEntity(this.client, 'realms', realmId, data, options);
-    }
-
     createOrUpdate(
         idOrName: string,
         data: RealmSavePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<Realm>> {
-        return createOrUpdateEntity(this.client, 'realms', idOrName, data, options);
+        return createOrUpdateEntity(this.client, this.path, idOrName, data, options);
     }
 }

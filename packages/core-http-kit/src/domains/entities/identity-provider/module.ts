@@ -5,26 +5,16 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { EntityQueryInput } from '../../../helpers/index.ts';
 import { encodePathSegment } from '../../../helpers/index.ts';
 import type { IdentityProvider, IdentityProviderAccount } from '@authup/core-kit';
 import type { OAuth2TokenGrantResponse } from '@authup/specs';
 import { buildIdentityProviderAuthorizePath } from '@authup/core-kit';
 import { base64URLEncode } from '@authup/kit';
 import { cleanDoubleSlashes } from '../../../utils/index.ts';
-import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
-import { BaseAPI } from '../../base.ts';
-import {
-    createEntity,
-    createOrUpdateEntity,
-    deleteEntity,
-    getEntity,
-    getEntityCollection,
-    getEntitySchema,
-    getEntityStats,
-    updateEntity,
-} from '../../entity-request.ts';
-import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
+import type { APIRequestOptions, BaseAPIContext, EntityRecordResponse } from '../../types-base.ts';
+import { EntityAPI } from '../../entity-api.ts';
+import { createOrUpdateEntity, getEntityStats } from '../../entity-request.ts';
+import type { EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
 import type {
     IIdentityProviderAPI,
     IdentityProviderAuthorizeUriOptions,
@@ -36,13 +26,15 @@ import type {
 } from './types.ts';
 import { buildRequestConfig } from '../../utils.ts';
 
-export class IdentityProviderAPI extends BaseAPI implements IIdentityProviderAPI {
-    getStats(query: EntityStatsQuery<IdentityProvider> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        return getEntityStats(this.client, 'identity-providers', query, options);
+export class IdentityProviderAPI
+    extends EntityAPI<IdentityProvider, IdentityProviderCreatePayload, IdentityProviderUpdatePayload>
+    implements IIdentityProviderAPI {
+    constructor(context?: BaseAPIContext) {
+        super('identity-providers', context);
     }
 
-    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        return getEntitySchema(this.client, 'identity-providers', options);
+    getStats(query: EntityStatsQuery<IdentityProvider> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
+        return getEntityStats(this.client, this.path, query, options);
     }
 
     getAuthorizeUri(id: IdentityProvider['id'], options: IdentityProviderAuthorizeUriOptions = {}): string {
@@ -84,35 +76,11 @@ export class IdentityProviderAPI extends BaseAPI implements IIdentityProviderAPI
         return response.data;
     }
 
-    getMany(record?: EntityQueryInput<IdentityProvider>, options?: APIRequestOptions): Promise<EntityCollectionResponse<IdentityProvider>> {
-        return getEntityCollection(this.client, 'identity-providers', record, options);
-    }
-
-    getOne(
-        id: IdentityProvider['id'],
-        record?: EntityQueryInput<IdentityProvider>,
-        options?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<IdentityProvider>> {
-        return getEntity(this.client, 'identity-providers', id, record, options);
-    }
-
-    delete(id: IdentityProvider['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProvider>> {
-        return deleteEntity(this.client, 'identity-providers', id, options);
-    }
-
-    create(data: IdentityProviderCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProvider>> {
-        return createEntity(this.client, 'identity-providers', data, options);
-    }
-
-    update(id: IdentityProvider['id'], data: IdentityProviderUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<IdentityProvider>> {
-        return updateEntity(this.client, 'identity-providers', id, data, options);
-    }
-
     createOrUpdate(
         idOrName: string,
         data: IdentityProviderSavePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<IdentityProvider>> {
-        return createOrUpdateEntity(this.client, 'identity-providers', idOrName, data, options);
+        return createOrUpdateEntity(this.client, this.path, idOrName, data, options);
     }
 }

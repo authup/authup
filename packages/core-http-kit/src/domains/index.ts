@@ -10,5 +10,7 @@ export * from './stats/index.ts';
 export * from './workflows/index.ts';
 
 export * from './base.ts';
+export * from './entity-api.ts';
+export * from './entity-api-slim.ts';
 export * from './types-base.ts';
 export * from './utils.ts';

@@ -5,22 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { EntityQueryInput } from '../../../helpers/index.ts';
 import { encodePathSegment } from '../../../helpers/index.ts';
 import type { Client } from '@authup/core-kit';
-import { BaseAPI } from '../../base.ts';
-import {
-    createEntity,
-    createOrUpdateEntity,
-    deleteEntity,
-    getEntity,
-    getEntityCollection,
-    getEntitySchema,
-    getEntityStats,
-    updateEntity,
-} from '../../entity-request.ts';
-import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
+import { EntityAPI } from '../../entity-api.ts';
+import { createOrUpdateEntity, getEntityStats } from '../../entity-request.ts';
+import type { EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
+import type { APIRequestOptions, BaseAPIContext, EntityRecordResponse } from '../../types-base.ts';
 import type {
     ClientCreatePayload,
     ClientSavePayload,
@@ -31,50 +21,13 @@ import type {
 } from './types.ts';
 import { buildRequestConfig } from '../../utils.ts';
 
-export class ClientAPI extends BaseAPI implements IClientAPI {
+export class ClientAPI extends EntityAPI<Client, ClientCreatePayload, ClientUpdatePayload> implements IClientAPI {
+    constructor(context?: BaseAPIContext) {
+        super('clients', context);
+    }
+
     getStats(query: EntityStatsQuery<Client> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        return getEntityStats(this.client, 'clients', query, options);
-    }
-
-    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        return getEntitySchema(this.client, 'clients', options);
-    }
-
-    getMany(
-        options?: EntityQueryInput<Client>,
-        requestOptions?: APIRequestOptions,
-    ): Promise<EntityCollectionResponse<Client>> {
-        return getEntityCollection(this.client, 'clients', options, requestOptions);
-    }
-
-    getOne(
-        id: Client['id'],
-        options?: EntityQueryInput<Client>,
-        requestOptions?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<Client>> {
-        return getEntity(this.client, 'clients', id, options, requestOptions);
-    }
-
-    delete(
-        id: Client['id'],
-        options?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<Client>> {
-        return deleteEntity(this.client, 'clients', id, options);
-    }
-
-    create(
-        data: ClientCreatePayload,
-        options?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<Client>> {
-        return createEntity(this.client, 'clients', data, options);
-    }
-
-    update(
-        id: Client['id'],
-        data: ClientUpdatePayload,
-        options?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<Client>> {
-        return updateEntity(this.client, 'clients', id, data, options);
+        return getEntityStats(this.client, this.path, query, options);
     }
 
     createOrUpdate(
@@ -82,7 +35,7 @@ export class ClientAPI extends BaseAPI implements IClientAPI {
         data: ClientSavePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<Client>> {
-        return createOrUpdateEntity(this.client, 'clients', idOrName, data, options);
+        return createOrUpdateEntity(this.client, this.path, idOrName, data, options);
     }
 
     async rotateSecret(

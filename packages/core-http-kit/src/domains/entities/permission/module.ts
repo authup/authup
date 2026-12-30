@@ -9,21 +9,13 @@ import type { EntityQueryInput } from '../../../helpers/index.ts';
 import { buildQueryString, encodePathSegment } from '../../../helpers/index.ts';
 import type { Permission } from '@authup/core-kit';
 import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
-import { BaseAPI } from '../../base.ts';
-import {
-    createEntity,
-    createOrUpdateEntity,
-    deleteEntity,
-    getEntityCollection,
-    getEntitySchema,
-    getEntityStats,
-    updateEntity,
-} from '../../entity-request.ts';
-import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
+import { EntityAPI } from '../../entity-api.ts';
+import { createOrUpdateEntity, getEntityStats } from '../../entity-request.ts';
+import type { EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
 import type {
     APIRequestOptions,
+    BaseAPIContext,
     ClientOwnedRequestOptions,
-    EntityCollectionResponse,
     EntityRecordResponse,
 } from '../../types-base.ts';
 import type {
@@ -35,21 +27,13 @@ import type {
 } from './types.ts';
 import { appendOwnerClientQuery, buildRequestConfig } from '../../utils.ts';
 
-export class PermissionAPI extends BaseAPI implements IPermissionAPI {
+export class PermissionAPI extends EntityAPI<Permission, PermissionCreatePayload, PermissionUpdatePayload> implements IPermissionAPI {
+    constructor(context?: BaseAPIContext) {
+        super('permissions', context);
+    }
+
     getStats(query: EntityStatsQuery<Permission> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        return getEntityStats(this.client, 'permissions', query, options);
-    }
-
-    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        return getEntitySchema(this.client, 'permissions', options);
-    }
-
-    getMany(data?: EntityQueryInput<Permission>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Permission>> {
-        return getEntityCollection(this.client, 'permissions', data, options);
-    }
-
-    delete(id: Permission['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<Permission>> {
-        return deleteEntity(this.client, 'permissions', id, options);
+        return getEntityStats(this.client, this.path, query, options);
     }
 
     async getOne(id: Permission['id'], record?: EntityQueryInput<Permission>, options?: ClientOwnedRequestOptions): Promise<EntityRecordResponse<Permission>> {
@@ -61,20 +45,12 @@ export class PermissionAPI extends BaseAPI implements IPermissionAPI {
         return response.data;
     }
 
-    create(data: PermissionCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Permission>> {
-        return createEntity(this.client, 'permissions', data, options);
-    }
-
-    update(id: Permission['id'], data: PermissionUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Permission>> {
-        return updateEntity(this.client, 'permissions', id, data, options);
-    }
-
     createOrUpdate(
         idOrName: string,
         data: PermissionSavePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<Permission>> {
-        return createOrUpdateEntity(this.client, 'permissions', idOrName, data, options);
+        return createOrUpdateEntity(this.client, this.path, idOrName, data, options);
     }
 
     async check(

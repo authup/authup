@@ -5,41 +5,13 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { EntityQueryInput } from '../../../helpers/index.ts';
 import type { PermissionPolicy } from '@authup/core-kit';
-import { BaseAPI } from '../../base.ts';
-import {
-    createEntity,
-    deleteEntity,
-    getEntity,
-    getEntityCollection,
-    getEntitySchema,
-} from '../../entity-request.ts';
-import type { EntitySchemaResponse } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
-import type {
-    IPermissionPolicyAPI,
-    PermissionPolicyCreatePayload,
-} from './types.ts';
+import { EntityAPISlim } from '../../entity-api-slim.ts';
+import type { BaseAPIContext } from '../../types-base.ts';
+import type { IPermissionPolicyAPI, PermissionPolicyCreatePayload } from './types.ts';
 
-export class PermissionPolicyAPI extends BaseAPI implements IPermissionPolicyAPI {
-    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        return getEntitySchema(this.client, 'permission-policies', options);
-    }
-
-    getMany(data?: EntityQueryInput<PermissionPolicy>, options?: APIRequestOptions) : Promise<EntityCollectionResponse<PermissionPolicy>> {
-        return getEntityCollection(this.client, 'permission-policies', data, options);
-    }
-
-    getOne(id: PermissionPolicy['id'], record?: EntityQueryInput<PermissionPolicy>, options?: APIRequestOptions) : Promise<EntityRecordResponse<PermissionPolicy>> {
-        return getEntity(this.client, 'permission-policies', id, record, options);
-    }
-
-    delete(id: PermissionPolicy['id'], options?: APIRequestOptions) : Promise<EntityRecordResponse<PermissionPolicy>> {
-        return deleteEntity(this.client, 'permission-policies', id, options);
-    }
-
-    create(data: PermissionPolicyCreatePayload, options?: APIRequestOptions) : Promise<EntityRecordResponse<PermissionPolicy>> {
-        return createEntity(this.client, 'permission-policies', data, options);
+export class PermissionPolicyAPI extends EntityAPISlim<PermissionPolicy, PermissionPolicyCreatePayload> implements IPermissionPolicyAPI {
+    constructor(context?: BaseAPIContext) {
+        super('permission-policies', context);
     }
 }

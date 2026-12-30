@@ -5,22 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { EntityQueryInput } from '../../../helpers/index.ts';
 import type { User } from '@authup/core-kit';
 import { nullifyEmptyObjectProperties } from '../../../utils/index.ts';
-import { BaseAPI } from '../../base.ts';
-import {
-    createEntity,
-    createOrUpdateEntity,
-    deleteEntity,
-    getEntity,
-    getEntityCollection,
-    getEntitySchema,
-    getEntityStats,
-    updateEntity,
-} from '../../entity-request.ts';
-import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
+import { EntityAPI } from '../../entity-api.ts';
+import { createOrUpdateEntity, getEntityStats } from '../../entity-request.ts';
+import type { EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
+import type { APIRequestOptions, BaseAPIContext, EntityRecordResponse } from '../../types-base.ts';
 import type {
     ActivateResponse,
     IUserAPI,
@@ -36,50 +26,13 @@ import type {
 } from './types.ts';
 import { buildRequestConfig } from '../../utils.ts';
 
-export class UserAPI extends BaseAPI implements IUserAPI {
+export class UserAPI extends EntityAPI<User, UserCreatePayload, UserUpdatePayload> implements IUserAPI {
+    constructor(context?: BaseAPIContext) {
+        super('users', context);
+    }
+
     getStats(query: EntityStatsQuery<User> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        return getEntityStats(this.client, 'users', query, options);
-    }
-
-    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        return getEntitySchema(this.client, 'users', options);
-    }
-
-    getMany(
-        options?: EntityQueryInput<User>,
-        requestOptions?: APIRequestOptions,
-    ): Promise<EntityCollectionResponse<User>> {
-        return getEntityCollection(this.client, 'users', options, requestOptions);
-    }
-
-    getOne(
-        id: User['id'],
-        options?: EntityQueryInput<User>,
-        requestOptions?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<User>> {
-        return getEntity(this.client, 'users', id, options, requestOptions);
-    }
-
-    delete(
-        id: User['id'],
-        options?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<User>> {
-        return deleteEntity(this.client, 'users', id, options);
-    }
-
-    create(
-        data: UserCreatePayload,
-        options?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<User>> {
-        return createEntity(this.client, 'users', data, options);
-    }
-
-    update(
-        id: User['id'],
-        data: UserUpdatePayload,
-        options?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<User>> {
-        return updateEntity(this.client, 'users', id, data, options);
+        return getEntityStats(this.client, this.path, query, options);
     }
 
     createOrUpdate(
@@ -87,7 +40,7 @@ export class UserAPI extends BaseAPI implements IUserAPI {
         data: UserSavePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<User>> {
-        return createOrUpdateEntity(this.client, 'users', idOrName, data, options);
+        return createOrUpdateEntity(this.client, this.path, idOrName, data, options);
     }
 
     // ---------------------------------------------------------------------------
