@@ -19,7 +19,12 @@ import { TranslatorTranslationAppKey, TranslatorTranslationNamespace } from '@au
 import { VCStatCard } from '@vuecs/elements';
 import { storeToRefs } from 'pinia';
 import type { PropType } from 'vue';
-import { computed, defineComponent, ref } from 'vue';
+import {
+    computed,
+    defineComponent,
+    ref,
+    watch,
+} from 'vue';
 import type {
     EntityEventStatsLoadFn,
     EntityEventStatsResponse,
@@ -29,6 +34,7 @@ import type {
 } from '../composables/index.ts';
 import {
     ENTITY_STATS_WINDOWS,
+    isStatsWindowCovered,
     useEntityStats,
 } from '../composables/index.ts';
 import StatsWindowSwitch from './StatsWindowSwitch.vue';
@@ -203,6 +209,23 @@ export default defineComponent({
             props.eventCoverage(eventStats.response.value.meta) :
             { retentionDays: 0 }));
         const retentionDays = computed(() => coverage.value.retentionDays);
+
+        // the events may reach back less far than the selected window
+        watch(coverage, (value) => {
+            const now = new Date();
+            const isCovered = (key: EntityStatsWindow) => isStatsWindowCovered(ENTITY_STATS_WINDOWS[key], value, now);
+
+            if (isCovered(window.value)) {
+                return;
+            }
+
+            const longest = (Object.keys(ENTITY_STATS_WINDOWS) as EntityStatsWindow[]).findLast(isCovered);
+
+            if (longest) {
+                window.value = longest;
+            }
+        });
+
         const retentionTitle = useTranslation({
             namespace: TranslatorTranslationNamespace.APP,
             key: TranslatorTranslationAppKey.STATS_WINDOW_RETAINED,

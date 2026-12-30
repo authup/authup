@@ -137,4 +137,37 @@ describe('the activity boxes of an app with events of its own', () => {
 
         wrapper.unmount();
     });
+
+    it('should fall back to the longest window the events cover', async () => {
+        vi.spyOn(PermissionEvaluator.prototype, 'preEvaluateOneOf').mockResolvedValue(undefined);
+
+        const queries : EntityStatsLoadQuery[] = [];
+
+        const { wrapper } = await mountWithAdminContext({
+            render: () => h(AEntityActivity, {
+                type: 'project',
+                realmScoped: false,
+                load: async () => ({ data: [], meta: { total: 42 } }),
+                loadEvents: async (query: EntityStatsLoadQuery) => {
+                    queries.push(query);
+
+                    return { data: [{ name: 'created', count: 3 }], meta: { total: 0 } };
+                },
+                eventFilters: { scope: undefined, refType: undefined },
+                eventCoverage: () => ({ retentionDays: 2 }),
+            }),
+        });
+
+        await vi.waitFor(() => expect(queries).toHaveLength(2));
+        await vi.waitFor(() => expect(wrapper.find('[role="radio"][aria-checked="true"]').text()).toBe('Last 24 hours'));
+
+        const [first, second] = queries.map((query) => decodeURIComponent(buildQueryString(query)));
+
+        // every default filter dropped leaves the time bound alone, no empty compound
+        expect(first).toMatch(/filter=gte\(createdAt,'[^']+'\)/);
+        expect(first).toContain('bucket(createdAt,day)');
+        expect(second).toContain('bucket(createdAt,hour)');
+
+        wrapper.unmount();
+    });
 });

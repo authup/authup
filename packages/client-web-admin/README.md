@@ -460,8 +460,10 @@ defineProps<{ loadProjects: EntityStatsLoadFn, loadEvents: EntityEventStatsLoadF
 | `loadEvents` | The event read. It receives the query (`filters`, a time bucket and `name` as `groups`, the `count` aggregate) and answers `{ data, meta }`: rows with `name` and `count`, and a `meta` with `total`. Default: `client.event.getStats` |
 | `eventFilters` | Merged over the filters of the event read, which are `scope: 'entity'`, `refType` and `realmId` (the managed realm and `null`). A key set to `undefined` drops that filter |
 | `eventNames` | The event names behind the boxes, e.g. `{ deleted: 'removed' }`. Default: `created`, `updated`, `deleted` |
-| `eventCoverage` | How far back the events reach, from the `meta` of the answer: `{ retentionDays, aggregateFrom? }`, with `0` for no limit. A window past it is disabled. Default: the retention Authup reports, so an event source of your own that deletes old events has to pass it, or a long window counts too few |
+| `eventCoverage` | How far back the events reach, from the `meta` of the answer: `{ retentionDays, aggregateFrom? }`, with `0` for no limit. A window past it is disabled, and a selected one gives way to the longest that is covered. Default: the retention Authup reports, so an event source of your own that deletes old events has to pass it, or a long window counts too few |
 | `eventPermission` | The permission the three operation boxes need. Default: `event_read` |
+
+A new `loadEvents` alone does not reload the boxes, so an inline function is fine. Give the component a `:key` to switch it to another source.
 
 The query a read receives is built with `@rapiq/core` and bounds `createdAt` from below. Hand it to a client that takes such a query, or encode it with `buildQueryString` of `@authup/core-http-kit`; it is not plain JSON.
 

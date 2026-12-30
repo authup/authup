@@ -97,12 +97,13 @@ export function useEntityStats<R extends EntityStatsResponseLike = EntityStatsRe
     const buildQuery = () : EntityStatsLoadQuery => {
         const window = toValue(options.window);
         const filters = toValue(options.filters);
+        // a record without a defined value encodes as an empty compound, which rapiq refuses
+        const hasFilters = Object.values(filters ?? {}).some((value) => value !== undefined);
         const start = gte('createdAt', buildStatsWindowStart(window, new Date()));
 
         return {
-            // an empty record encodes as an empty compound, which rapiq refuses
-            filters: filters && Object.keys(filters).length > 0 ?
-                and(defineFilters(filters), start) :
+            filters: hasFilters ?
+                and(defineFilters(filters!), start) :
                 start,
             groups: defineGroups([
                 { name: 'bucket', params: ['createdAt', window.unit] },
