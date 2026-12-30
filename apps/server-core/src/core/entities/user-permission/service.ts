@@ -29,9 +29,10 @@ import type { IUserPermissionRepository, IUserPermissionService } from './types.
 import { userPermissionSchema } from './schema.ts';
 
 const READ_PERMISSION_NAMES = [
-    PermissionName.USER_PERMISSION_CREATE,
-    PermissionName.USER_PERMISSION_DELETE,
     PermissionName.USER_PERMISSION_READ,
+    PermissionName.USER_PERMISSION_CREATE,
+    PermissionName.USER_PERMISSION_UPDATE,
+    PermissionName.USER_PERMISSION_DELETE,
 ];
 
 export type UserPermissionServiceContext = {

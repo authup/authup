@@ -29,8 +29,10 @@ import type { IRolePermissionRepository, IRolePermissionService } from './types.
 import { rolePermissionSchema } from './schema.ts';
 
 const READ_PERMISSION_NAMES = [
-    PermissionName.ROLE_PERMISSION_DELETE,
     PermissionName.ROLE_PERMISSION_READ,
+    PermissionName.ROLE_PERMISSION_CREATE,
+    PermissionName.ROLE_PERMISSION_UPDATE,
+    PermissionName.ROLE_PERMISSION_DELETE,
 ];
 
 export type RolePermissionServiceContext = {

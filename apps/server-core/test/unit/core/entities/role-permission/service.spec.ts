@@ -67,8 +67,10 @@ describe('core/entities/role-permission/service', () => {
             await service.getMany({}, actor);
             expect(actor.permissionEvaluator.preEvaluateOneOfCalls).toContainEqual({
                 name: [
-                    PermissionName.ROLE_PERMISSION_DELETE,
                     PermissionName.ROLE_PERMISSION_READ,
+                    PermissionName.ROLE_PERMISSION_CREATE,
+                    PermissionName.ROLE_PERMISSION_UPDATE,
+                    PermissionName.ROLE_PERMISSION_DELETE,
                 ],
             });
         });

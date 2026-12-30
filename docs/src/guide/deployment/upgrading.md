@@ -7,6 +7,20 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.83)
 
+### Role and permission assignments are readable with any of their permissions
+
+Reading the assignments of `user-roles`, `client-roles`, `user-permissions`,
+`role-permissions` and `client-permissions` accepted a different set of
+permissions each, and `client_permission_read` did not open the client
+permissions at all. Each now accepts any one of its own `*_read`, `*_create`,
+`*_update` and `*_delete`. The realm reach and the policies of the grant apply
+as before.
+
+**Action required:** none for most deployments. Someone holding only one of the
+permissions that was not accepted before, such as `user_role_delete` or
+`role_permission_create`, can now read those assignments within the reach of
+that grant. Remove or narrow the grant where this is not intended.
+
 ### `usePermissionCheck` denies a realm passed as `undefined`
 
 **Breaking** for applications built on `@authup/client-web-kit`. A check such as

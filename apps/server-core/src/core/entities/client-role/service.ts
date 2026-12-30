@@ -26,6 +26,7 @@ import { clientRoleSchema } from './schema.ts';
 
 const READ_PERMISSION_NAMES = [
     PermissionName.CLIENT_ROLE_READ,
+    PermissionName.CLIENT_ROLE_CREATE,
     PermissionName.CLIENT_ROLE_UPDATE,
     PermissionName.CLIENT_ROLE_DELETE,
 ];

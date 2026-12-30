@@ -92,11 +92,14 @@ function activityView(entityType: EntityType): RecordView {
 
 const CLIENT_ROLE_PERMISSIONS = [
     PermissionName.CLIENT_ROLE_READ,
+    PermissionName.CLIENT_ROLE_CREATE,
     PermissionName.CLIENT_ROLE_UPDATE,
     PermissionName.CLIENT_ROLE_DELETE,
 ];
 const CLIENT_PERMISSION_PERMISSIONS = [
+    PermissionName.CLIENT_PERMISSION_READ,
     PermissionName.CLIENT_PERMISSION_CREATE,
+    PermissionName.CLIENT_PERMISSION_UPDATE,
     PermissionName.CLIENT_PERMISSION_DELETE,
 ];
 const CLIENT_SCOPE_PERMISSIONS = [
@@ -106,18 +109,22 @@ const CLIENT_SCOPE_PERMISSIONS = [
     PermissionName.CLIENT_DELETE,
 ];
 const ROLE_PERMISSION_PERMISSIONS = [
-    PermissionName.ROLE_PERMISSION_DELETE,
     PermissionName.ROLE_PERMISSION_READ,
+    PermissionName.ROLE_PERMISSION_CREATE,
+    PermissionName.ROLE_PERMISSION_UPDATE,
+    PermissionName.ROLE_PERMISSION_DELETE,
 ];
 const USER_ROLE_PERMISSIONS = [
     PermissionName.USER_ROLE_READ,
     PermissionName.USER_ROLE_CREATE,
     PermissionName.USER_ROLE_UPDATE,
+    PermissionName.USER_ROLE_DELETE,
 ];
 const USER_PERMISSION_PERMISSIONS = [
-    PermissionName.USER_PERMISSION_CREATE,
-    PermissionName.USER_PERMISSION_DELETE,
     PermissionName.USER_PERMISSION_READ,
+    PermissionName.USER_PERMISSION_CREATE,
+    PermissionName.USER_PERMISSION_UPDATE,
+    PermissionName.USER_PERMISSION_DELETE,
 ];
 const PERMISSION_POLICY_PERMISSIONS = [
     PermissionName.PERMISSION_READ,
