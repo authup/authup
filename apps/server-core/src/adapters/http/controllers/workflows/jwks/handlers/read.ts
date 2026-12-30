@@ -15,6 +15,30 @@ import { In } from 'typeorm';
 import type { KeyEntity } from '../../../../../database/domains/index.ts';
 import { buildCertificateJwkFields } from '../../../../../../core/index.ts';
 
+type PublishableKey = KeyEntity & { encryptionKey: string, signatureAlgorithm: `${JWTAlgorithm}` };
+
+function isPublishable(entity: KeyEntity): entity is PublishableKey {
+    return !!entity.encryptionKey && !!entity.signatureAlgorithm;
+}
+
+async function toJsonWebKey(entity: PublishableKey): Promise<OAuth2JsonWebKey> {
+    const container = await AsymmetricKey.fromBase64({
+        format: 'spki',
+        key: entity.encryptionKey,
+        options: AsymmetricKey.buildImportOptionsForJWTAlgorithm(entity.signatureAlgorithm),
+    });
+
+    const jsonWebKey = await container.toJWK();
+    const certificateFields = await buildCertificateJwkFields(entity.certificate);
+
+    return {
+        ...jsonWebKey,
+        kid: entity.id,
+        alg: entity.signatureAlgorithm,
+        ...certificateFields,
+    };
+}
+
 export async function getJwksRouteHandler(
     repository: Repository<KeyEntity>,
     realmId?: string,
@@ -30,32 +54,7 @@ export async function getJwksRouteHandler(
         order: { priority: 'DESC' },
     });
 
-    const promises = entities
-        .filter(
-            (entity): entity is KeyEntity & { encryptionKey: string, signatureAlgorithm: `${JWTAlgorithm}` } => !!entity.encryptionKey &&
-                !!entity.signatureAlgorithm,
-        )
-        .map(
-            (entity) => AsymmetricKey
-                .fromBase64({
-                    format: 'spki',
-                    key: entity.encryptionKey,
-                    options: AsymmetricKey.buildImportOptionsForJWTAlgorithm(entity.signatureAlgorithm),
-                })
-                .then((container) => container.toJWK())
-                .then(async (key) => {
-                    const certificateFields = await buildCertificateJwkFields(entity.certificate);
-
-                    return {
-                        ...key,
-                        kid: entity.id,
-                        alg: entity.signatureAlgorithm,
-                        ...certificateFields,
-                    };
-                }),
-        );
-
-    const keys = await Promise.all(promises);
+    const keys = await Promise.all(entities.filter(isPublishable).map(toJsonWebKey));
 
     return { keys };
 }
@@ -83,24 +82,9 @@ export async function getJwkRouteHandler(
         throw JWKError.notFound(keyId);
     }
 
-    if (!entity.encryptionKey || !entity.signatureAlgorithm) {
+    if (!isPublishable(entity)) {
         throw JWKError.encryptionKeyMissing();
     }
 
-    const container = await AsymmetricKey
-        .fromBase64({
-            format: 'spki',
-            key: entity.encryptionKey,
-            options: AsymmetricKey.buildImportOptionsForJWTAlgorithm(entity.signatureAlgorithm),
-        });
-
-    const jsonWebKey = await container.toJWK();
-    const certificateFields = await buildCertificateJwkFields(entity.certificate);
-
-    return {
-        ...jsonWebKey,
-        kid: entity.id,
-        alg: entity.signatureAlgorithm,
-        ...certificateFields,
-    };
+    return toJsonWebKey(entity);
 }
