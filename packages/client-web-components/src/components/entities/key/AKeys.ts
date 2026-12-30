@@ -6,43 +6,8 @@
  */
 
 import { EntityType } from '@authup/core-kit';
-import type { Key } from '@authup/core-kit';
-import { TranslatorTranslationEntityKey, TranslatorTranslationNamespace, TranslatorTranslationVuecsKey } from '@authup/i18n';
-import type { SlotsType } from 'vue';
-import { defineComponent } from 'vue';
-import { useTranslation } from '@authup/client-web-kit';
-import type { EntityCollectionVSlots } from '../../utility/index.ts';
-import {
-    defineEntityCollectionManager,
-    defineEntityCollectionVEmitOptions,
-    defineEntityCollectionVProps,
-} from '../../utility/index.ts';
+import { defineEntityCollectionComponent } from '../../utility/index.ts';
 
-export const AKeys = defineComponent({
-    props: defineEntityCollectionVProps<Key>(),
-    emits: defineEntityCollectionVEmitOptions<Key>(),
-    slots: Object as SlotsType<EntityCollectionVSlots<Key>>,
-    setup(props, ctx) {
-        const { render } = defineEntityCollectionManager({
-            type: `${EntityType.KEY}`,
-            props,
-            setup: ctx,
-        });
-
-        const translationName = useTranslation({
-            namespace: TranslatorTranslationNamespace.ENTITY,
-            key: TranslatorTranslationEntityKey.KEY,
-            count: 2,
-        });
-
-        const translation = useTranslation({
-            namespace: TranslatorTranslationNamespace.VUECS,
-            key: TranslatorTranslationVuecsKey.NO_MORE,
-            data: { name: translationName },
-        });
-
-        return () => render({ noMore: { content: translation.value } });
-    },
-});
+export const AKeys = defineEntityCollectionComponent(`${EntityType.KEY}`);
 
 export default AKeys;

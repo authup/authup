@@ -6,43 +6,8 @@
  */
 
 import { EntityType } from '@authup/core-kit';
-import type { SlotsType } from 'vue';
-import { defineComponent } from 'vue';
-import type { Role } from '@authup/core-kit';
-import type { EntityCollectionVSlots } from '../../utility/index.ts';
-import {
-    defineEntityCollectionManager,
-    defineEntityCollectionVEmitOptions,
-    defineEntityCollectionVProps,
-} from '../../utility/index.ts';
-import { TranslatorTranslationEntityKey, TranslatorTranslationNamespace, TranslatorTranslationVuecsKey } from '@authup/i18n';
-import { useTranslation } from '@authup/client-web-kit';
+import { defineEntityCollectionComponent } from '../../utility/index.ts';
 
-export const ARoles = defineComponent({
-    props: defineEntityCollectionVProps<Role>(),
-    emits: defineEntityCollectionVEmitOptions<Role>(),
-    slots: Object as SlotsType<EntityCollectionVSlots<Role>>,
-    setup(props, ctx) {
-        const { render } = defineEntityCollectionManager({
-            type: `${EntityType.ROLE}`,
-            props,
-            setup: ctx,
-        });
-
-        const translationName = useTranslation({
-            namespace: TranslatorTranslationNamespace.ENTITY,
-            key: TranslatorTranslationEntityKey.ROLE,
-            count: 2,
-        });
-
-        const translation = useTranslation({
-            namespace: TranslatorTranslationNamespace.VUECS,
-            key: TranslatorTranslationVuecsKey.NO_MORE,
-            data: { name: translationName },
-        });
-
-        return () => render({ noMore: { content: translation.value } });
-    },
-});
+export const ARoles = defineEntityCollectionComponent(`${EntityType.ROLE}`);
 
 export default ARoles;
