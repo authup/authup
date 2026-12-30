@@ -230,35 +230,6 @@ import { resolveURL } from '../../../../utils/index.ts';
 
 export class HTTPControllerModule {
     async mount(router: IApp, container: IContainer): Promise<void> {
-        const eventController = this.createEventController(container);
-        const realmController = this.createRealmController(container);
-        const roleController = this.createRoleController(container);
-        const permissionController = await this.createPermissionController(container);
-        const permissionPolicyController = this.createPermissionPolicyController(container);
-        const clientController = this.createClientController(container);
-        const clientPermissionController = this.createClientPermissionController(container);
-        const clientRoleController = this.createClientRoleController(container);
-        const clientScopeController = this.createClientScopeController(container);
-        const clientCertificateIdentityController = this.createClientCertificateIdentityController(container);
-        const clientTokenExchangeCapabilityController = this.createClientTokenExchangeCapabilityController(container);
-        const roleAttributeController = this.createRoleAttributeController(container);
-        const rolePermissionController = this.createRolePermissionController(container);
-        const scopeController = this.createScopeController(container);
-        const pathController = this.createPathController(container);
-        const keyController = this.createKeyController(container);
-        const trustAnchorController = this.createTrustAnchorController(container);
-        const sessionController = this.createSessionController(container);
-        const sessionTokenController = this.createSessionTokenController(container);
-        const consentController = this.createConsentController(container);
-        const identityProviderAccountController = this.createIdentityProviderAccountController(container);
-        const userController = this.createUserController(container);
-        const userAttributeController = this.createUserAttributeController(container);
-        const userAuthenticatorController = this.createUserAuthenticatorController(container);
-        const userPermissionController = this.createUserPermissionController(container);
-        const userRoleController = this.createUserRoleController(container);
-        const policyController = this.createPolicyController(container);
-        const identityProviderRoleController = this.createIdentityProviderRoleController(container);
-
         router.use(decorators({
             controllers: [
                 this.createAuthorize(container),
@@ -283,35 +254,35 @@ export class HTTPControllerModule {
                 this.createSchemaController(container),
                 this.createStatusController(container),
 
-                clientController,
-                clientPermissionController,
-                clientRoleController,
-                clientScopeController,
-                clientCertificateIdentityController,
-                clientTokenExchangeCapabilityController,
-                consentController,
-                eventController,
-                identityProviderAccountController,
-                identityProviderRoleController,
+                this.createClientController(container),
+                this.createClientPermissionController(container),
+                this.createClientRoleController(container),
+                this.createClientScopeController(container),
+                this.createClientCertificateIdentityController(container),
+                this.createClientTokenExchangeCapabilityController(container),
+                this.createConsentController(container),
+                this.createEventController(container),
+                this.createIdentityProviderAccountController(container),
+                this.createIdentityProviderRoleController(container),
                 this.createIdentityProvider(container),
-                keyController,
-                trustAnchorController,
-                pathController,
-                permissionController,
-                permissionPolicyController,
-                policyController,
-                realmController,
-                roleController,
-                roleAttributeController,
-                rolePermissionController,
-                scopeController,
-                sessionController,
-                sessionTokenController,
-                userController,
-                userAttributeController,
-                userAuthenticatorController,
-                userPermissionController,
-                userRoleController,
+                this.createKeyController(container),
+                this.createTrustAnchorController(container),
+                this.createPathController(container),
+                this.createPermissionController(container),
+                this.createPermissionPolicyController(container),
+                this.createPolicyController(container),
+                this.createRealmController(container),
+                this.createRoleController(container),
+                this.createRoleAttributeController(container),
+                this.createRolePermissionController(container),
+                this.createScopeController(container),
+                this.createSessionController(container),
+                this.createSessionTokenController(container),
+                this.createUserController(container),
+                this.createUserAttributeController(container),
+                this.createUserAuthenticatorController(container),
+                this.createUserPermissionController(container),
+                this.createUserRoleController(container),
             ],
         }));
     }
@@ -362,10 +333,7 @@ export class HTTPControllerModule {
 
             consentService: this.createConsentService(container),
             logger: container.resolve(LoggerInjectionKey),
-            realmRepository: new RealmRepositoryAdapter(
-                container.resolve<Repository<Realm>>(RealmEntity),
-                container.resolve(DatabaseInjectionKey.QueryCache),
-            ),
+            realmRepository: this.createRealmRepository(container),
         });
     }
 
@@ -434,9 +402,7 @@ export class HTTPControllerModule {
             tokenRevoker,
             tokenRepository,
             sessionTokenRepository,
-            clientTokenExchangeCapabilityRepository: new ClientTokenExchangeCapabilityRepositoryAdapter(
-                container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
-            ),
+            clientTokenExchangeCapabilityRepository: this.createClientTokenExchangeCapabilityRepository(container),
 
             eventService,
             metrics,
@@ -456,10 +422,7 @@ export class HTTPControllerModule {
             oauth2ClientAuthenticator,
             certificateSource: config.certificateSource,
 
-            realmRepository: new RealmRepositoryAdapter(
-                container.resolve<Repository<Realm>>(RealmEntity),
-                container.resolve(DatabaseInjectionKey.QueryCache),
-            ),
+            realmRepository: this.createRealmRepository(container),
 
             sessionManager,
         });
@@ -490,10 +453,7 @@ export class HTTPControllerModule {
         return new DeviceAuthorizationController({
             service,
             clientAuthenticator: this.createOAuth2ClientAuthenticator(container),
-            realmRepository: new RealmRepositoryAdapter(
-                container.resolve<Repository<Realm>>(RealmEntity),
-                container.resolve(DatabaseInjectionKey.QueryCache),
-            ),
+            realmRepository: this.createRealmRepository(container),
             certificateSource: config.certificateSource,
         });
     }
@@ -539,12 +499,7 @@ export class HTTPControllerModule {
 
     createPasswordRecoveryService(container: IContainer) {
         const config = container.resolve(ConfigInjectionKey);
-        const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
-        const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
-        const repository = new UserRepositoryAdapter({
-            repository: dataSource.getRepository(UserEntity),
-            realmRepository,
-        }, container.resolve(DatabaseInjectionKey.QueryCache));
+        const repository = this.createUserRepository(container);
         const mailClient = container.resolve(MailInjectionKey);
         const mailTemplateRenderer = container.resolve(MailTemplateRendererInjectionKey);
 
@@ -553,7 +508,7 @@ export class HTTPControllerModule {
             mailClient,
             mailTemplateRenderer,
             repository,
-            realmRepository: new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache)),
+            realmRepository: this.createRealmRepository(container),
             eventService: container.resolve(DatabaseInjectionKey.EventService),
             sessionManager: container.resolve(AuthenticationInjectionKey.SessionManager),
             options: {
@@ -579,10 +534,7 @@ export class HTTPControllerModule {
         const tokenVerifier = container.resolve(OAuth2InjectionToken.TokenVerifier);
         const sessionManager = container.resolve(AuthenticationInjectionKey.SessionManager);
         const clientRepository = container.resolve(OAuth2InjectionToken.ClientRepository);
-        const realmRepository = new RealmRepositoryAdapter(
-            container.resolve<Repository<Realm>>(RealmEntity),
-            container.resolve(DatabaseInjectionKey.QueryCache),
-        );
+        const realmRepository = this.createRealmRepository(container);
 
         const endSessionService = new OAuth2EndSessionService({
             tokenVerifier,
@@ -677,12 +629,7 @@ export class HTTPControllerModule {
 
     createRegistrationService(container: IContainer) {
         const config = container.resolve(ConfigInjectionKey);
-        const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
-        const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
-        const repository = new UserRepositoryAdapter({
-            repository: dataSource.getRepository(UserEntity),
-            realmRepository,
-        }, container.resolve(DatabaseInjectionKey.QueryCache));
+        const repository = this.createUserRepository(container);
         const mailClient = container.resolve(MailInjectionKey);
         const mailTemplateRenderer = container.resolve(MailTemplateRendererInjectionKey);
 
@@ -691,7 +638,7 @@ export class HTTPControllerModule {
             mailClient,
             mailTemplateRenderer,
             repository,
-            realmRepository: new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache)),
+            realmRepository: this.createRealmRepository(container),
             eventService: container.resolve(DatabaseInjectionKey.EventService),
             options: {
                 registrationEnabled: config.registrationEnabled,
@@ -712,7 +659,6 @@ export class HTTPControllerModule {
 
         const stateManager = container.resolve(OAuth2InjectionToken.AuthorizationStateManager);
 
-        const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
 
         const repository = container.resolve(IdentityInjectionKey.ProviderRepository);
 
@@ -723,7 +669,7 @@ export class HTTPControllerModule {
             options: { baseURL: config.publicUrl },
 
             accountManager,
-            realmRepository: new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache)),
+            realmRepository: this.createRealmRepository(container),
             codeRequestVerifier,
 
             sessionManager: container.resolve(AuthenticationInjectionKey.SessionManager),
@@ -746,7 +692,7 @@ export class HTTPControllerModule {
             repository,
             service: new IdentityProviderService({
                 repository,
-                realmRepository: new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache)),
+                realmRepository: this.createRealmRepository(container),
             }),
             accountManager,
             linkStore,
@@ -772,31 +718,19 @@ export class HTTPControllerModule {
     }
 
     createClientController(container: IContainer) {
-        const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
-        const repository = new ClientRepositoryAdapter({
-            repository: container.resolve<Repository<Client>>(ClientEntity),
-            realmRepository,
-        }, container.resolve(DatabaseInjectionKey.QueryCache));
-        const realmRepositoryAdapter = new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache));
+        const repository = this.createClientRepository(container);
+        const realmRepositoryAdapter = this.createRealmRepository(container);
         const service = new ClientService({
             repository,
             realmRepository: realmRepositoryAdapter,
-            tokenExchangeCapabilityRepository: new ClientTokenExchangeCapabilityRepositoryAdapter(
-                container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
-            ),
+            tokenExchangeCapabilityRepository: this.createClientTokenExchangeCapabilityRepository(container),
             pathRepository: this.createPathRepository(container),
             cipher: container.resolve(OAuth2InjectionToken.RealmCipher),
             eventService: container.resolve(DatabaseInjectionKey.EventService),
             requestContext: useRequestEventContext,
             sessionManager: container.resolve(AuthenticationInjectionKey.SessionManager),
-            permissionRepository: new PermissionRepositoryAdapter({
-                repository: container.resolve<Repository<Permission>>(PermissionEntity),
-                realmRepository,
-            }),
-            policyRepository: new PolicyRepositoryAdapter({
-                repository: new PolicyRepository(container.resolve(DatabaseInjectionKey.DataSource)),
-                realmRepository,
-            }),
+            permissionRepository: this.createPermissionRepository(container),
+            policyRepository: this.createPolicyRepository(container),
         });
 
         return new ClientController({
@@ -808,6 +742,33 @@ export class HTTPControllerModule {
                 scope: (query, actor) => service.scopeRead(query, actor),
             }),
         });
+    }
+
+    private createRealmRepository(container: IContainer): RealmRepositoryAdapter {
+        return new RealmRepositoryAdapter(
+            container.resolve<Repository<Realm>>(RealmEntity),
+            container.resolve(DatabaseInjectionKey.QueryCache),
+        );
+    }
+
+    private createPolicyRepository(container: IContainer): PolicyRepositoryAdapter {
+        return new PolicyRepositoryAdapter({
+            repository: new PolicyRepository(container.resolve(DatabaseInjectionKey.DataSource)),
+            realmRepository: container.resolve<Repository<Realm>>(RealmEntity),
+        });
+    }
+
+    private createScopeRepository(container: IContainer): ScopeRepositoryAdapter {
+        return new ScopeRepositoryAdapter({
+            repository: container.resolve<Repository<Scope>>(ScopeEntity),
+            realmRepository: container.resolve<Repository<Realm>>(RealmEntity),
+        });
+    }
+
+    private createClientTokenExchangeCapabilityRepository(container: IContainer): ClientTokenExchangeCapabilityRepositoryAdapter {
+        return new ClientTokenExchangeCapabilityRepositoryAdapter(
+            container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
+        );
     }
 
     private createPermissionRepository(container: IContainer): PermissionRepositoryAdapter {
@@ -838,26 +799,15 @@ export class HTTPControllerModule {
         }, container.resolve(DatabaseInjectionKey.QueryCache));
     }
 
-    async createPermissionController(container: IContainer) {
-        const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
-        const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
-        const repository = new PermissionRepositoryAdapter({
-            repository: container.resolve<Repository<Permission>>(PermissionEntity),
-            realmRepository,
-        });
+    createPermissionController(container: IContainer) {
+        const repository = this.createPermissionRepository(container);
 
-        const realmRepositoryAdapter = new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache));
-        const roleRepository = new RoleRepositoryAdapter({
-            repository: container.resolve<Repository<Role>>(RoleEntity),
-            realmRepository,
-        }, container.resolve(DatabaseInjectionKey.QueryCache));
+        const realmRepositoryAdapter = this.createRealmRepository(container);
+        const roleRepository = this.createRoleRepository(container);
         const rolePermissionRepository = new RolePermissionRepositoryAdapter(
             container.resolve<Repository<RolePermission>>(RolePermissionEntity),
         );
-        const policyRepository = new PolicyRepositoryAdapter({
-            repository: new PolicyRepository(dataSource),
-            realmRepository,
-        });
+        const policyRepository = this.createPolicyRepository(container);
 
         const permissionPolicyRepository = new PermissionPolicyRepositoryAdapter(
             container.resolve<Repository<PermissionPolicy>>(PermissionPolicyEntity),
@@ -889,14 +839,8 @@ export class HTTPControllerModule {
     }
 
     createRoleController(container: IContainer) {
-        const realmRepository = new RealmRepositoryAdapter(
-            container.resolve<Repository<Realm>>(RealmEntity),
-            container.resolve(DatabaseInjectionKey.QueryCache),
-        );
-        const repository = new RoleRepositoryAdapter({
-            repository: container.resolve<Repository<Role>>(RoleEntity),
-            realmRepository: container.resolve<Repository<Realm>>(RealmEntity),
-        }, container.resolve(DatabaseInjectionKey.QueryCache));
+        const realmRepository = this.createRealmRepository(container);
+        const repository = this.createRoleRepository(container);
         const service = new RoleService({
             repository,
             realmRepository,
@@ -959,18 +903,14 @@ export class HTTPControllerModule {
         const service = new ClientCertificateIdentityService({
             repository,
             clientRepository: this.createClientRepository(container),
-            tokenExchangeCapabilityRepository: new ClientTokenExchangeCapabilityRepositoryAdapter(
-                container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
-            ),
+            tokenExchangeCapabilityRepository: this.createClientTokenExchangeCapabilityRepository(container),
         });
 
         return new ClientCertificateIdentityController({ service });
     }
 
     createClientTokenExchangeCapabilityController(container: IContainer) {
-        const repository = new ClientTokenExchangeCapabilityRepositoryAdapter(
-            container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
-        );
+        const repository = this.createClientTokenExchangeCapabilityRepository(container);
         const service = new ClientTokenExchangeCapabilityService({ repository });
 
         return new ClientTokenExchangeCapabilityController({ service });
@@ -1014,14 +954,8 @@ export class HTTPControllerModule {
     }
 
     createScopeController(container: IContainer) {
-        const realmRepository = new RealmRepositoryAdapter(
-            container.resolve<Repository<Realm>>(RealmEntity),
-            container.resolve(DatabaseInjectionKey.QueryCache),
-        );
-        const repository = new ScopeRepositoryAdapter({
-            repository: container.resolve<Repository<Scope>>(ScopeEntity),
-            realmRepository: container.resolve<Repository<Realm>>(RealmEntity),
-        });
+        const realmRepository = this.createRealmRepository(container);
+        const repository = this.createScopeRepository(container);
         const service = new ScopeService({
             repository,
             realmRepository,
@@ -1038,10 +972,7 @@ export class HTTPControllerModule {
     }
 
     createPathController(container: IContainer) {
-        const realmRepository = new RealmRepositoryAdapter(
-            container.resolve<Repository<Realm>>(RealmEntity),
-            container.resolve(DatabaseInjectionKey.QueryCache),
-        );
+        const realmRepository = this.createRealmRepository(container);
         const repository = this.createPathRepository(container);
         const service = new PathService({
             repository,
@@ -1084,9 +1015,7 @@ export class HTTPControllerModule {
         );
         const service = new TrustAnchorService({
             repository,
-            tokenExchangeCapabilityRepository: new ClientTokenExchangeCapabilityRepositoryAdapter(
-                container.resolve<Repository<ClientTokenExchangeCapability>>(ClientTokenExchangeCapabilityEntity),
-            ),
+            tokenExchangeCapabilityRepository: this.createClientTokenExchangeCapabilityRepository(container),
             eventService: container.resolve(DatabaseInjectionKey.EventService),
             requestContext: useRequestEventContext,
         });
@@ -1153,10 +1082,7 @@ export class HTTPControllerModule {
                 userPermissionRepository: container.resolve<Repository<UserPermission>>(UserPermissionEntity),
                 userRoleRepository: container.resolve<Repository<UserRole>>(UserRoleEntity),
                 cache: container.resolve(DatabaseInjectionKey.QueryCache),
-                realmRepository: new RealmRepositoryAdapter(
-                    container.resolve<Repository<Realm>>(RealmEntity),
-                    container.resolve(DatabaseInjectionKey.QueryCache),
-                ),
+                realmRepository: this.createRealmRepository(container),
             }),
             eventService: container.resolve(DatabaseInjectionKey.EventService),
             requestContext: useRequestEventContext,
@@ -1207,15 +1133,11 @@ export class HTTPControllerModule {
         }
 
         const config = container.resolve(ConfigInjectionKey);
-        const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
 
         const repository = new UserAuthenticatorRepositoryAdapter(
             container.resolve<Repository<UserAuthenticatorModel>>(UserAuthenticatorEntity),
         );
-        const userRepository = new UserRepositoryAdapter({
-            repository: dataSource.getRepository(UserEntity),
-            realmRepository: container.resolve<Repository<Realm>>(RealmEntity),
-        }, container.resolve(DatabaseInjectionKey.QueryCache));
+        const userRepository = this.createUserRepository(container);
 
         let issuer : string | undefined;
         let webauthn : {
@@ -1359,13 +1281,8 @@ export class HTTPControllerModule {
 
     createUserService(container: IContainer) {
         const config = container.resolve(ConfigInjectionKey);
-        const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
-        const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
-        const repository = new UserRepositoryAdapter({
-            repository: dataSource.getRepository(UserEntity),
-            realmRepository,
-        }, container.resolve(DatabaseInjectionKey.QueryCache));
-        const realmRepositoryAdapter = new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache));
+        const repository = this.createUserRepository(container);
+        const realmRepositoryAdapter = this.createRealmRepository(container);
 
         return new UserService({
             repository,
@@ -1399,11 +1316,8 @@ export class HTTPControllerModule {
         const queryCache = container.resolve(DatabaseInjectionKey.QueryCache);
 
         return new PermissionCheckerService({
-            repository: new PermissionRepositoryAdapter({
-                repository: container.resolve<Repository<Permission>>(PermissionEntity),
-                realmRepository: container.resolve<Repository<Realm>>(RealmEntity),
-            }),
-            realmRepository: new RealmRepositoryAdapter(container.resolve<Repository<Realm>>(RealmEntity), queryCache),
+            repository: this.createPermissionRepository(container),
+            realmRepository: this.createRealmRepository(container),
             clientRepository: this.createClientRepository(container),
             identityResolver: container.resolve(IdentityInjectionKey.Resolver),
             permissionProvider: new PermissionDatabaseProvider(dataSource, queryCache),
@@ -1472,12 +1386,8 @@ export class HTTPControllerModule {
 
     createPolicyController(container: IContainer) {
         const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
-        const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
-        const repository = new PolicyRepositoryAdapter({
-            repository: new PolicyRepository(dataSource),
-            realmRepository,
-        });
-        const realmRepositoryAdapter = new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache));
+        const repository = this.createPolicyRepository(container);
+        const realmRepositoryAdapter = this.createRealmRepository(container);
         const policyTypes = container.resolve(PolicyTypeRegistryInjectionKey);
         const clientRepository = this.createClientRepository(container);
         const service = new PolicyService({
@@ -1534,20 +1444,13 @@ export class HTTPControllerModule {
     createRealmController(container: IContainer) {
         const config = container.resolve(ConfigInjectionKey);
         const dataSource = container.resolve(DatabaseInjectionKey.DataSource);
-        const realmRepository = container.resolve<Repository<Realm>>(RealmEntity);
-        const repository = new RealmRepositoryAdapter(realmRepository, container.resolve(DatabaseInjectionKey.QueryCache));
+        const repository = this.createRealmRepository(container);
 
-        const clientRepository = new ClientRepositoryAdapter({
-            repository: container.resolve<Repository<Client>>(ClientEntity),
-            realmRepository,
-        }, container.resolve(DatabaseInjectionKey.QueryCache));
+        const clientRepository = this.createClientRepository(container);
         const logger = container.resolve(LoggerInjectionKey);
         const systemClientProvisioner = new SystemClientProvisioner({
             clientRepository,
-            scopeRepository: new ScopeRepositoryAdapter({
-                repository: container.resolve<Repository<Scope>>(ScopeEntity),
-                realmRepository,
-            }),
+            scopeRepository: this.createScopeRepository(container),
             clientScopeRepository: new ClientScopeRepositoryAdapter(
                 container.resolve<Repository<ClientScope>>(ClientScopeEntity),
             ),
