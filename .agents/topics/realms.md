@@ -59,11 +59,11 @@ The relations read gate (#3295) runs `preEvaluateOneOf` without `realmMatch`, so
 it never checks a row's realm; without this gate any holder of the target
 permission read other realms' junction rows.
 
-- A junction row has no `realmId`. Each service passes `this.ownerRealm.key`
-  (`ownerRealm` is abstract on `JunctionEntityService`, `packages/server-kit`:
-  a column `{ key }` or, for an owner pinned to one realm, `{ realm }`, never
-  both, #3866) to `readJunctionCollection`, the one junction list read, as
-  `ownerRealmKey`: `compile` lowers the reach onto that column.
+- A junction row has no `realmId`. Each service names its owner column as
+  `ownerRealmKey` of `JunctionService` (`core/entities/junction-owner/`), which
+  holds the one junction read and delete: `compile` lowers the reach onto that
+  column. `ownerRealm` of the base `JunctionEntityService` (`packages/server-kit`)
+  is a column `{ key }` or, for an owner pinned to one realm, `{ realm }` (#3866).
   It never changes an `evaluate()` outcome.
 - **A declared `realmAttributeName` refuses to lower the grant's own policy**
   (`PermissionBindingPolicyEvaluator`, `lowerable = false`). A grant

@@ -8,76 +8,37 @@
 import {
     BuiltInPolicyType,
     evaluateRecord,
-    evaluateRecordOneOf,
 } from '@authup/access';
-import { EntityConflictError, EntityNotFoundError } from '@authup/errors';
+import { EntityConflictError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
 import { ClientScopeValidator, PermissionName } from '@authup/core-kit';
 import type { ClientScope } from '@authup/core-kit';
 import type { ActorContext } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult } from 'repoly';
-import { JunctionEntityService } from '@authup/server-kit';
-import { readJunctionCollection } from '../junction-owner/index.ts';
+import { JunctionService } from '../junction-owner/index.ts';
 import type { IClientScopeRepository, IClientScopeService } from './types.ts';
 import { clientScopeSchema } from './schema.ts';
-
-const READ_PERMISSION_NAMES = [
-    PermissionName.CLIENT_SCOPE_READ,
-    PermissionName.CLIENT_READ,
-    PermissionName.CLIENT_UPDATE,
-    PermissionName.CLIENT_DELETE,
-];
 
 export type ClientScopeServiceContext = {
     repository: IClientScopeRepository;
 };
 
-export class ClientScopeService extends JunctionEntityService implements IClientScopeService {
-    protected readonly ownerRealm = { key: 'clientRealmId' } as const;
-
-    protected repository: IClientScopeRepository;
-
+export class ClientScopeService extends JunctionService<ClientScope, IClientScopeRepository> implements IClientScopeService {
     protected validator: ClientScopeValidator;
 
     constructor(ctx: ClientScopeServiceContext) {
-        super();
-        this.repository = ctx.repository;
-        this.validator = new ClientScopeValidator();
-    }
-
-    async getMany(
-        query: Record<string, any>,
-        actor: ActorContext,
-    ): Promise<EntityRepositoryFindManyResult<ClientScope>> {
-        return readJunctionCollection<ClientScope>(query, actor, {
-            names: READ_PERMISSION_NAMES,
+        super({
+            repository: ctx.repository,
             schema: clientScopeSchema,
-            repository: this.repository,
-            ownerRealmKey: this.ownerRealm.key,
-            realm: (row) => this.junctionResourceRealm(row),
-            attributes: (row) => this.junctionAttributes(row),
+            ownerRealmKey: 'clientRealmId',
+            readPermissionNames: [
+                PermissionName.CLIENT_SCOPE_READ,
+                PermissionName.CLIENT_READ,
+                PermissionName.CLIENT_UPDATE,
+                PermissionName.CLIENT_DELETE,
+            ],
+            deletePermissionName: PermissionName.CLIENT_SCOPE_DELETE,
         });
-    }
-
-    async getOne(
-        id: string,
-        actor: ActorContext,
-    ): Promise<ClientScope> {
-        await actor.permissionEvaluator.preEvaluateOneOf({ name: READ_PERMISSION_NAMES });
-
-        const entity = await this.repository.findOneBy({ id });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
-
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: READ_PERMISSION_NAMES,
-            realm: this.junctionResourceRealm(entity),
-            data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
-        });
-
-        return entity;
+        this.validator = new ClientScopeValidator();
     }
 
     async create(
@@ -117,33 +78,6 @@ export class ClientScopeService extends JunctionEntityService implements IClient
         let entity = this.repository.create(validated);
 
         entity = await this.repository.save(entity);
-
-        return entity;
-    }
-
-    async delete(
-        id: string,
-        actor: ActorContext,
-    ): Promise<ClientScope> {
-        await actor.permissionEvaluator.preEvaluate({ name: PermissionName.CLIENT_SCOPE_DELETE });
-
-        const entity = await this.repository.findOneBy({ id });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
-
-        // Stamp the owner (client) realm so the realmScope factor gates cross-realm writes.
-        await evaluateRecord(actor.permissionEvaluator, {
-            name: PermissionName.CLIENT_SCOPE_DELETE,
-            realm: this.junctionResourceRealm(entity),
-            data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
-        });
-
-        const { id: entityId } = entity;
-
-        await this.repository.remove(entity);
-        entity.id = entityId;
 
         return entity;
     }

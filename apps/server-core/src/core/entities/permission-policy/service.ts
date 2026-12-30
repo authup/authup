@@ -8,91 +8,44 @@
 import {
     BuiltInPolicyType,
     evaluateRecord,
-    evaluateRecordOneOf,
 } from '@authup/access';
-import { EntityConflictError, EntityNotFoundError, ValidationError } from '@authup/errors';
+import { EntityConflictError, ValidationError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
 import { PermissionName, PermissionPolicyValidator } from '@authup/core-kit';
 import type { Permission, PermissionPolicy } from '@authup/core-kit';
 import type { ActorContext } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
-import { JunctionEntityService } from '@authup/server-kit';
+import type { IEntityRepository } from 'repoly';
 import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
-import { loadJunctionOwners, readJunctionCollection, readJunctionOwner } from '../junction-owner/index.ts';
-import type { JunctionDefinition, JunctionOwners } from '../junction-owner/index.ts';
+import { JunctionService } from '../junction-owner/index.ts';
 import type { IPermissionPolicyRepository, IPermissionPolicyService } from './types.ts';
 import { permissionPolicySchema } from './schema.ts';
 import { isRealmReachable } from '../realm/helpers.ts';
-
-const READ_PERMISSION_NAMES = [
-    PermissionName.PERMISSION_READ,
-    PermissionName.PERMISSION_UPDATE,
-];
 
 export type PermissionPolicyServiceContext = {
     repository: IPermissionPolicyRepository;
     permissionRepository: IEntityRepository<Permission>;
 };
 
-export class PermissionPolicyService extends JunctionEntityService implements IPermissionPolicyService {
-    protected readonly ownerRealm = { key: 'permissionRealmId' } as const;
-
-    protected readonly definition: JunctionDefinition;
-
-    protected repository: IPermissionPolicyRepository;
-
+export class PermissionPolicyService extends JunctionService<PermissionPolicy, IPermissionPolicyRepository> implements IPermissionPolicyService {
     protected validator: PermissionPolicyValidator;
 
     constructor(ctx: PermissionPolicyServiceContext) {
-        super();
-        this.repository = ctx.repository;
-        this.definition = {
-            key: 'permissionId',
-            relation: 'permission',
-            repository: ctx.permissionRepository,
-        };
-        this.validator = new PermissionPolicyValidator();
-    }
-
-    protected junctionOwner(row: Record<string, any>, owners?: JunctionOwners): string | null {
-        return readJunctionOwner(row, this.definition, owners);
-    }
-
-    async getMany(
-        query: Record<string, any>,
-        actor: ActorContext,
-    ): Promise<EntityRepositoryFindManyResult<PermissionPolicy>> {
-        return readJunctionCollection<PermissionPolicy>(query, actor, {
-            names: READ_PERMISSION_NAMES,
+        super({
+            repository: ctx.repository,
             schema: permissionPolicySchema,
-            repository: this.repository,
-            ownerRealmKey: this.ownerRealm.key,
-            definition: this.definition,
-            realm: (row) => this.junctionResourceRealm(row),
-            attributes: (row) => this.junctionAttributes(row),
+            ownerRealmKey: 'permissionRealmId',
+            readPermissionNames: [
+                PermissionName.PERMISSION_READ,
+                PermissionName.PERMISSION_UPDATE,
+            ],
+            deletePermissionName: PermissionName.PERMISSION_UPDATE,
+            definition: {
+                key: 'permissionId',
+                relation: 'permission',
+                repository: ctx.permissionRepository,
+            },
         });
-    }
-
-    async getOne(
-        id: string,
-        actor: ActorContext,
-    ): Promise<PermissionPolicy> {
-        await actor.permissionEvaluator.preEvaluateOneOf({ name: READ_PERMISSION_NAMES });
-
-        const entity = await this.repository.findOneBy({ id });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
-
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: READ_PERMISSION_NAMES,
-            realm: this.junctionResourceRealm(entity),
-            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
-            data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
-        });
-
-        return entity;
+        this.validator = new PermissionPolicyValidator();
     }
 
     async create(
@@ -139,34 +92,6 @@ export class PermissionPolicyService extends JunctionEntityService implements IP
         let entity = this.repository.create(validated);
 
         entity = await this.repository.save(entity);
-
-        return entity;
-    }
-
-    async delete(
-        id: string,
-        actor: ActorContext,
-    ): Promise<PermissionPolicy> {
-        await actor.permissionEvaluator.preEvaluate({ name: PermissionName.PERMISSION_UPDATE });
-
-        const entity = await this.repository.findOneBy({ id });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
-
-        // Stamp the owner (permission) realm so the realmScope factor gates cross-realm writes.
-        await evaluateRecord(actor.permissionEvaluator, {
-            name: PermissionName.PERMISSION_UPDATE,
-            realm: this.junctionResourceRealm(entity),
-            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
-            data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
-        });
-
-        const { id: entityId } = entity;
-
-        await this.repository.remove(entity);
-        entity.id = entityId;
 
         return entity;
     }

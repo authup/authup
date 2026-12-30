@@ -8,9 +8,8 @@
 import {
     BuiltInPolicyType,
     evaluateRecord,
-    evaluateRecordOneOf,
 } from '@authup/access';
-import { EntityConflictError, EntityNotFoundError } from '@authup/errors';
+import { EntityConflictError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
 import {
     PermissionName,
@@ -20,20 +19,11 @@ import type { Permission, Role, RolePermission } from '@authup/core-kit';
 import type { IIdentityPermissionProvider } from '../../identity/permission/types.ts';
 import { authorizePermissionJunctionCreate, authorizePermissionJunctionUpdate } from '../../identity/permission/junction-grant.ts';
 import type { ActorContext } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
-import { JunctionEntityService } from '@authup/server-kit';
+import type { IEntityRepository } from 'repoly';
 import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
-import { loadJunctionOwners, readJunctionCollection, readJunctionOwner } from '../junction-owner/index.ts';
-import type { JunctionDefinition, JunctionOwners } from '../junction-owner/index.ts';
+import { JunctionService } from '../junction-owner/index.ts';
 import type { IRolePermissionRepository, IRolePermissionService } from './types.ts';
 import { rolePermissionSchema } from './schema.ts';
-
-const READ_PERMISSION_NAMES = [
-    PermissionName.ROLE_PERMISSION_READ,
-    PermissionName.ROLE_PERMISSION_CREATE,
-    PermissionName.ROLE_PERMISSION_UPDATE,
-    PermissionName.ROLE_PERMISSION_DELETE,
-];
 
 export type RolePermissionServiceContext = {
     repository: IRolePermissionRepository;
@@ -42,13 +32,7 @@ export type RolePermissionServiceContext = {
     identityPermissionProvider: IIdentityPermissionProvider;
 };
 
-export class RolePermissionService extends JunctionEntityService implements IRolePermissionService {
-    protected readonly ownerRealm = { key: 'roleRealmId' } as const;
-
-    protected readonly definition: JunctionDefinition;
-
-    protected repository: IRolePermissionRepository;
-
+export class RolePermissionService extends JunctionService<RolePermission, IRolePermissionRepository> implements IRolePermissionService {
     protected permissionRepository: IEntityRepository<Permission>;
 
     protected identityPermissionProvider: IIdentityPermissionProvider;
@@ -56,57 +40,26 @@ export class RolePermissionService extends JunctionEntityService implements IRol
     protected validator: RolePermissionValidator;
 
     constructor(ctx: RolePermissionServiceContext) {
-        super();
-        this.repository = ctx.repository;
-        this.definition = {
-            key: 'roleId',
-            relation: 'role',
-            repository: ctx.roleRepository,
-        };
+        super({
+            repository: ctx.repository,
+            schema: rolePermissionSchema,
+            ownerRealmKey: 'roleRealmId',
+            readPermissionNames: [
+                PermissionName.ROLE_PERMISSION_READ,
+                PermissionName.ROLE_PERMISSION_CREATE,
+                PermissionName.ROLE_PERMISSION_UPDATE,
+                PermissionName.ROLE_PERMISSION_DELETE,
+            ],
+            deletePermissionName: PermissionName.ROLE_PERMISSION_DELETE,
+            definition: {
+                key: 'roleId',
+                relation: 'role',
+                repository: ctx.roleRepository,
+            },
+        });
         this.permissionRepository = ctx.permissionRepository;
         this.identityPermissionProvider = ctx.identityPermissionProvider;
         this.validator = new RolePermissionValidator();
-    }
-
-    protected junctionOwner(row: Record<string, any>, owners?: JunctionOwners): string | null {
-        return readJunctionOwner(row, this.definition, owners);
-    }
-
-    async getMany(
-        query: Record<string, any>,
-        actor: ActorContext,
-    ): Promise<EntityRepositoryFindManyResult<RolePermission>> {
-        return readJunctionCollection<RolePermission>(query, actor, {
-            names: READ_PERMISSION_NAMES,
-            schema: rolePermissionSchema,
-            repository: this.repository,
-            ownerRealmKey: this.ownerRealm.key,
-            definition: this.definition,
-            realm: (row) => this.junctionResourceRealm(row),
-            attributes: (row) => this.junctionAttributes(row),
-        });
-    }
-
-    async getOne(
-        id: string,
-        actor: ActorContext,
-    ): Promise<RolePermission> {
-        await actor.permissionEvaluator.preEvaluateOneOf({ name: READ_PERMISSION_NAMES });
-
-        const entity = await this.repository.findOneBy({ id });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
-
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: READ_PERMISSION_NAMES,
-            realm: this.junctionResourceRealm(entity),
-            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
-            data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
-        });
-
-        return entity;
     }
 
     async create(
@@ -169,11 +122,7 @@ export class RolePermissionService extends JunctionEntityService implements IRol
     ): Promise<RolePermission> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.ROLE_PERMISSION_UPDATE });
 
-        const entity = await this.repository.findOneBy({ id });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
+        const entity = await this.findOneOrFail(id);
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.UPDATE });
 
@@ -196,7 +145,7 @@ export class RolePermissionService extends JunctionEntityService implements IRol
             assertPolicyReachableByOwner(updateData.policy, permission?.clientId ?? null);
         }
 
-        const owners = await loadJunctionOwners([entity], this.definition);
+        const owners = await this.loadJunctionOwners(entity);
         const current = this.junctionAttributes(entity);
         const merged = this.repository.merge(entity, updateData);
 
@@ -207,37 +156,10 @@ export class RolePermissionService extends JunctionEntityService implements IRol
             this.junctionAttributes(merged),
             {
                 realm: (row) => this.junctionResourceRealm(row),
-                client: (row) => this.junctionOwner(row, owners),
+                client: (row) => this.junctionOwner(row, owners) ?? null,
             },
         );
 
         return this.repository.save(merged);
-    }
-
-    async delete(
-        id: string,
-        actor: ActorContext,
-    ): Promise<RolePermission> {
-        await actor.permissionEvaluator.preEvaluate({ name: PermissionName.ROLE_PERMISSION_DELETE });
-
-        const entity = await this.repository.findOneBy({ id });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
-
-        await evaluateRecord(actor.permissionEvaluator, {
-            name: PermissionName.ROLE_PERMISSION_DELETE,
-            realm: this.junctionResourceRealm(entity),
-            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
-            data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
-        });
-
-        const { id: entityId } = entity;
-
-        await this.repository.remove(entity);
-        entity.id = entityId;
-
-        return entity;
     }
 }

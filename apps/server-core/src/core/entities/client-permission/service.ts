@@ -8,29 +8,19 @@
 import {
     BuiltInPolicyType,
     evaluateRecord,
-    evaluateRecordOneOf,
 } from '@authup/access';
-import { EntityConflictError, EntityNotFoundError } from '@authup/errors';
+import { EntityConflictError } from '@authup/errors';
 import { ValidatorGroup } from '@authup/kit';
 import { ClientPermissionValidator, PermissionName } from '@authup/core-kit';
 import type { ClientPermission, Permission } from '@authup/core-kit';
 import type { IIdentityPermissionProvider } from '../../identity/permission/types.ts';
 import { authorizePermissionJunctionCreate, authorizePermissionJunctionUpdate } from '../../identity/permission/junction-grant.ts';
 import type { ActorContext } from '@authup/server-kit';
-import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
-import { JunctionEntityService } from '@authup/server-kit';
+import type { IEntityRepository } from 'repoly';
 import { assertPolicyReachableByOwner } from '../policy/ownership.ts';
-import { loadJunctionOwners, readJunctionCollection, readJunctionOwner } from '../junction-owner/index.ts';
-import type { JunctionDefinition, JunctionOwners } from '../junction-owner/index.ts';
+import { JunctionService } from '../junction-owner/index.ts';
 import type { IClientPermissionRepository, IClientPermissionService } from './types.ts';
 import { clientPermissionSchema } from './schema.ts';
-
-const READ_PERMISSION_NAMES = [
-    PermissionName.CLIENT_PERMISSION_READ,
-    PermissionName.CLIENT_PERMISSION_CREATE,
-    PermissionName.CLIENT_PERMISSION_UPDATE,
-    PermissionName.CLIENT_PERMISSION_DELETE,
-];
 
 export type ClientPermissionServiceContext = {
     repository: IClientPermissionRepository;
@@ -38,13 +28,7 @@ export type ClientPermissionServiceContext = {
     identityPermissionProvider: IIdentityPermissionProvider;
 };
 
-export class ClientPermissionService extends JunctionEntityService implements IClientPermissionService {
-    protected readonly ownerRealm = { key: 'clientRealmId' } as const;
-
-    protected readonly definition: JunctionDefinition;
-
-    protected repository: IClientPermissionRepository;
-
+export class ClientPermissionService extends JunctionService<ClientPermission, IClientPermissionRepository> implements IClientPermissionService {
     protected permissionRepository: IEntityRepository<Permission>;
 
     protected identityPermissionProvider: IIdentityPermissionProvider;
@@ -52,57 +36,26 @@ export class ClientPermissionService extends JunctionEntityService implements IC
     protected validator: ClientPermissionValidator;
 
     constructor(ctx: ClientPermissionServiceContext) {
-        super();
-        this.repository = ctx.repository;
-        this.definition = {
-            key: 'permissionId',
-            relation: 'permission',
-            repository: ctx.permissionRepository,
-        };
+        super({
+            repository: ctx.repository,
+            schema: clientPermissionSchema,
+            ownerRealmKey: 'clientRealmId',
+            readPermissionNames: [
+                PermissionName.CLIENT_PERMISSION_READ,
+                PermissionName.CLIENT_PERMISSION_CREATE,
+                PermissionName.CLIENT_PERMISSION_UPDATE,
+                PermissionName.CLIENT_PERMISSION_DELETE,
+            ],
+            deletePermissionName: PermissionName.CLIENT_PERMISSION_DELETE,
+            definition: {
+                key: 'permissionId',
+                relation: 'permission',
+                repository: ctx.permissionRepository,
+            },
+        });
         this.permissionRepository = ctx.permissionRepository;
         this.identityPermissionProvider = ctx.identityPermissionProvider;
         this.validator = new ClientPermissionValidator();
-    }
-
-    protected junctionOwner(row: Record<string, any>, owners?: JunctionOwners): string | null {
-        return readJunctionOwner(row, this.definition, owners);
-    }
-
-    async getMany(
-        query: Record<string, any>,
-        actor: ActorContext,
-    ): Promise<EntityRepositoryFindManyResult<ClientPermission>> {
-        return readJunctionCollection<ClientPermission>(query, actor, {
-            names: READ_PERMISSION_NAMES,
-            schema: clientPermissionSchema,
-            repository: this.repository,
-            ownerRealmKey: this.ownerRealm.key,
-            definition: this.definition,
-            realm: (row) => this.junctionResourceRealm(row),
-            attributes: (row) => this.junctionAttributes(row),
-        });
-    }
-
-    async getOne(
-        id: string,
-        actor: ActorContext,
-    ): Promise<ClientPermission> {
-        await actor.permissionEvaluator.preEvaluateOneOf({ name: READ_PERMISSION_NAMES });
-
-        const entity = await this.repository.findOneBy({ id });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
-
-        await evaluateRecordOneOf(actor.permissionEvaluator, {
-            name: READ_PERMISSION_NAMES,
-            realm: this.junctionResourceRealm(entity),
-            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
-            data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
-        });
-
-        return entity;
     }
 
     async create(
@@ -162,11 +115,7 @@ export class ClientPermissionService extends JunctionEntityService implements IC
     ): Promise<ClientPermission> {
         await actor.permissionEvaluator.preEvaluate({ name: PermissionName.CLIENT_PERMISSION_UPDATE });
 
-        const entity = await this.repository.findOneBy({ id });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
+        const entity = await this.findOneOrFail(id);
 
         const validated = await this.validator.run(data, { group: ValidatorGroup.UPDATE });
 
@@ -200,32 +149,5 @@ export class ClientPermissionService extends JunctionEntityService implements IC
         );
 
         return this.repository.save(merged);
-    }
-
-    async delete(
-        id: string,
-        actor: ActorContext,
-    ): Promise<ClientPermission> {
-        await actor.permissionEvaluator.preEvaluate({ name: PermissionName.CLIENT_PERMISSION_DELETE });
-
-        const entity = await this.repository.findOneBy({ id });
-
-        if (!entity) {
-            throw new EntityNotFoundError();
-        }
-
-        await evaluateRecord(actor.permissionEvaluator, {
-            name: PermissionName.CLIENT_PERMISSION_DELETE,
-            realm: this.junctionResourceRealm(entity),
-            client: this.junctionOwner(entity, await loadJunctionOwners([entity], this.definition)),
-            data: { [BuiltInPolicyType.ATTRIBUTES]: this.junctionAttributes(entity) },
-        });
-
-        const { id: entityId } = entity;
-
-        await this.repository.remove(entity);
-        entity.id = entityId;
-
-        return entity;
     }
 }
