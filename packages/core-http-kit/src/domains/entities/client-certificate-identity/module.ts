@@ -5,51 +5,15 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { EntityQueryInput } from '../../../helpers/index.ts';
 import type { ClientCertificateIdentity } from '@authup/core-kit';
-import { BaseAPI } from '../../base.ts';
-import {
-    createEntity,
-    deleteEntity,
-    getEntity,
-    getEntityCollection,
-    getEntitySchema,
-} from '../../entity-request.ts';
-import type { EntitySchemaResponse } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
-import type {
-    ClientCertificateIdentityCreatePayload,
-    IClientCertificateIdentityAPI,
-} from './types.ts';
+import { EntityAPISlim } from '../../entity-api-slim.ts';
+import type { BaseAPIContext } from '../../types-base.ts';
+import type { ClientCertificateIdentityCreatePayload, IClientCertificateIdentityAPI } from './types.ts';
 
-export class ClientCertificateIdentityAPI extends BaseAPI implements IClientCertificateIdentityAPI {
-    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        return getEntitySchema(this.client, 'client-certificate-identities', options);
-    }
-
-    getMany(
-        data?: EntityQueryInput<ClientCertificateIdentity>,
-        options?: APIRequestOptions,
-    ): Promise<EntityCollectionResponse<ClientCertificateIdentity>> {
-        return getEntityCollection(this.client, 'client-certificate-identities', data, options);
-    }
-
-    getOne(
-        id: ClientCertificateIdentity['id'],
-        record?: EntityQueryInput<ClientCertificateIdentity>,
-        options?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<ClientCertificateIdentity>> {
-        return getEntity(this.client, 'client-certificate-identities', id, record, options);
-    }
-
-    delete(id: ClientCertificateIdentity['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<ClientCertificateIdentity>> {
-        return deleteEntity(this.client, 'client-certificate-identities', id, options);
-    }
-
-    create(
-        data: ClientCertificateIdentityCreatePayload,
-        options?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<ClientCertificateIdentity>> {
-        return createEntity(this.client, 'client-certificate-identities', data, options);
+export class ClientCertificateIdentityAPI
+    extends EntityAPISlim<ClientCertificateIdentity, ClientCertificateIdentityCreatePayload>
+    implements IClientCertificateIdentityAPI {
+    constructor(context?: BaseAPIContext) {
+        super('client-certificate-identities', context);
     }
 }

@@ -5,61 +5,15 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { EntityQueryInput } from '../../../helpers/index.ts';
 import type { ClientTokenExchangeCapability } from '@authup/core-kit';
-import { BaseAPI } from '../../base.ts';
-import {
-    createEntity,
-    deleteEntity,
-    getEntity,
-    getEntityCollection,
-    getEntitySchema,
-    updateEntity,
-} from '../../entity-request.ts';
-import type { EntitySchemaResponse } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
-import type {
-    ClientTokenExchangeCapabilityCreatePayload,
-    ClientTokenExchangeCapabilityUpdatePayload,
-    IClientTokenExchangeCapabilityAPI,
-} from './types.ts';
+import { EntityAPI } from '../../entity-api.ts';
+import type { BaseAPIContext } from '../../types-base.ts';
+import type { ClientTokenExchangeCapabilityCreatePayload, ClientTokenExchangeCapabilityUpdatePayload, IClientTokenExchangeCapabilityAPI } from './types.ts';
 
-export class ClientTokenExchangeCapabilityAPI extends BaseAPI implements IClientTokenExchangeCapabilityAPI {
-    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        return getEntitySchema(this.client, 'client-token-exchange-capabilities', options);
-    }
-
-    getMany(
-        data?: EntityQueryInput<ClientTokenExchangeCapability>,
-        options?: APIRequestOptions,
-    ): Promise<EntityCollectionResponse<ClientTokenExchangeCapability>> {
-        return getEntityCollection(this.client, 'client-token-exchange-capabilities', data, options);
-    }
-
-    getOne(
-        id: ClientTokenExchangeCapability['id'],
-        record?: EntityQueryInput<ClientTokenExchangeCapability>,
-        options?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<ClientTokenExchangeCapability>> {
-        return getEntity(this.client, 'client-token-exchange-capabilities', id, record, options);
-    }
-
-    delete(id: ClientTokenExchangeCapability['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<ClientTokenExchangeCapability>> {
-        return deleteEntity(this.client, 'client-token-exchange-capabilities', id, options);
-    }
-
-    create(
-        data: ClientTokenExchangeCapabilityCreatePayload,
-        options?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<ClientTokenExchangeCapability>> {
-        return createEntity(this.client, 'client-token-exchange-capabilities', data, options);
-    }
-
-    update(
-        id: ClientTokenExchangeCapability['id'],
-        data: ClientTokenExchangeCapabilityUpdatePayload,
-        options?: APIRequestOptions,
-    ): Promise<EntityRecordResponse<ClientTokenExchangeCapability>> {
-        return updateEntity(this.client, 'client-token-exchange-capabilities', id, data, options);
+export class ClientTokenExchangeCapabilityAPI
+    extends EntityAPI<ClientTokenExchangeCapability, ClientTokenExchangeCapabilityCreatePayload, ClientTokenExchangeCapabilityUpdatePayload>
+    implements IClientTokenExchangeCapabilityAPI {
+    constructor(context?: BaseAPIContext) {
+        super('client-token-exchange-capabilities', context);
     }
 }

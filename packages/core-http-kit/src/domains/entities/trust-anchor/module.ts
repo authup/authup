@@ -6,51 +6,18 @@
  */
 
 import type { TrustAnchor } from '@authup/core-kit';
-import type { EntityQueryInput } from '../../../helpers/index.ts';
-import { BaseAPI } from '../../base.ts';
-import {
-    createEntity,
-    deleteEntity,
-    getEntity,
-    getEntityCollection,
-    getEntitySchema,
-    getEntityStats,
-    updateEntity,
-} from '../../entity-request.ts';
-import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
-import type {
-    ITrustAnchorAPI,
-    TrustAnchorCreatePayload,
-    TrustAnchorUpdatePayload,
-} from './types.ts';
+import { EntityAPI } from '../../entity-api.ts';
+import { getEntityStats } from '../../entity-request.ts';
+import type { EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
+import type { APIRequestOptions, BaseAPIContext } from '../../types-base.ts';
+import type { ITrustAnchorAPI, TrustAnchorCreatePayload, TrustAnchorUpdatePayload } from './types.ts';
 
-export class TrustAnchorAPI extends BaseAPI implements ITrustAnchorAPI {
+export class TrustAnchorAPI extends EntityAPI<TrustAnchor, TrustAnchorCreatePayload, TrustAnchorUpdatePayload> implements ITrustAnchorAPI {
+    constructor(context?: BaseAPIContext) {
+        super('trust-anchors', context);
+    }
+
     getStats(query: EntityStatsQuery<TrustAnchor> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        return getEntityStats(this.client, 'trust-anchors', query, options);
-    }
-
-    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        return getEntitySchema(this.client, 'trust-anchors', options);
-    }
-
-    getMany(data?: EntityQueryInput<TrustAnchor>, options?: APIRequestOptions): Promise<EntityCollectionResponse<TrustAnchor>> {
-        return getEntityCollection(this.client, 'trust-anchors', data, options);
-    }
-
-    getOne(id: TrustAnchor['id'], record?: EntityQueryInput<TrustAnchor>, options?: APIRequestOptions): Promise<EntityRecordResponse<TrustAnchor>> {
-        return getEntity(this.client, 'trust-anchors', id, record, options);
-    }
-
-    create(data: TrustAnchorCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<TrustAnchor>> {
-        return createEntity(this.client, 'trust-anchors', data, options);
-    }
-
-    update(id: TrustAnchor['id'], data: TrustAnchorUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<TrustAnchor>> {
-        return updateEntity(this.client, 'trust-anchors', id, data, options);
-    }
-
-    delete(id: TrustAnchor['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<TrustAnchor>> {
-        return deleteEntity(this.client, 'trust-anchors', id, options);
+        return getEntityStats(this.client, this.path, query, options);
     }
 }

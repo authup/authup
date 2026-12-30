@@ -5,21 +5,11 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { EntityQueryInput } from '../../../helpers/index.ts';
 import type { Scope } from '@authup/core-kit';
-import { BaseAPI } from '../../base.ts';
-import {
-    createEntity,
-    createOrUpdateEntity,
-    deleteEntity,
-    getEntity,
-    getEntityCollection,
-    getEntitySchema,
-    getEntityStats,
-    updateEntity,
-} from '../../entity-request.ts';
-import type { EntitySchemaResponse, EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
-import type { APIRequestOptions, EntityCollectionResponse, EntityRecordResponse } from '../../types-base.ts';
+import { EntityAPI } from '../../entity-api.ts';
+import { createOrUpdateEntity, getEntityStats } from '../../entity-request.ts';
+import type { EntityStatsQuery, EntityStatsResponse } from '../../stats/index.ts';
+import type { APIRequestOptions, BaseAPIContext, EntityRecordResponse } from '../../types-base.ts';
 import type {
     IScopeAPI,
     ScopeCreatePayload,
@@ -27,33 +17,13 @@ import type {
     ScopeUpdatePayload,
 } from './types.ts';
 
-export class ScopeAPI extends BaseAPI implements IScopeAPI {
+export class ScopeAPI extends EntityAPI<Scope, ScopeCreatePayload, ScopeUpdatePayload> implements IScopeAPI {
+    constructor(context?: BaseAPIContext) {
+        super('scopes', context);
+    }
+
     getStats(query: EntityStatsQuery<Scope> = {}, options?: APIRequestOptions): Promise<EntityStatsResponse> {
-        return getEntityStats(this.client, 'scopes', query, options);
-    }
-
-    getSchema(options?: APIRequestOptions): Promise<EntitySchemaResponse> {
-        return getEntitySchema(this.client, 'scopes', options);
-    }
-
-    getMany(data?: EntityQueryInput<Scope>, options?: APIRequestOptions): Promise<EntityCollectionResponse<Scope>> {
-        return getEntityCollection(this.client, 'scopes', data, options);
-    }
-
-    getOne(id: Scope['id'], record?: EntityQueryInput<Scope>, options?: APIRequestOptions): Promise<EntityRecordResponse<Scope>> {
-        return getEntity(this.client, 'scopes', id, record, options);
-    }
-
-    delete(id: Scope['id'], options?: APIRequestOptions): Promise<EntityRecordResponse<Scope>> {
-        return deleteEntity(this.client, 'scopes', id, options);
-    }
-
-    create(data: ScopeCreatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Scope>> {
-        return createEntity(this.client, 'scopes', data, options);
-    }
-
-    update(id: Scope['id'], data: ScopeUpdatePayload, options?: APIRequestOptions): Promise<EntityRecordResponse<Scope>> {
-        return updateEntity(this.client, 'scopes', id, data, options);
+        return getEntityStats(this.client, this.path, query, options);
     }
 
     createOrUpdate(
@@ -61,6 +31,6 @@ export class ScopeAPI extends BaseAPI implements IScopeAPI {
         data: ScopeSavePayload,
         options?: APIRequestOptions,
     ): Promise<EntityRecordResponse<Scope>> {
-        return createOrUpdateEntity(this.client, 'scopes', idOrName, data, options);
+        return createOrUpdateEntity(this.client, this.path, idOrName, data, options);
     }
 }
