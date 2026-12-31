@@ -6,16 +6,16 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { API_TOKEN_IDENTITY_TYPE, PermissionError, PolicyIdentityDataValidator } from '@authup/access';
+import { PermissionError, PolicyIdentityDataValidator } from '@authup/access';
 import type { ActorIdentity, AuthorizationSnapshot, Grant } from '@authup/access';
 import { UpstreamError, ValidationError } from '@authup/errors';
 import { createUUIDv7 } from '@authup/kit';
 import { createApiTokenActor } from './actor.ts';
+import { API_TOKEN_IDENTITY_TYPE } from './constants.ts';
 import { isGrantCovered, normalizeGrant, resolveDelegableGrants } from './delegation.ts';
 import { ApiTokenError } from './error.ts';
 import { hashValue } from './hash.ts';
 import { assertGrantLimits, assertNoForeignPattern } from './limits.ts';
-import type { IApiTokenRepository } from './repository/index.ts';
 import type {
     ApiToken,
     ApiTokenActor,
@@ -23,6 +23,7 @@ import type {
     ApiTokenCreator,
     ApiTokenRecord,
     ApiTokenServiceOptions,
+    IApiTokenRepository,
 } from './types.ts';
 
 const NAME_MAX_LENGTH = 128;
@@ -189,7 +190,7 @@ export class ApiTokenService {
             return undefined;
         }
 
-        const record = await this.repository.findOneByHash(hashValue(value));
+        const record = await this.repository.findOneBy({ hash: hashValue(value) });
 
         if (!record) {
             throw ApiTokenError.invalid();
@@ -218,8 +219,13 @@ export class ApiTokenService {
         return actor;
     }
 
+    /** Every token, expired ones included, the oldest first. */
     async getMany() : Promise<ApiToken[]> {
-        return (await this.repository.findMany()).map((record) => toToken(record));
+        const records = await this.repository.findManyBy({});
+
+        return records
+            .map((record) => toToken(record))
+            .toSorted((a, b) => a.createdAt - b.createdAt);
     }
 
     async getOne(id: string) : Promise<ApiToken | undefined> {
@@ -230,7 +236,7 @@ export class ApiTokenService {
 
     /** Whether the token was there. */
     async revoke(id: string) : Promise<boolean> {
-        return this.repository.remove(id);
+        return this.repository.removeById(id);
     }
 
     protected async assertOwnerActive(owner: ActorIdentity, signal?: AbortSignal) : Promise<void> {
@@ -301,7 +307,7 @@ export class ApiTokenService {
 
     /** Never awaited: neither a slow nor a failing write is the request's concern. */
     protected touch(id: string, now: number) : void {
-        const write = async () => this.repository.setLastUsedAt(id, now);
+        const write = async () => this.repository.updateById(id, { lastUsedAt: now }, { load: false });
 
         write().catch(() => {});
     }

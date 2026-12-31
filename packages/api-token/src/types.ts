@@ -11,7 +11,7 @@ import type {
     AuthorizationSnapshot,
     Grant,
 } from '@authup/access';
-import type { IApiTokenRepository } from './repository/index.ts';
+import type { IEntityRepository } from 'repoly';
 
 export type ApiToken = {
     /** A uuid v7. */
@@ -75,6 +75,15 @@ export type ApiTokenCreateInput = {
      */
     isOwned?: boolean,
 };
+
+/**
+ * What the service uses of a repoly repository, so a storage repoly has no
+ * implementation for needs only these. `hash` should be a unique key.
+ */
+export interface IApiTokenRepository extends Pick<
+    IEntityRepository<ApiTokenRecord>,
+    'findManyBy' | 'findOneBy' | 'findOneById' | 'insert' | 'updateById' | 'removeById'
+> {}
 
 export type ApiTokenServiceOptions = {
     repository: IApiTokenRepository,

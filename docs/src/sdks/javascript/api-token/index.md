@@ -3,17 +3,15 @@
 `@authup/api-token` gives your app API tokens it stores itself, checked with the same permissions and policies as an authup login. An authup server is optional: a first token can come from your configuration.
 
 ```sh
-npm install @authup/api-token @authup/access
+npm install @authup/api-token @authup/access @repoly/memory
 ```
 
 ```typescript
 import type { Grant } from '@authup/access';
 import { evaluateRecord } from '@authup/access';
-import {
-    ApiTokenService,
-    MemoryApiTokenRepository,
-    createStaticApiTokens,
-} from '@authup/api-token';
+import type { ApiTokenRecord } from '@authup/api-token';
+import { ApiTokenService, createStaticApiTokens } from '@authup/api-token';
+import { MemoryEntityRepository } from '@repoly/memory';
 
 export async function run() {
     // the first login: a token from the app's configuration
@@ -31,7 +29,8 @@ export async function run() {
     const admin = await findStatic('a-long-secret-from-the-environment');
 
     // a token for a script that may edit the posts of one team
-    const tokens = new ApiTokenService({ repository: new MemoryApiTokenRepository(), prefix: 'blog' });
+    const repository = new MemoryEntityRepository<ApiTokenRecord>({ uniqueProperties: [['hash']] });
+    const tokens = new ApiTokenService({ repository, prefix: 'blog' });
     const { value } = await tokens.create({
         name: 'newsletter',
         grants: [{

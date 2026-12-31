@@ -6,8 +6,7 @@
  */
 
 /**
- * The identity type of an API token an app stores itself (`@authup/api-token`).
- * Neither `user` nor `client`, so an identity policy naming those never passes
- * for a token.
+ * The identity type of a token without an owner. Neither `user` nor `client`,
+ * so an identity policy naming those never passes for it.
  */
 export const API_TOKEN_IDENTITY_TYPE = 'apiToken';

@@ -5,9 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { API_TOKEN_IDENTITY_TYPE } from '@authup/access';
 import { ValidationError } from '@authup/errors';
 import { createApiTokenActor } from './actor.ts';
+import { API_TOKEN_IDENTITY_TYPE } from './constants.ts';
 import { normalizeGrant } from './delegation.ts';
 import { hashValue } from './hash.ts';
 import type { ApiTokenActor, StaticApiToken } from './types.ts';

@@ -8,10 +8,10 @@
 import {
     BuiltInPolicyType,
     aggregateGrants,
+    buildAuthorizationSnapshotGrant,
     buildPermissionKey,
     grantDominates,
     isGrantEqual,
-    projectGrant,
 } from '@authup/access';
 import type { AnyPolicy, AuthorizationSnapshot, Grant } from '@authup/access';
 import { DecisionStrategy } from '@authup/kit';
@@ -30,7 +30,7 @@ import { isValidupError } from 'validup';
  *   same only for a token acting as its creator. For any other token such a
  *   grant cannot be passed on. The realm is always the creator's.
  *
- * Restrictions are compared by configuration alone, after `projectGrant` left
+ * Restrictions are compared by configuration alone, after `buildAuthorizationSnapshotGrant` left
  * out ids and names: both are the caller's claim.
  */
 
@@ -91,7 +91,7 @@ function isTransferable(policy: AnyPolicy, isOwned: boolean) : boolean {
  * permission, so the strategy of one grant would otherwise decide another's.
  */
 export async function normalizeGrant(input: Grant) : Promise<Grant> {
-    const grant = await projectGrant(input);
+    const grant = await buildAuthorizationSnapshotGrant(input);
     const {
         name,
         realmId,

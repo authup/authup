@@ -24,7 +24,7 @@ import { toSerializablePolicy } from './serialize.ts';
  * which withholds what it cannot store, it throws a `ValidupError` for
  * anything that is no grant or carries a tree that does not project in full.
  */
-export async function projectGrant(
+export async function buildAuthorizationSnapshotGrant(
     grant: Grant,
     options: Pick<AuthorizationEvaluatorOptions, 'validators'> = {},
 ) : Promise<Grant> {

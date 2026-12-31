@@ -16,7 +16,7 @@ import type { DecisionStrategy } from '@authup/kit';
 import { compileFilters } from '@rapiq/adapter-memory';
 import { expect, it } from 'vitest';
 import type { ApiTokenActor, ApiTokenCreator } from '../../src/index.ts';
-import { ApiTokenService, MemoryApiTokenRepository, createStaticApiTokens } from '../../src/index.ts';
+import { ApiTokenService, createStaticApiTokens } from '../../src/index.ts';
 import {
     REALM_ID,
     REALM_ID_OTHER,
@@ -24,6 +24,7 @@ import {
     SYSTEM_DEFAULT,
     USER,
 } from '../utils/creator.ts';
+import { createRepository } from '../utils/repository.ts';
 
 const CLIENT_ID = '0198f0a0-0000-7000-8000-00000000000c';
 const ROUNDS = Number(process.env.API_TOKEN_ROUNDS ?? 200);
@@ -298,7 +299,7 @@ it('no token passes a check its creator fails', async () => {
         }
 
         const service = new ApiTokenService({
-            repository: new MemoryApiTokenRepository(),
+            repository: createRepository(),
             prefix: 'app',
             isOwnerActive: false,
         });

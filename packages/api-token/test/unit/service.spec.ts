@@ -16,15 +16,15 @@ import type { ApiTokenCreateInput, ApiTokenCreator, ApiTokenServiceOptions  } fr
 import {
     ApiTokenError,
     ApiTokenService,
-    MemoryApiTokenRepository,
 } from '../../src/index.ts';
 import { REALM_ID, USER, createLogin } from '../utils/creator.ts';
+import { createRepository } from '../utils/repository.ts';
 
 const NOW = 1_000_000;
 
 async function setup(options: Partial<ApiTokenServiceOptions> = {}) {
     const clock = { now: NOW };
-    const repository = new MemoryApiTokenRepository();
+    const repository = createRepository();
     const service = new ApiTokenService({
         repository,
         prefix: 'app',
@@ -47,6 +47,43 @@ async function setup(options: Partial<ApiTokenServiceOptions> = {}) {
         create,
     };
 }
+
+describe('the repository', () => {
+    it('is read by id, listed the oldest first and never written back after a removal', async () => {
+        const {
+            clock,
+            repository,
+            service,
+            create,
+        } = await setup();
+
+        clock.now = NOW + 1;
+
+        const { token: second, value } = await create({ name: 'second' });
+
+        clock.now = NOW;
+
+        const { token: first } = await create({ name: 'first' });
+
+        expect(await service.getMany()).toEqual([first, second]);
+        expect(await service.getOne(first.id)).toEqual(first);
+
+        const find = repository.findOneBy.bind(repository);
+
+        vi.spyOn(repository, 'findOneBy').mockImplementationOnce(async (where) => {
+            const record = await find(where);
+
+            expect(await service.revoke(second.id)).toBe(true);
+
+            return record;
+        });
+        await service.verify(value);
+
+        expect(await service.revoke(second.id)).toBe(false);
+        expect(await service.getOne(second.id)).toBeUndefined();
+        expect(await service.getMany()).toEqual([first]);
+    });
+});
 
 describe('create', () => {
     it('answers the token and its value once', async () => {
@@ -78,8 +115,8 @@ describe('create', () => {
 
         const hash = createHash('sha256').update(value).digest('hex');
 
-        expect(await repository.findOneByHash(hash)).toEqual({ ...token, hash });
-        expect(JSON.stringify(await repository.findMany())).not.toContain(value.slice(4));
+        expect(await repository.findOneBy({ hash })).toEqual({ ...token, hash });
+        expect(JSON.stringify(await repository.findManyBy({}))).not.toContain(value.slice(4));
         expect(await service.getMany()).toEqual([token]);
         expect(await service.getOne(token.id)).toEqual(token);
     });
@@ -141,7 +178,7 @@ describe('create', () => {
 describe('verify', () => {
     it('leaves a value of another authenticator alone, without a read', async () => {
         const { service, repository } = await setup();
-        const read = vi.spyOn(repository, 'findOneByHash');
+        const read = vi.spyOn(repository, 'findOneBy');
 
         for (const value of ['', 'app', 'other_value', 'APP_value', 'xapp_value', 'eyJhbGciOi.x.y']) {
             expect(await service.verify(value)).toBeUndefined();
@@ -165,12 +202,12 @@ describe('verify', () => {
             create,
         } = await setup();
         const { token, value } = await create();
-        const find = repository.findOneByHash.bind(repository);
+        const find = repository.findOneBy.bind(repository);
 
-        vi.spyOn(repository, 'findOneByHash').mockImplementation(async (hash) => ({
+        vi.spyOn(repository, 'findOneBy').mockImplementation(async (where) => ({
             expiresAt: null,
             lastUsedAt: null,
-            ...await find(hash),
+            ...await find(where),
         }) as any);
 
         const actor = await service.verify(value);
@@ -244,7 +281,7 @@ describe('verify', () => {
             create,
         } = await setup();
         const { token, value } = await create();
-        const write = vi.spyOn(repository, 'setLastUsedAt');
+        const write = vi.spyOn(repository, 'updateById');
 
         await service.verify(value);
         await service.verify(value);
@@ -268,7 +305,7 @@ describe('verify', () => {
             create,
         } = await setup();
         const { value } = await create();
-        const write = vi.spyOn(repository, 'setLastUsedAt');
+        const write = vi.spyOn(repository, 'updateById');
 
         write.mockImplementationOnce(() => {
             throw new Error('down');
@@ -305,7 +342,7 @@ describe('the owner of a token', () => {
             repository,
             create,
         } = await setup({ isOwnerActive: async () => answer as boolean });
-        const write = vi.spyOn(repository, 'setLastUsedAt');
+        const write = vi.spyOn(repository, 'updateById');
         const { value } = await create({ isOwned: true });
 
         await expect(service.verify(value)).rejects.toMatchObject({ code: 'inactive_token' });
@@ -332,8 +369,8 @@ describe('the owner of a token', () => {
             repository,
             create,
         } = await setup({ isOwnerActive });
-        const { value } = await create({ isOwned: true });
-        const read = vi.spyOn(repository, 'findOneByHash');
+        const { token: { id }, value } = await create({ isOwned: true });
+        const read = vi.spyOn(repository, 'findOneBy');
         const controller = new AbortController();
         const pending = service.verify(value, controller.signal);
 
@@ -348,10 +385,10 @@ describe('the owner of a token', () => {
         // during the read
         const late = new AbortController();
 
-        read.mockImplementationOnce(async (hash) => {
+        read.mockImplementationOnce(async () => {
             late.abort(new Error('late'));
 
-            return new MemoryApiTokenRepository().findOneByHash(hash).then(async () => (await repository.findMany())[0]);
+            return repository.findOneById(id);
         });
         await expect(service.verify(value, late.signal)).rejects.toThrow('late');
         expect(isOwnerActive).toHaveBeenCalledTimes(1);
@@ -373,9 +410,9 @@ describe('the owner of a token', () => {
                 create,
             } = await setup({ isOwnerActive });
             const { value } = await create({ isOwned: true }, { ...creator, identity });
-            const [record] = await repository.findMany();
+            const [record] = await repository.findManyBy({});
             const { createdBy } = record!;
-            const read = vi.spyOn(repository, 'findOneByHash');
+            const read = vi.spyOn(repository, 'findOneBy');
 
             for (const change of [
                 { createdBy: null },

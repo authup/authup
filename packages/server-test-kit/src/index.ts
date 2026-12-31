@@ -6,5 +6,4 @@
  */
 
 export * from './actor.ts';
-export * from './api-token-repository.ts';
 export * from './fake-permission-evaluator.ts';

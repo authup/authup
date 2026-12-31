@@ -105,9 +105,7 @@ graph TD
     server-adapter-kit --> server-kit
     server-adapter-kit --> specs
     server-test-kit --> access
-    server-test-kit --> api-token
     server-test-kit --> core-kit
-    server-test-kit --> errors
     server-test-kit --> kit
     server-test-kit --> server-kit
 

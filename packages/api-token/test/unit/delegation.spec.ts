@@ -12,7 +12,7 @@ import type {
 import { createAuthorizationSnapshotEvaluator, reachesRecord } from '@authup/access';
 import { describe, expect, it } from 'vitest';
 import type { ApiTokenActor, ApiTokenCreateInput, ApiTokenCreator } from '../../src/index.ts';
-import { ApiTokenService, MemoryApiTokenRepository, createStaticApiTokens } from '../../src/index.ts';
+import { ApiTokenService, createStaticApiTokens } from '../../src/index.ts';
 import {
     REALM_ID,
     REALM_ID_OTHER,
@@ -21,6 +21,7 @@ import {
     USER,
     createLogin,
 } from '../utils/creator.ts';
+import { createRepository } from '../utils/repository.ts';
 
 const TEAM_A = { type: 'attributes', query: { team: 'a' } };
 const TEAM_B = { type: 'attributes', query: { team: 'b' } };
@@ -51,7 +52,7 @@ function grant(options: Omit<Partial<Grant>, 'permission'> & {
 
 function create(creator: ApiTokenCreator, input: Partial<ApiTokenCreateInput>, undelegable?: string[]) : Promise<ApiTokenActor> {
     const service = new ApiTokenService({
-        repository: new MemoryApiTokenRepository(),
+        repository: createRepository(),
         prefix: 'app',
         isOwnerActive: false,
         undelegable,
@@ -380,7 +381,7 @@ describe('realms and clients', () => {
             policies: { a: TEAM_A, user: { type: 'identity', types: ['user'] } },
             grants: [{ name: 'post_update', policies: ['a'] }, { name: 'post_delete', policies: ['user'] }],
         });
-        const service = new ApiTokenService({ repository: new MemoryApiTokenRepository(), prefix: 'app' });
+        const service = new ApiTokenService({ repository: createRepository(), prefix: 'app' });
         const grants = await service.getDelegableGrants(creator);
 
         expect(grants).toEqual([{
@@ -472,7 +473,7 @@ describe('a token acting as its creator', () => {
 describe('who creates', () => {
     const login = () => createLogin({ grants: [{ name: 'post_update', realm_scope: 'any' }] });
     const refusal = async (creator: ApiTokenCreator, isOwned = false) => {
-        const service = new ApiTokenService({ repository: new MemoryApiTokenRepository(), prefix: 'app' });
+        const service = new ApiTokenService({ repository: createRepository(), prefix: 'app' });
 
         await expect(create(creator, { isOwned })).rejects.toMatchObject({ code: 'bad_request' });
         await expect(service.getDelegableGrants(creator, { isOwned })).rejects.toMatchObject({ code: 'bad_request' });

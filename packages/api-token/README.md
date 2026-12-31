@@ -30,7 +30,7 @@ It is not an OAuth2 access token, and Authup's own server does not use it. HTTP,
 ## Installation
 
 ```shell
-npm install @authup/api-token @authup/access
+npm install @authup/api-token @authup/access @repoly/memory
 ```
 
 The package is ESM-only and needs Node.js `>=26.0.0`.
@@ -40,11 +40,9 @@ The package is ESM-only and needs Node.js `>=26.0.0`.
 ```typescript
 import type { Grant } from '@authup/access';
 import { evaluateRecord } from '@authup/access';
-import {
-    ApiTokenService,
-    MemoryApiTokenRepository,
-    createStaticApiTokens,
-} from '@authup/api-token';
+import type { ApiTokenRecord } from '@authup/api-token';
+import { ApiTokenService, createStaticApiTokens } from '@authup/api-token';
+import { MemoryEntityRepository } from '@repoly/memory';
 
 export async function run() {
     // the first login: a token from the app's configuration
@@ -62,7 +60,8 @@ export async function run() {
     const admin = await findStatic('a-long-secret-from-the-environment');
 
     // a token for a script that may edit the posts of one team
-    const tokens = new ApiTokenService({ repository: new MemoryApiTokenRepository(), prefix: 'blog' });
+    const repository = new MemoryEntityRepository<ApiTokenRecord>({ uniqueProperties: [['hash']] });
+    const tokens = new ApiTokenService({ repository, prefix: 'blog' });
     const { value } = await tokens.create({
         name: 'newsletter',
         grants: [{
@@ -89,6 +88,14 @@ export async function run() {
 ```
 
 A token is of its creator's realm. Without one it reaches a record only with `realmScope: 'any'`; the default, `own`, needs a realm.
+
+### Storage
+
+The app brings a [repoly](https://github.com/tada5hi/repoly) repository of `ApiTokenRecord`: `@repoly/typeorm` or `@repoly/drizzle` for a database, `@repoly/memory` as above for a test. For another storage, implement the six methods of `IApiTokenRepository`.
+
+- Make `id` a uuid primary key and `hash` a unique one.
+- Store `grants` and `createdBy` as JSON.
+- `createdAt`, `expiresAt` and `lastUsedAt` are epoch milliseconds, beyond 32 bits. Where a driver answers a 64-bit integer as a string, turn it into a number.
 
 ### Created by an Authup login
 
@@ -151,8 +158,7 @@ A token gets a grant only where one of its creator's grants covers it:
 |---|---|---|
 | `ApiTokenService` | class | `create`, `verify`, `getMany`, `getOne`, `revoke`, `getDelegableGrants` |
 | `createStaticApiTokens(tokens)` | function | Actors of tokens from a configuration, looked up by value |
-| `IApiTokenRepository` | interface | The storage your app implements; [`@authup/server-test-kit`](https://github.com/authup/authup/tree/master/packages/server-test-kit) has the suite it passes |
-| `MemoryApiTokenRepository` | class | Tokens in the memory of one process |
+| `IApiTokenRepository` | interface | What the service uses of an `IEntityRepository<ApiTokenRecord>` of [repoly](https://github.com/tada5hi/repoly) |
 | `ApiTokenError` | class | A refused value: `invalid_token`, `expired_token` or `inactive_token`, each a 401 |
 
 A value is `<prefix>_` and 32 random bytes. Only its SHA-256 is stored. `verify` answers the `ActorContext` of the request, or `undefined`, without a read, for a value without the prefix, so another authenticator can take it. Look up static tokens first if one of them starts with the prefix. `lastUsedAt` is written about once a minute and never delays a request.

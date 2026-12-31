@@ -52,7 +52,7 @@ It follows hexagonal architecture principles, separating core business logic, ad
 | [server-config](../packages/server-config) | Library | **Every key of `authup.yml`, declared exactly once.** Rules below. |
 | [server-console-kit](../packages/server-console-kit) | Library | The page-serving mechanism every console service shares. Rules below. Apache-2.0 by the blanket `packages/` rule, accepted deliberately. |
 | [server-kit](../packages/server-kit) | Library | Crypto, shared server primitives (`ActorContext`, `AbstractEntityService`) and service abstractions. One folder per concern (`cache/`, `core/`, `crypto/`, `domain-event/`, `logger/`, `redis/`, `utils/`), each `module.ts` + `types.ts` + `index.ts`. `@authup/server-kit/core` is a light entry: it imports none of the redis, socket.io, native or winston tail (#3872). **No singletons**: no `useLogger` / service locator and no vault module; factories (`createLogger`, `createNoopLogger`, `createRedisClient`) passed down by constructor (DIP). `Logger` is a winston-shaped structural type. `DomainEventPublisher.publish` runs every handler even when one throws, then rejects with the first error; `safePublish` catches and logs, so an event-bus failure never fails the originating DB transaction. |
-| [server-test-kit](../packages/server-test-kit) | Library | Generic server-side test fakes (`FakePermissionEvaluator`, actor factories) and the api-token storage suite; the in-memory repository is `@repoly/memory`. devDependency-only. |
+| [server-test-kit](../packages/server-test-kit) | Library | Generic server-side test fakes (`FakePermissionEvaluator`, actor factories); the in-memory repository is `@repoly/memory`. devDependency-only. |
 
 ### client-web-kit store
 
@@ -143,7 +143,7 @@ Layer 1:
 
 Layer 2:
   access            → kit, errors
-  api-token         → access, errors, kit (+ validup)
+  api-token         → access, errors, kit (+ repoly, validup)
   core-kit          → kit, errors, specs (+ repoly: attribute types and codec)
   server-kit        → access, core-kit, errors, kit, specs, core-realtime-kit
 
@@ -153,7 +153,7 @@ Layer 3:
                       re-exposed `declare module`; core-kit keys the identifier catalogs)
   server-adapter-kit → kit, errors, specs, core-http-kit (+ vouchly;
                       server-kit and jose devDep-only: adapters must not inherit server-kit's tail)
-  server-test-kit   → access, api-token, core-kit, errors, kit, server-kit
+  server-test-kit   → access, core-kit, kit, server-kit
 
 Layer 4:
   server-adapter-node      → server-adapter-kit

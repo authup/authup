@@ -8,16 +8,15 @@
 import { describe, expect, it } from 'vitest';
 import type { AuthorizationEvaluatorOptions, Grant } from '../../../src/index.ts';
 import {
-    API_TOKEN_IDENTITY_TYPE,
+    buildAuthorizationSnapshotGrant,
     createAuthorizationSnapshotEvaluator,
-    projectGrant,
     reachesRecord,
 } from '../../../src/index.ts';
 
 const REALM_ID = '0198f0a0-0000-7000-8000-000000000001';
 const TEAM_A = { type: 'attributes', query: { team: 'a' } };
 
-describe('projectGrant', () => {
+describe('buildAuthorizationSnapshotGrant', () => {
     it('answers a detached copy without what no evaluator reads', async () => {
         const query = { team: 'a', name: { $regex: /^a/i } };
         const grant = {
@@ -33,7 +32,7 @@ describe('projectGrant', () => {
                 { type: 'date', end: new Date(5) },
             ],
         } as Grant;
-        const output = await projectGrant(grant);
+        const output = await buildAuthorizationSnapshotGrant(grant);
 
         query.team = 'b';
 
@@ -49,7 +48,7 @@ describe('projectGrant', () => {
                 { type: 'date', end: 5 },
             ],
         });
-        expect(await projectGrant(output)).toEqual(output);
+        expect(await buildAuthorizationSnapshotGrant(output)).toEqual(output);
     });
 
     it.each([
@@ -58,7 +57,7 @@ describe('projectGrant', () => {
         ['a refused configuration', { permission: { name: 'read' }, policies: [{ type: 'attributes' }] }],
         ['a value JSON cannot carry', { permission: { name: 'read' }, policies: [{ type: 'attributes', query: { at: new Date(5) } }] }],
     ])('refuses %s', async (_name, input) => {
-        await expect(projectGrant(input as Grant)).rejects.toHaveProperty('issues');
+        await expect(buildAuthorizationSnapshotGrant(input as Grant)).rejects.toHaveProperty('issues');
     });
 });
 
@@ -119,7 +118,7 @@ describe('a snapshot evaluator', () => {
         };
 
         expect(await reachesRecord(await build([users]), check)).toBe(true);
-        expect(await reachesRecord(await build([users], API_TOKEN_IDENTITY_TYPE), check)).toBe(false);
+        expect(await reachesRecord(await build([users], 'apiToken'), check)).toBe(false);
         await expect(build([users], 'role')).rejects.toThrow();
     });
 });

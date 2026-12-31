@@ -6,7 +6,6 @@
  */
 
 export * from './error.ts';
-export * from './repository/index.ts';
 export * from './service.ts';
 export * from './static.ts';
 export * from './types.ts';
