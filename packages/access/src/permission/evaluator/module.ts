@@ -113,6 +113,8 @@ export class PermissionEvaluator implements IPermissionEvaluator {
                     throw PermissionError.evaluationFailed(ctx.name, issues);
                 }
 
+                count--;
+
                 continue;
             }
 

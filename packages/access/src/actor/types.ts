@@ -26,8 +26,9 @@ export type ActorIdentity = {
 /**
  * An evaluator that can hand out a copy of itself holding only those of
  * its own grants that one of `grants` names (same permission, reach and
- * policy), so never more than the actor holds. Lets a service tell which
- * grant passes a gate.
+ * policy): never more grants than the actor holds. A check on an inverted
+ * `permissionBinding` can still pass for the copy alone, since it asks for a
+ * grant to be missing. Lets a service tell which grant passes a gate.
  */
 export interface INarrowablePermissionEvaluator extends IPermissionEvaluator {
     narrowGrants(grants: Grant[]): IPermissionEvaluator;
