@@ -10,6 +10,7 @@ import { PermissionError } from '@authup/access';
 import type { ActorIdentity, AuthorizationSnapshot, Grant } from '@authup/access';
 import { UpstreamError, ValidationError } from '@authup/errors';
 import { createUUIDv7 } from '@authup/kit';
+import { untilAborted } from './abort.ts';
 import { createApiTokenActor } from './actor.ts';
 import { API_TOKEN_IDENTITY_TYPE } from './constants.ts';
 import { isGrantCovered, normalizeGrant, resolveDelegableGrants } from './delegation.ts';
@@ -186,19 +187,16 @@ export class ApiTokenService {
             return undefined;
         }
 
-        const record = await this.repository.findOneBy({ hash: hashValue(value) });
-
-        signal?.throwIfAborted();
+        const record = await untilAborted(() => this.repository.findOneBy({ hash: hashValue(value) }), signal);
 
         if (!record) {
             throw ApiTokenError.invalid();
         }
 
         const token = toToken(record);
-        const now = this.now();
 
         // written so that an unreadable expiry refuses
-        if (token.expiresAt !== undefined && !(now < token.expiresAt)) {
+        if (token.expiresAt !== undefined && !(this.now() < token.expiresAt)) {
             throw ApiTokenError.expired();
         }
 
@@ -211,6 +209,9 @@ export class ApiTokenService {
         const actor = await createApiTokenActor(token, identity, false);
 
         signal?.throwIfAborted();
+
+        // now and not before the owner was asked, so that it never goes back
+        const now = this.now();
 
         if (token.lastUsedAt === undefined || now - token.lastUsedAt >= LAST_USED_INTERVAL) {
             this.touch(token.id, now);
@@ -250,25 +251,14 @@ export class ApiTokenService {
             throw ApiTokenError.inactive();
         }
 
-        signal?.throwIfAborted();
-
-        const aborted = Promise.withResolvers<never>();
-        const abort = () => aborted.reject(signal!.reason);
-
-        signal?.addEventListener('abort', abort, { once: true });
-
         let isActive : unknown;
 
         try {
-            const answer = (async () => isOwnerActive(owner, signal))();
-
-            isActive = await Promise.race([answer, aborted.promise]);
+            isActive = await untilAborted(async () => isOwnerActive(owner, signal), signal);
         } catch (cause) {
             signal?.throwIfAborted();
 
             throw new UpstreamError({ message: 'The owner of the API token could not be checked.', cause });
-        } finally {
-            signal?.removeEventListener('abort', abort);
         }
 
         if (isActive !== true) {

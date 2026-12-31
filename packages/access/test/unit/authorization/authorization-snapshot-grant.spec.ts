@@ -5,9 +5,15 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { describe, expect, it } from 'vitest';
+import { 
+    describe, 
+    expect, 
+    it, 
+    vi, 
+} from 'vitest';
 import type { AuthorizationEvaluatorOptions, Grant } from '../../../src/index.ts';
 import {
+    AUTHORIZATION_POLICY_WITHHELD_TYPE,
     buildAuthorizationSnapshotGrant,
     createAuthorizationSnapshotEvaluator,
     reachesRecord,
@@ -139,10 +145,38 @@ describe('a snapshot evaluator', () => {
                 children: [TEAM_A, { type: 'custom' }],
             }],
         };
-        const evaluator = await build([withheld], 'user', { decisionPoints: [{ decide: async () => ({ success: true }) }] });
+        // as the evaluator holds it, so that it is refused for the withheld part and not for a difference
+        const held : Grant = {
+            ...withheld,
+            policies: [{
+                type: 'composite',
+                decisionStrategy: 'affirmative',
+                children: [TEAM_A, { type: AUTHORIZATION_POLICY_WITHHELD_TYPE }],
+            }],
+        };
+        const evaluator = await build([withheld]);
 
-        expect(await reachesRecord(evaluator, { ...check, data: { attributes: { team: 'b' } } })).toBe(true);
-        expect(await reachesRecord(evaluator.narrowGrants([withheld]), check)).toBe(false);
+        expect(await reachesRecord(evaluator, check)).toBe(true);
+        expect(await reachesRecord(evaluator.narrowGrants([withheld, held]), check)).toBe(false);
+
+        const decide = vi.fn(async () => ({ success: true }));
+        const grant : Grant = { permission, realmScope: 'any' };
+        const asking = await createAuthorizationSnapshotEvaluator({
+            snapshot: {
+                definitions: [{ permission, policies: [{ type: 'permissionBinding' }, { type: 'custom' }] }],
+                grants: [grant],
+            },
+            identity: {
+                type: 'user', 
+                id: REALM_ID, 
+                realmId: REALM_ID, 
+            },
+        }, { decisionPoints: [{ decide }] });
+
+        expect(await reachesRecord(asking, check)).toBe(true);
+        expect(decide).toHaveBeenCalledTimes(1);
+        expect(await reachesRecord(asking.narrowGrants([grant]), check)).toBe(false);
+        expect(decide).toHaveBeenCalledTimes(1);
     });
 
     it('takes the identity of an API token and no other type', async () => {

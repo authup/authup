@@ -388,6 +388,42 @@ describe('the owner of a token', () => {
         }
     });
 
+    it('ends with the request while the storage hangs', async () => {
+        const {
+            service, 
+            repository, 
+            create, 
+        } = await setup();
+        const { value } = await create();
+        const read = vi.spyOn(repository, 'findOneBy').mockReturnValueOnce(new Promise(() => {}));
+        const controller = new AbortController();
+        const pending = service.verify(value, controller.signal);
+
+        await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+        controller.abort(new Error('gone'));
+        await expect(pending).rejects.toThrow('gone');
+    });
+
+    it('never moves the last use back when a check of the owner takes long', async () => {
+        const slow = Promise.withResolvers<boolean>();
+        const isOwnerActive = vi.fn<() => Promise<boolean>>().mockReturnValueOnce(slow.promise).mockResolvedValue(true);
+        const {
+            clock, 
+            service, 
+            create, 
+        } = await setup({ isOwnerActive });
+        const { token, value } = await create({ isOwned: true });
+        const first = service.verify(value);
+
+        await vi.waitFor(() => expect(isOwnerActive).toHaveBeenCalledTimes(1));
+        clock.now = NOW + 300_000;
+        await service.verify(value);
+        slow.resolve(true);
+        await first;
+
+        expect(await service.getOne(token.id)).toMatchObject({ lastUsedAt: NOW + 300_000 });
+    });
+
     it('is not waited for once the request is gone', async () => {
         const isOwnerActive = vi.fn(() => new Promise<boolean>(() => {}));
         const {
