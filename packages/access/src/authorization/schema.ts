@@ -10,6 +10,7 @@ import { DecisionStrategy } from '@authup/kit';
 import { createValidator } from '@validup/zod';
 import { Container, ValidupError } from 'validup';
 import { z } from 'zod';
+import { API_TOKEN_IDENTITY_TYPE } from '../actor/constants.ts';
 import { RealmScope } from '../realm-scope/index.ts';
 import type {
     AuthorizationCatalog,
@@ -74,7 +75,7 @@ export const authorizationGrantSchema = z.object({
 
 export const authorizationIdentitySchema = z.object({
     id: z.string().min(1),
-    type: z.enum(['user', 'client']),
+    type: z.enum(['user', 'client', API_TOKEN_IDENTITY_TYPE]),
     realmId: z.string().nullish(),
     realmName: z.string().nullish(),
     clientId: z.string().nullish(),

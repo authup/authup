@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IPermissionEvaluator } from '../../permission/evaluator/index.ts';
+import type { INarrowablePermissionEvaluator } from '../../actor/index.ts';
 import { buildPermissionKey } from '../../permission/grant/index.ts';
 import type { BasePermission, Grant } from '../../permission/grant/index.ts';
 import type { AnyPolicy } from '../../policy/index.ts';
@@ -83,7 +83,7 @@ async function reprojectGrantPolicies(
 export async function createAuthorizationSnapshotEvaluator(
     input: AuthorizationSnapshotEvaluatorInput,
     options: AuthorizationEvaluatorOptions = {},
-) : Promise<IPermissionEvaluator> {
+) : Promise<INarrowablePermissionEvaluator> {
     const parsed = await parseAuthorizationSnapshotEvaluatorInput(input);
     const { identity } = parsed;
 

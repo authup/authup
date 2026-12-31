@@ -11,13 +11,13 @@ import { buildIssuesForZodError } from '@validup/zod';
 import { ValidupError } from 'validup';
 import { z } from 'zod';
 import type {
-    IPermissionEvaluator,
     PermissionCompileContext,
     PermissionCompileResult,
     PermissionEvaluationContext,
 } from '../permission/evaluator/index.ts';
 import { PermissionEvaluator } from '../permission/evaluator/index.ts';
-import { buildPermissionKey } from '../permission/grant/index.ts';
+import type { INarrowablePermissionEvaluator } from '../actor/index.ts';
+import { buildPermissionKey, isSameGrant } from '../permission/grant/index.ts';
 import type { BasePermission, Grant } from '../permission/grant/index.ts';
 import { PermissionMemoryProvider } from '../permission/provider/index.ts';
 import type { AnyPolicy, IdentityPolicyData } from '../policy/index.ts';
@@ -33,7 +33,7 @@ import {
 import { normalizeRealmScope } from '../realm-scope/index.ts';
 import type { RealmScope } from '../realm-scope/index.ts';
 import { AuthorizationCatalogStaleError } from './error/index.ts';
-import { projectAuthorizationPolicy, projectAuthorizationPolicyPartially } from './policy.ts';
+import { containsWithheldPolicy, projectAuthorizationPolicy, projectAuthorizationPolicyPartially } from './policy.ts';
 import type {
     AuthorizationCatalog,
     AuthorizationEvaluatorOptions,
@@ -283,13 +283,16 @@ function refuseDocumentWithIssues(issues: Issue[]) : never {
  * The evaluator over trusted definition and grant bindings: the engine with
  * its own binding evaluator, the memory provider, identity injection and
  * removal, the bypass-option refusal, the `realmMatch` data check and
- * `compile`.
+ * `compile`. Narrowed, it holds those of its own grants that a named one
+ * equals; one with a withheld part is never kept, since two different trees
+ * look the same once withheld, and no other decision point is asked, since it
+ * would answer for all of the identity's grants.
  */
 export function createResolvedAuthorizationEvaluator(
     resolved: ResolvedAuthorization,
     identity: IdentityPolicyData | undefined,
     options: AuthorizationEvaluatorOptions,
-) : IPermissionEvaluator {
+) : INarrowablePermissionEvaluator {
     const { grants } = resolved;
 
     // With decision points, a definition that cannot be evaluated here stays one
@@ -386,6 +389,13 @@ export function createResolvedAuthorizationEvaluator(
     };
 
     return {
+        narrowGrants(named: Grant[]) {
+            return createResolvedAuthorizationEvaluator({
+                ...resolved,
+                grants: grants.filter((held) => named.some((grant) => isSameGrant(grant, held)) &&
+                    !held.policies?.some((policy) => containsWithheldPolicy(policy as AuthorizationPolicy))),
+            }, identity, { ...options, decisionPoints: [] });
+        },
         async evaluate(ctx: PermissionEvaluationContext) : Promise<void> {
             return evaluator.evaluate(forResource(ctx));
         },
