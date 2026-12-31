@@ -3,6 +3,7 @@
     "compilerOptions": {
         "paths": {
             "@authup/access": ["../../packages/access/src"],
+            "@authup/api-token": ["../../packages/api-token/src"],
             "@authup/core-kit": ["../../packages/core-kit/src"],
             "@authup/kit": ["../../packages/kit/src"],
             "@authup/server-kit": ["../../packages/server-kit/src"]

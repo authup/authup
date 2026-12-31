@@ -84,6 +84,17 @@ actor.permissionEvaluator.setBehavior(({ method, ctx }) => {
 
 `FakePermissionEvaluator` records every call in `evaluateCalls`, `evaluateOneOfCalls`, `preEvaluateCalls`, `preEvaluateOneOfCalls` and `compileCalls`, and passes each call to its behavior function, which permits by not throwing. `deny(method)` wraps the current behavior so that one method throws; `denyAll()` replaces it. `compile` answers `{ verdict: 'post' }` until `setCompileResult` says otherwise, so a service under test takes its per-row evaluation path by default.
 
+### Check a token storage
+
+An app that keeps its API tokens itself ([`@authup/api-token`](https://github.com/authup/authup/tree/master/packages/api-token)) runs its `IApiTokenRepository` through the suite every storage passes. It takes the runner's `describe` and `it` and an empty storage per test:
+
+```typescript
+import { describeApiTokenRepositoryContract } from '@authup/server-test-kit';
+import { describe, it } from 'vitest';
+
+describeApiTokenRepositoryContract({ describe, it }, 'RedisApiTokenRepository', () => createEmptyRepository());
+```
+
 ## API
 
 | Export | Kind | Purpose |
@@ -91,6 +102,7 @@ actor.permissionEvaluator.setBehavior(({ method, ctx }) => {
 | `FakePermissionEvaluator` | class | Recording `IPermissionEvaluator` with `setBehavior`, `deny`, `denyAll`, `setCompileResult` |
 | `createAllowAllActor(identity?)` | function | Every evaluation permitted; no identity unless given one, of any shape (`createAllowAllActor<ActorIdentity>(identity)` for a resource server) |
 | `createDenyAllActor(identity?)` | function | Every evaluation refused; identity as above |
+| `describeApiTokenRepositoryContract(runner, name, create)` | function | The suite an `IApiTokenRepository` of `@authup/api-token` passes |
 | `createMasterRealmActor(realmId?)` | function | User actor in a realm named `master`, for realm-defaulting tests |
 | `createNonMasterRealmActor(realmId?)` | function | User actor in a realm named `test-realm` |
 | `FakeActorContext`, `EvaluatorBehavior`, `EvaluatorCall`, `EvaluatorMethodName` | type | Shapes of the above |
