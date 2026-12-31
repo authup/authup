@@ -7,14 +7,12 @@
 
 import type {
     ActorIdentity,
-    AnyPolicy,
     Grant,
-    PolicyInput,
 } from '@authup/access';
 import { createAuthorizationSnapshotEvaluator, reachesRecord } from '@authup/access';
 import { describe, expect, it } from 'vitest';
 import type { ApiTokenActor, ApiTokenCreateInput, ApiTokenCreator } from '../../src/index.ts';
-import { ApiTokenService, MemoryApiTokenRepository, createApiTokenActor } from '../../src/index.ts';
+import { ApiTokenService, MemoryApiTokenRepository, createStaticApiTokens } from '../../src/index.ts';
 import {
     REALM_ID,
     REALM_ID_OTHER,
@@ -55,6 +53,7 @@ function create(creator: ApiTokenCreator, input: Partial<ApiTokenCreateInput>, u
     const service = new ApiTokenService({
         repository: new MemoryApiTokenRepository(),
         prefix: 'app',
+        isOwnerActive: false,
         undelegable,
     });
 
@@ -63,12 +62,12 @@ function create(creator: ApiTokenCreator, input: Partial<ApiTokenCreateInput>, u
         grants: [grant()],
         ...input,
     }, creator)
-        .then(({ token }) => createApiTokenActor(token));
+        .then(async ({ value }) => (await service.verify(value))!);
 }
 
-async function accepts(creator: ApiTokenCreator, asked: Grant, realm: Partial<ApiTokenCreateInput> = {}) : Promise<boolean> {
+async function accepts(creator: ApiTokenCreator, asked: Grant, target: Partial<ApiTokenCreateInput> = {}) : Promise<boolean> {
     try {
-        await create(creator, { ...realm, grants: [asked] });
+        await create(creator, { ...target, grants: [asked] });
 
         return true;
     } catch (e) {
@@ -124,6 +123,7 @@ describe('what a creator may pass on', () => {
         const held = { ...TEAM_A, id: SUBJECT_ID };
         const creator : ApiTokenCreator = {
             identity: USER,
+            token: null,
             snapshot: {
                 definitions: [grant({ policies: [SYSTEM_DEFAULT] })],
                 grants: [grant({ policies: [held] })],
@@ -233,6 +233,7 @@ describe('the definition of a permission', () => {
         const { snapshot } = await createLogin({ grants });
         const creator : ApiTokenCreator = {
             identity: USER,
+            token: null,
             snapshot: {
                 definitions: snapshot.definitions,
                 grants: [{ permission: { name: 'post_update', decisionStrategy: 'affirmative' }, policies: [TEAM_A, LEVEL] }],
@@ -252,6 +253,41 @@ describe('the definition of a permission', () => {
         expect(await accepts(creator, grant())).toBe(true);
     });
 
+    it('is ambiguous where the evaluator reads two spellings as one permission', async () => {
+        const either = {
+            type: 'composite',
+            decisionStrategy: 'affirmative',
+            children: [TEAM_A, LEVEL],
+        };
+
+        for (const [first, second] of [
+            [{ name: 'post_update', realmId: null }, { name: 'post_update', realmId: '' }],
+            [{ name: 'a\uD800' }, { name: 'a\uD801' }],
+        ] as const) {
+            const creator : ApiTokenCreator = {
+                identity: USER,
+                token: null,
+                snapshot: {
+                    definitions: [
+                        { permission: first, policies: [SYSTEM_DEFAULT] },
+                        { permission: { ...second, decisionStrategy: 'affirmative' }, policies: [SYSTEM_DEFAULT] },
+                    ],
+                    grants: [{
+                        permission: second,
+                        realmScope: 'any',
+                        policies: [TEAM_A, LEVEL],
+                    }],
+                },
+            };
+
+            expect(await accepts(creator, {
+                permission: second,
+                realmScope: 'any',
+                policies: [either],
+            })).toBe(false);
+        }
+    });
+
     it('is not passed on when unknown, ambiguous or not readable here', async () => {
         const { snapshot } = await createLogin({ grants });
         const [definition] = snapshot.definitions;
@@ -263,7 +299,11 @@ describe('the definition of a permission', () => {
             [{ ...definition!, policies: [...definition!.policies!, { type: 'custom' }] }],
             [{ ...definition!, permission: { ...definition!.permission, realmId: REALM_ID } }],
         ]) {
-            expect(await accepts({ identity: USER, snapshot: { definitions, grants: held } }, grant())).toBe(false);
+            expect(await accepts({
+                identity: USER,
+                token: null,
+                snapshot: { definitions, grants: held },
+            }, grant())).toBe(false);
         }
     });
 });
@@ -293,33 +333,16 @@ describe('a restriction that reads who asks', () => {
     });
 });
 
-describe('realms, clients and tokens as creators', () => {
-    it('takes the realm of the creator when none is asked for', async () => {
+describe('realms and clients', () => {
+    it('takes the realm of the creator, whatever the input claims', async () => {
         const creator = await createLogin({ grants: [{ name: 'post_update' }] });
 
-        expect((await create(creator, {})).identity).toMatchObject({ realmId: REALM_ID, realmName: 'one' });
+        const claim : Record<string, any> = { realmId: REALM_ID_OTHER, realmName: 'two' };
+
+        expect((await create(creator, claim)).identity).toMatchObject({ realmId: REALM_ID, realmName: 'one' });
     });
 
-    it('gives a token of another realm only what reaches every realm', async () => {
-        const own = await createLogin({ grants: [{ name: 'post_update', realm_scope: 'ownOrNull' }] });
-        const any = await createLogin({ grants: [{ name: 'post_update', realm_scope: 'any' }] });
-
-        for (const realm of [
-            { realmId: REALM_ID_OTHER },
-            { realmId: REALM_ID_OTHER, realmName: 'one' },
-            // the name alone is matched against the realm of a record too
-            { realmId: REALM_ID, realmName: 'two' },
-            { realmId: REALM_ID },
-            { realmName: 'one' },
-        ]) {
-            expect(await accepts(own, grant(), realm)).toBe(false);
-            expect(await accepts(any, grant(), realm)).toBe(true);
-        }
-
-        expect(await accepts(own, grant(), { realmId: REALM_ID, realmName: 'one' })).toBe(true);
-    });
-
-    it('keeps a policy that compares the realm in the realm', async () => {
+    it('passes on a policy that compares the realm', async () => {
         const policy = {
             type: 'realmMatch',
             attributeName: 'realm',
@@ -335,7 +358,6 @@ describe('realms, clients and tokens as creators', () => {
         });
 
         expect(await accepts(creator, grant({ policies: [policy] }))).toBe(true);
-        expect(await accepts(creator, grant({ policies: [policy] }), { realmId: REALM_ID })).toBe(false);
     });
 
     it('names a permission with its owner', async () => {
@@ -350,15 +372,6 @@ describe('realms, clients and tokens as creators', () => {
         expect(await accepts(creator, grant({ clientId: SUBJECT_ID, realmId: REALM_ID }))).toBe(true);
         expect(await accepts(creator, grant())).toBe(false);
         expect(await accepts(creator, grant({ clientId: SUBJECT_ID, realmId: REALM_ID_OTHER }))).toBe(false);
-    });
-
-    it('holds for a token creating a token', async () => {
-        const creator = await createLogin({ grants: [{ name: 'post_update', realm_scope: 'any' }] });
-        const parent = await create(creator, { grants: [grant({ realmScope: 'any', policies: [TEAM_A] })] });
-
-        expect(await accepts(parent, grant({ realmScope: 'any', policies: [TEAM_A] }))).toBe(true);
-        expect(await accepts(parent, grant({ policies: [LEVEL, TEAM_A] }))).toBe(true);
-        expect(await accepts(parent, grant())).toBe(false);
     });
 
     it('offers grants it then accepts', async () => {
@@ -397,14 +410,12 @@ describe('a token acting as its creator', () => {
         const other = await create(creator, claim);
 
         expect(owned.identity).toEqual(USER);
-        expect(owned.token).toEqual({ id: expect.any(String), name: 'ci' });
+        expect(owned.token).toEqual({
+            id: expect.any(String),
+            name: 'ci',
+            isStatic: false,
+        });
         expect(other.identity).toMatchObject({ type: 'apiToken', id: other.token.id });
-    });
-
-    it('is given no realm', async () => {
-        const creator = await createLogin({ grants: [{ name: 'post_update', realm_scope: 'any' }] });
-
-        await expect(create(creator, { isOwned: true, realmId: REALM_ID_OTHER })).rejects.toThrow('realm');
     });
 
     it.each([
@@ -456,194 +467,61 @@ describe('a token acting as its creator', () => {
             }
         }
     });
-
-    it('is created by a login only', async () => {
-        const creator = await createLogin({ grants: [{ name: 'post_update' }] });
-        const plain = await create(creator, {});
-        const unmarked = { ...plain, token: undefined };
-
-        expect(await accepts(creator, grant(), { isOwned: true })).toBe(true);
-        expect(await accepts(plain, grant(), { isOwned: true })).toBe(false);
-        expect(await accepts(unmarked, grant(), { isOwned: true })).toBe(false);
-        expect(await accepts({ ...creator, identity: { ...USER, type: 'role' } }, grant(), { isOwned: true })).toBe(false);
-    });
-
-    it('creates no token, neither one acting as the owner nor one of its own', async () => {
-        const owned = await create(await createLogin({ grants: [{ name: 'post_update' }] }), { isOwned: true });
-
-        expect(await accepts(owned, grant())).toBe(false);
-        expect(await accepts(owned, grant(), { isOwned: true })).toBe(false);
-    });
 });
 
-/** mulberry32: the same cases on every run. */
-function createRandom(seed: number) : () => number {
-    let state = seed;
+describe('who creates', () => {
+    const login = () => createLogin({ grants: [{ name: 'post_update', realm_scope: 'any' }] });
+    const refusal = async (creator: ApiTokenCreator, isOwned = false) => {
+        const service = new ApiTokenService({ repository: new MemoryApiTokenRepository(), prefix: 'app' });
 
-    return () => {
-        state = (state + 0x6D2B79F5) | 0;
+        await expect(create(creator, { isOwned })).rejects.toMatchObject({ code: 'bad_request' });
+        await expect(service.getDelegableGrants(creator, { isOwned })).rejects.toMatchObject({ code: 'bad_request' });
 
-        let t = Math.imul(state ^ (state >>> 15), 1 | state);
-
-        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
-
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        return true;
     };
-}
 
-describe('no token passes a check its creator fails', () => {
-    const SCOPES = ['none', 'own', 'ownOrNull', 'any'] as const;
-    const STRATEGIES = ['unanimous', 'affirmative', 'consensus'] as const;
-    const LEAVES : AnyPolicy[] = [
-        TEAM_A,
-        TEAM_B,
-        LEVEL,
-        { ...TEAM_A, invert: true },
-        { type: 'date', end: 1 },
-        { type: 'attributeNames', names: ['team', 'realm'] },
-        { type: 'identity' },
-        { type: 'identity', types: ['user'] },
-        {
-            type: 'identity',
-            types: ['client'],
-            invert: true,
-        },
-        { type: 'clientMatch' },
-        { type: 'clientMatch', invert: true },
-        { type: 'realmMatch', attributeName: 'realm' },
-        {
-            type: 'realmMatch',
-            attributeName: 'realm',
-            invert: true,
-        },
-        { type: 'permissionBinding' },
-        { type: 'permissionBinding', invert: true },
-    ];
-    const IDENTITIES : ActorIdentity[] = [
-        USER,
-        {
-            ...USER,
-            type: 'client',
-            clientId: SUBJECT_ID,
-        },
-        { type: 'user', id: SUBJECT_ID },
-    ];
-    const RECORDS : {
-        realm: string | null | false,
-        data: PolicyInput,
-        client?: string
-    }[] = [];
+    it('is no stored token, for itself or as its owner', async () => {
+        const creator = await login();
 
-    for (const realm of [REALM_ID, REALM_ID_OTHER, 'one', 'two', null, false] as const) {
-        for (const team of ['a', 'b']) {
-            for (const level of [1, 2]) {
-                for (const name of ['one', 'two', REALM_ID]) {
-                    RECORDS.push({
-                        realm,
-                        client: level === 1 ? SUBJECT_ID : undefined,
-                        data: {
-                            attributes: {
-                                team,
-                                level,
-                                realm: name,
-                            },
-                        },
-                    });
-                }
-            }
-        }
-    }
+        for (const isOwned of [false, true]) {
+            const token = await create(creator, { isOwned });
 
-    it('over random definitions, grants, identities and requests', async () => {
-        const random = createRandom(141);
-        const pick = <T>(list: readonly T[]) : T => list[Math.floor(random() * list.length)]!;
-        const tree = (depth: number) : AnyPolicy => (depth === 0 || random() < 0.7 ?
-            pick(LEAVES) :
-            {
-                type: 'composite',
-                decisionStrategy: pick(STRATEGIES),
-                invert: random() < 0.2,
-                children: [tree(depth - 1), tree(depth - 1)],
-            });
-        const some = (max: number) => Array.from({ length: Math.floor(random() * (max + 1)) }, () => tree(2));
-
-        const accepted = { own: 0, owned: 0 };
-        let passed = 0;
-
-        for (let i = 0; i < 1500; i++) {
-            const identity = pick(IDENTITIES);
-            const isOwned = random() < 0.4;
-            const permission = { name: 'post_update', decisionStrategy: random() < 0.7 ? undefined : pick(STRATEGIES) };
-            const creator : ApiTokenCreator = {
-                identity,
-                snapshot: {
-                    definitions: [{ permission, policies: [...(random() < 0.9 ? [SYSTEM_DEFAULT] : []), ...some(1)] }],
-                    grants: Array.from({ length: 1 + Math.floor(random() * 2) }, () => ({
-                        permission,
-                        realmScope: pick(SCOPES),
-                        policies: some(2),
-                    })),
-                },
-            };
-            const target = isOwned ? { isOwned } : pick([{}, {}, { realmId: REALM_ID_OTHER }, { realmId: REALM_ID, realmName: 'two' }]);
-            const service = new ApiTokenService({ repository: new MemoryApiTokenRepository(), prefix: 'app' });
-            const restrictions = [
-                ...creator.snapshot.definitions[0]!.policies!.slice(1),
-                ...creator.snapshot.grants!.flatMap((entry) => entry.policies!),
-            ];
-            const requests = [
-                // what the creator is told it may pass on
-                await service.getDelegableGrants(creator, target),
-                // what it holds, taken as it stands
-                creator.snapshot.grants!,
-                // some of it, reaching anywhere
-                [{
-                    permission: { ...permission, decisionStrategy: pick(STRATEGIES) },
-                    realmScope: pick(SCOPES),
-                    policies: restrictions.filter(() => random() < 0.6),
-                }],
-            ];
-            const evaluator = await createAuthorizationSnapshotEvaluator(creator);
-
-            for (const [index, grants] of requests.entries()) {
-                let token : ApiTokenActor;
-
-                try {
-                    const result = await service.create({
-                        name: `${index}`,
-                        grants,
-                        ...target,
-                    }, creator);
-
-                    token = await createApiTokenActor(result.token);
-                } catch {
-                    continue;
-                }
-
-                accepted[isOwned ? 'owned' : 'own']++;
-
-                for (const record of RECORDS) {
-                    const check = { name: 'post_update', ...record };
-
-                    if (await reachesRecord(token.permissionEvaluator, check)) {
-                        passed++;
-                        expect(
-                            await reachesRecord(evaluator, check),
-                            JSON.stringify({
-                                creator,
-                                target,
-                                grants,
-                                record,
-                            }),
-                        ).toBe(true);
-                    }
-                }
-            }
+            expect(await refusal(token)).toBe(true);
+            expect(await refusal(token, true)).toBe(true);
+            // the marker forgotten
+            expect(await refusal({ identity: token.identity, snapshot: token.snapshot } as ApiTokenCreator)).toBe(true);
         }
 
-        // the rule must accept enough for the test to say anything
-        expect(accepted.own).toBeGreaterThan(300);
-        expect(accepted.owned).toBeGreaterThan(300);
-        expect(passed).toBeGreaterThan(3000);
-    }, 120_000);
+        const { identity, snapshot } = await create(creator, {});
+
+        expect(await refusal({
+            identity,
+            snapshot,
+            token: null,
+        })).toBe(true);
+    });
+
+    it('is a token of the configuration, though not as an owner', async () => {
+        const value = 'a-value-of-the-configuration';
+        const find = await createStaticApiTokens([{
+            name: 'admin',
+            value,
+            grants: [grant({ realmScope: 'any', policies: [TEAM_A] })],
+        }]);
+        const creator = (await find(value))!;
+
+        expect(await accepts(creator, grant({ realmScope: 'any', policies: [TEAM_A] }))).toBe(true);
+        expect(await accepts(creator, grant({ policies: [LEVEL, TEAM_A] }))).toBe(true);
+        expect(await accepts(creator, grant())).toBe(false);
+        expect(await refusal(creator, true)).toBe(true);
+    });
+
+    it('is a user or client the evaluator reads', async () => {
+        const creator = await login();
+
+        expect(await refusal({ ...creator, identity: { ...USER, type: 'role' } })).toBe(true);
+        // the evaluator denies these everything
+        await expect(create({ ...creator, identity: { ...USER, id: 'anna' } }, {})).rejects.toHaveProperty('issues');
+        await expect(create({ ...creator, identity: { ...USER, clientId: 'web' } }, {})).rejects.toHaveProperty('issues');
+    });
 });

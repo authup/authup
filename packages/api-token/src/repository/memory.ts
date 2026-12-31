@@ -27,7 +27,7 @@ export class MemoryApiTokenRepository implements IApiTokenRepository {
 
     async insert(record: ApiTokenRecord) : Promise<void> {
         const isTaken = this.records.values()
-            .some((other) => other.id === record.id || other.name === record.name || other.hash === record.hash);
+            .some((other) => other.id === record.id || other.hash === record.hash);
 
         if (isTaken) {
             throw new EntityConflictError({ entity: 'API token' });

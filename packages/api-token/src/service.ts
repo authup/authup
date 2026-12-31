@@ -6,59 +6,64 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { API_TOKEN_IDENTITY_TYPE, PermissionError, PolicyIdentityDataValidator } from '@authup/access';
-import type { ActorIdentity, Grant } from '@authup/access';
+import { PermissionError, PolicyIdentityDataValidator } from '@authup/access';
+import type { ActorIdentity, AuthorizationSnapshot, Grant } from '@authup/access';
 import { UpstreamError, ValidationError } from '@authup/errors';
 import { createUUIDv7 } from '@authup/kit';
+import { createApiTokenActor } from './actor.ts';
 import { isGrantCovered, normalizeGrant, resolveDelegableGrants } from './delegation.ts';
 import { ApiTokenError } from './error.ts';
 import { hashValue } from './hash.ts';
+import { assertGrantLimits, assertNoForeignPattern } from './limits.ts';
 import type { IApiTokenRepository } from './repository/index.ts';
 import type {
     ApiToken,
+    ApiTokenActor,
     ApiTokenCreateInput,
-    ApiTokenCreateResult,
     ApiTokenCreator,
     ApiTokenRecord,
     ApiTokenServiceOptions,
-    ApiTokenTarget,
 } from './types.ts';
 
 const NAME_MAX_LENGTH = 128;
 const LAST_USED_INTERVAL = 60_000;
 
-function toToken(record: ApiTokenRecord) : ApiToken {
-    const token : ApiToken & { hash?: string } = { ...record };
-
-    delete token.hash;
-
-    return token;
+/** Without the members a caller left out or a storage answers as null. */
+function compact<T extends object>(input: T) : { [K in keyof T]: Exclude<T[K], null> } {
+    return Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null && value !== undefined)) as any;
 }
 
-/** The target with the realm asked for, the creator's when none is. */
-function resolveTarget(input: ApiTokenTarget, creator: ApiTokenCreator) : ApiTokenTarget {
-    const isGiven = input.realmId !== undefined || input.realmName !== undefined;
+function toToken({ hash: _hash, ...token }: ApiTokenRecord) : ApiToken {
+    return compact(token);
+}
 
-    if (input.isOwned) {
-        if (isGiven) {
-            throw new ValidationError('An API token acting as its creator is of the creator\'s realm.');
-        }
+/** The identity of a creator who may create the token, checked as the evaluator checks it. */
+async function resolveIdentity(creator: ApiTokenCreator, isOwned: boolean) : Promise<ActorIdentity> {
+    const { token, identity } = creator;
 
-        return { isOwned: true };
+    if (token === undefined) {
+        throw new ValidationError('The creator of an API token must name the token it is signed in by, or null for a login.');
     }
 
-    const { realmId, realmName } = isGiven ? input : creator.identity;
+    const isLogin = identity.type === 'user' || identity.type === 'client';
 
-    return {
-        ...(typeof realmId === 'string' ? { realmId } : {}),
-        ...(typeof realmName === 'string' ? { realmName } : {}),
-    };
+    if (token ? token.isStatic !== true : !isLogin) {
+        throw new ValidationError('An API token cannot create or offer API tokens. Sign in as a user or client.');
+    }
+
+    if (isOwned && (token || !isLogin)) {
+        throw new ValidationError('Only a user or client can create an API token acting as them.');
+    }
+
+    // the evaluator denies an identity these rules refuse, so it may pass on nothing
+    return await new PolicyIdentityDataValidator().run({ ...identity, grants: undefined }) as ActorIdentity;
 }
 
 /**
- * Creates, verifies and revokes the tokens of one app. Who may create, list or
- * revoke a token is the app's own permission check, made before the call; that a
- * token gets nothing its creator lacks is decided here.
+ * Creates, verifies and revokes the tokens of one app. No method but `create`
+ * and `getDelegableGrants` knows who calls: who may create, read or revoke a
+ * token is the app's own permission check, made before the call. That a token
+ * gets nothing its creator lacks is decided here.
  */
 export class ApiTokenService {
     protected repository: IApiTokenRepository;
@@ -71,12 +76,10 @@ export class ApiTokenService {
 
     protected isOwnerActive: ApiTokenServiceOptions['isOwnerActive'];
 
-    /** The tokens whose last use is being written right now. */
-    protected touching = new Set<string>();
-
     constructor(options: ApiTokenServiceOptions) {
-        if (!/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/i.test(options.prefix)) {
-            throw new ValidationError('The prefix of the API tokens must be letters and digits, separated by - or _.');
+        // no underscore, so that no value of `app-ci` begins as one of `app`
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(options.prefix)) {
+            throw new ValidationError('The prefix of the API tokens must be letters and digits, separated by -.');
         }
 
         this.repository = options.repository;
@@ -90,68 +93,60 @@ export class ApiTokenService {
      * The widest grants the creator may pass on. Each, given to `create`
      * unchanged, with a narrower reach or with more policies, is accepted.
      */
-    async getDelegableGrants(creator: ApiTokenCreator, target: ApiTokenTarget = {}) : Promise<Grant[]> {
-        const grants = await resolveDelegableGrants(creator, resolveTarget(target, creator));
+    async getDelegableGrants(
+        creator: ApiTokenCreator,
+        { isOwned = false }: Pick<ApiTokenCreateInput, 'isOwned'> = {},
+    ) : Promise<Grant[]> {
+        await resolveIdentity(creator, isOwned);
 
-        return grants.filter((grant) => !this.undelegable.has(grant.permission.name));
+        return this.resolveGrants(creator.snapshot, isOwned);
     }
 
     /**
-     * Rejects with a `PermissionError` naming the first grant the creator may not
-     * pass on.
+     * Answers the token and the secret its client sends, which is not stored and
+     * cannot be read again. Rejects with a `PermissionError` naming the first
+     * grant the creator may not pass on.
      */
-    async create(input: ApiTokenCreateInput, creator: ApiTokenCreator) : Promise<ApiTokenCreateResult> {
+    async create(input: ApiTokenCreateInput, creator: ApiTokenCreator) : Promise<{ token: ApiToken, value: string }> {
+        // read once: what is checked is what is stored
+        const {
+            name: nameInput,
+            grants: asked,
+            expiresAt,
+            isOwned = false,
+        } = input;
+        const name = typeof nameInput === 'string' ? nameInput.trim() : '';
         const createdAt = this.now();
-        const name = typeof input.name === 'string' ? input.name.trim() : '';
 
         if (name.length === 0 || name.length > NAME_MAX_LENGTH) {
             throw new ValidationError(`The name of an API token needs 1 to ${NAME_MAX_LENGTH} characters.`);
         }
 
-        this.assertExpiry(input.expiresAt, createdAt, creator);
+        if (expiresAt !== undefined && !(Number.isSafeInteger(expiresAt) && expiresAt > createdAt)) {
+            throw new ValidationError('The expiry of an API token must be a time in the future, in epoch milliseconds.');
+        }
 
-        const id = createUUIDv7();
-        const grants = await this.delegate(input, creator);
-        const { isOwned, ...realm } = resolveTarget(input, creator);
-        const {
-            type,
-            id: creatorId,
-            realmId,
-            realmName,
-            clientId,
-        } = creator.identity;
+        if (isOwned && this.isOwnerActive !== false && typeof this.isOwnerActive !== 'function') {
+            throw new ValidationError('An API token acting as its creator needs isOwnerActive: a function, or false to go without.');
+        }
 
-        // the rules the evaluator applies to an identity on every check
-        const identity = await new PolicyIdentityDataValidator().run(isOwned ?
-            {
-                type,
-                id: creatorId,
-                realmId,
-                realmName,
-                clientId,
-            } :
-            {
-                type: API_TOKEN_IDENTITY_TYPE,
-                id,
-                ...realm,
-            }) as ActorIdentity;
-
-        const creatorName = creator.token?.name ?? creator.name;
+        const identity = await resolveIdentity(creator, isOwned);
+        const grants = await this.delegate(asked, creator.snapshot, isOwned);
         const value = `${this.prefix}${randomBytes(32).toBase64({ alphabet: 'base64url', omitPadding: true })}`;
-        const record : ApiTokenRecord = {
-            id,
+        const record : ApiTokenRecord = compact({
+            id: createUUIDv7(),
             name,
             grants,
-            ...(isOwned ? { owner: identity } : realm),
-            ...(input.expiresAt === undefined ? {} : { expiresAt: input.expiresAt }),
+            ...(isOwned ? { owner: identity } : { realmId: identity.realmId, realmName: identity.realmName }),
+            expiresAt,
             createdAt,
-            createdBy: {
-                type,
-                id: creatorId,
-                ...(creatorName ? { name: creatorName } : {}),
-            },
+            createdBy: compact({
+                type: identity.type,
+                id: identity.id,
+                name: creator.token?.name ?? creator.name,
+            }),
             hash: hashValue(value),
-        };
+        });
 
         await this.repository.insert(record);
 
@@ -159,13 +154,16 @@ export class ApiTokenService {
     }
 
     /**
-     * The token of a value; undefined, without a read, for a value without the
+     * The actor of a value; undefined, without a read, for a value without the
      * app's prefix, which is another authenticator's. Rejects with an
-     * `ApiTokenError` for one that is unknown, expired or of an inactive owner,
-     * and with an `UpstreamError` when the owner could not be checked.
+     * `ApiTokenError` for one that is unknown, expired or of an owner who is not
+     * active, with an `UpstreamError` when the owner could not be checked, and
+     * with the reason of the signal once that is aborted.
      */
-    async verify(value: string, signal?: AbortSignal) : Promise<ApiToken | undefined> {
-        if (!value.startsWith(this.prefix)) {
+    async verify(value: string, signal?: AbortSignal) : Promise<ApiTokenActor | undefined> {
+        signal?.throwIfAborted();
+
+        if (typeof value !== 'string' || !value.startsWith(this.prefix)) {
             return undefined;
         }
 
@@ -175,51 +173,77 @@ export class ApiTokenService {
             throw ApiTokenError.invalid();
         }
 
+        const token = toToken(record);
         const now = this.now();
 
         // written so that an unreadable expiry refuses
-        if (record.expiresAt !== undefined && !(now < record.expiresAt)) {
+        if (token.expiresAt !== undefined && !(now < token.expiresAt)) {
             throw ApiTokenError.expired();
         }
 
-        if (record.owner && this.isOwnerActive) {
-            await this.assertOwnerActive(record.owner, signal);
+        if (token.owner) {
+            await this.assertOwnerActive(token.owner, signal);
         }
 
-        if (record.lastUsedAt === undefined || now - record.lastUsedAt >= LAST_USED_INTERVAL) {
-            this.touch(record.id, now);
+        const actor = await createApiTokenActor(token, false);
+
+        if (token.lastUsedAt === undefined || now - token.lastUsedAt >= LAST_USED_INTERVAL) {
+            this.touch(token.id, now);
         }
 
-        return toToken(record);
+        return actor;
     }
 
+    /** Takes no caller: whether they may see every token is the app's check. */
     async getMany() : Promise<ApiToken[]> {
         return (await this.repository.findMany()).map((record) => toToken(record));
     }
 
+    /** Takes no caller: whether they may see this token is the app's check. */
     async getOne(id: string) : Promise<ApiToken | undefined> {
         const record = await this.repository.findOneById(id);
 
-        return record && toToken(record);
+        return record ? toToken(record) : undefined;
     }
 
     /**
-     * Whether the token was there. Tokens it created stay: they name it in
-     * `createdBy`.
+     * Whether the token was there. Takes no caller: whether they may revoke this
+     * token is the app's check.
      */
     async revoke(id: string) : Promise<boolean> {
         return this.repository.remove(id);
     }
 
     protected async assertOwnerActive(owner: ActorIdentity, signal?: AbortSignal) : Promise<void> {
+        const { isOwnerActive } = this;
+
+        if (isOwnerActive === false) {
+            return;
+        }
+
+        if (typeof isOwnerActive !== 'function') {
+            throw ApiTokenError.inactive();
+        }
+
+        signal?.throwIfAborted();
+
+        const aborted = Promise.withResolvers<never>();
+        const abort = () => aborted.reject(signal!.reason);
+
+        signal?.addEventListener('abort', abort, { once: true });
+
         let isActive : unknown;
 
         try {
-            isActive = await this.isOwnerActive!(owner, signal);
+            const answer = (async () => isOwnerActive(owner, signal))();
+
+            isActive = await Promise.race([answer, aborted.promise]);
         } catch (cause) {
             signal?.throwIfAborted();
 
             throw new UpstreamError({ message: 'The owner of the API token could not be checked.', cause });
+        } finally {
+            signal?.removeEventListener('abort', abort);
         }
 
         if (isActive !== true) {
@@ -227,24 +251,23 @@ export class ApiTokenService {
         }
     }
 
-    protected assertExpiry(expiresAt: number | undefined, now: number, creator: ApiTokenCreator) : void {
-        if (expiresAt !== undefined && !(Number.isSafeInteger(expiresAt) && expiresAt > now)) {
-            throw new ValidationError('The expiry of an API token must be a time in the future, in epoch milliseconds.');
-        }
+    protected async resolveGrants(snapshot: AuthorizationSnapshot, isOwned: boolean) : Promise<Grant[]> {
+        const grants = await resolveDelegableGrants(snapshot, isOwned);
 
-        // written so that an absent expiry, which compares false, refuses
-        if (creator.expiresAt !== undefined && !((expiresAt ?? Infinity) <= creator.expiresAt)) {
-            throw new ValidationError('An API token must expire no later than the one creating it.');
-        }
+        return grants.filter((grant) => !this.undelegable.has(grant.permission.name));
     }
 
-    protected async delegate(input: ApiTokenCreateInput, creator: ApiTokenCreator) : Promise<Grant[]> {
-        if (!Array.isArray(input.grants) || input.grants.length === 0) {
+    protected async delegate(asked: Grant[], snapshot: AuthorizationSnapshot, isOwned: boolean) : Promise<Grant[]> {
+        if (!Array.isArray(asked) || asked.length === 0) {
             throw new ValidationError('An API token needs at least one grant.');
         }
 
-        const held = await this.getDelegableGrants(creator, input);
-        const grants = await Promise.all(input.grants.map((grant) => normalizeGrant(grant)));
+        assertGrantLimits(asked);
+
+        const held = await this.resolveGrants(snapshot, isOwned);
+        const grants = await Promise.all(asked.map((grant) => normalizeGrant(grant)));
+
+        assertNoForeignPattern(grants, held);
 
         for (const grant of grants) {
             const isCovered = held.some((parent) => isGrantCovered(parent, grant));
@@ -259,14 +282,8 @@ export class ApiTokenService {
 
     /** Never awaited: neither a slow nor a failing write is the request's concern. */
     protected touch(id: string, now: number) : void {
-        if (this.touching.has(id)) {
-            return;
-        }
-
-        this.touching.add(id);
-
         const write = async () => this.repository.setLastUsedAt(id, now);
 
-        write().catch(() => {}).finally(() => this.touching.delete(id));
+        write().catch(() => {});
     }
 }

@@ -67,6 +67,13 @@ const FULL = build(1, {
     },
 });
 
+/** Without what a storage answers as null, which counts as absent. */
+function clean(record: ApiTokenRecord | undefined) : ApiTokenRecord | undefined {
+    return record && Object.fromEntries(
+        Object.entries(record).filter(([, value]) => value !== null && value !== undefined),
+    ) as ApiTokenRecord;
+}
+
 /**
  * What every storage of API tokens does. `create` answers an empty storage for
  * each test; the runner is that of the caller, none is imported here.
@@ -79,18 +86,18 @@ export function describeApiTokenRepositoryContract(
     const { describe, it } = runner;
 
     describe(`${name} as a storage of API tokens`, () => {
-        it('answers a record as it was inserted, absent members absent', async () => {
+        it('answers a record as it was inserted, an absent member absent or null', async () => {
             const repository = await create();
             const realm = build(2, { realmId: '0198f0a0-0000-7000-8000-00000000000b', realmName: 'one' });
             const records = [FULL, realm, build(3)];
 
             for (const record of records) {
                 await repository.insert(record);
-                assert.deepEqual(await repository.findOneById(record.id), record);
-                assert.deepEqual(await repository.findOneByHash(record.hash), record);
+                assert.deepEqual(clean(await repository.findOneById(record.id)), record);
+                assert.deepEqual(clean(await repository.findOneByHash(record.hash)), record);
             }
 
-            assert.deepEqual(await repository.findMany(), records);
+            assert.deepEqual((await repository.findMany()).map((record) => clean(record)), records);
         });
 
         it('answers undefined, or nothing, for what is not there', async () => {
@@ -115,30 +122,35 @@ export function describeApiTokenRepositoryContract(
             ]) {
                 const record = await read();
 
-                assert.deepEqual(record, FULL);
+                assert.deepEqual(clean(record), FULL);
                 record!.grants.length = 0;
             }
 
-            assert.deepEqual(await repository.findOneById(FULL.id), FULL);
+            assert.deepEqual(clean(await repository.findOneById(FULL.id)), FULL);
         });
 
-        it('refuses a taken name and a taken hash and keeps the first record', async () => {
+        it('refuses a taken hash and keeps the first record', async () => {
             const repository = await create();
 
             await repository.insert(FULL);
+            await assert.rejects(repository.insert(build(2, { hash: FULL.hash })), { code: ErrorCode.ENTITY_CONFLICT });
 
-            for (const record of [build(2, { name: FULL.name }), build(2, { hash: FULL.hash })]) {
-                await assert.rejects(repository.insert(record), { code: ErrorCode.ENTITY_CONFLICT });
-            }
-
-            assert.deepEqual(await repository.findMany(), [FULL]);
+            assert.deepEqual((await repository.findMany()).map((record) => clean(record)), [FULL]);
         });
 
-        it('lets one of two concurrent inserts of a name through', async () => {
+        it('takes a name twice', async () => {
+            const repository = await create();
+
+            await repository.insert(build(1, { name: 'laptop' }));
+            await repository.insert(build(2, { name: 'laptop' }));
+            assert.equal((await repository.findMany()).length, 2);
+        });
+
+        it('lets one of two concurrent inserts of a hash through', async () => {
             const repository = await create();
             const results = await Promise.allSettled([
-                repository.insert(build(1, { name: 'same' })),
-                repository.insert(build(2, { name: 'same' })),
+                repository.insert(build(1, { hash: 'same' })),
+                repository.insert(build(2, { hash: 'same' })),
             ]);
 
             assert.deepEqual(results.map((result) => result.status).toSorted(), ['fulfilled', 'rejected']);
@@ -155,10 +167,7 @@ export function describeApiTokenRepositoryContract(
             assert.equal(await repository.remove(FULL.id), false);
             assert.equal(await repository.findOneById(FULL.id), undefined);
             assert.equal(await repository.findOneByHash(FULL.hash), undefined);
-            assert.deepEqual(await repository.findMany(), [build(2)]);
-
-            // the name is free again
-            await repository.insert(build(3, { name: FULL.name }));
+            assert.deepEqual((await repository.findMany()).map((record) => clean(record)), [build(2)]);
         });
 
         it('sets the last use alone and brings no removed record back', async () => {
@@ -166,7 +175,7 @@ export function describeApiTokenRepositoryContract(
 
             await repository.insert(FULL);
             await repository.setLastUsedAt(FULL.id, 1_900_000_000_789);
-            assert.deepEqual(await repository.findOneByHash(FULL.hash), { ...FULL, lastUsedAt: 1_900_000_000_789 });
+            assert.deepEqual(clean(await repository.findOneByHash(FULL.hash)), { ...FULL, lastUsedAt: 1_900_000_000_789 });
 
             await repository.remove(FULL.id);
             await repository.setLastUsedAt(FULL.id, 1);

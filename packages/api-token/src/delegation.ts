@@ -6,10 +6,9 @@
  */
 
 import {
-    API_TOKEN_IDENTITY_TYPE,
     BuiltInPolicyType,
-    RealmScope,
     aggregateGrants,
+    buildPermissionKey,
     grantDominates,
     isGrantEqual,
     projectGrant,
@@ -17,7 +16,6 @@ import {
 import type { AnyPolicy, AuthorizationSnapshot, Grant } from '@authup/access';
 import { DecisionStrategy } from '@authup/kit';
 import { isValidupError } from 'validup';
-import type { ApiTokenCreator, ApiTokenTarget } from './types.ts';
 
 /**
  * A creator may pass on a grant only where the token provably never passes a
@@ -30,11 +28,7 @@ import type { ApiTokenCreator, ApiTokenTarget } from './types.ts';
  *   the check that a grant is held and an identity check naming no type.
  * - A restriction that reads who asks (an identity type, a client) decides the
  *   same only for a token acting as its creator. For any other token such a
- *   grant cannot be passed on. The realm is the one part of an identity that
- *   token may share, so one of another realm only gets what reaches every realm
- *   and compares none.
- * - A token with an owner creates no token: its child would outlast the check
- *   of the owner and the revocation. Only a login creates a token acting as it.
+ *   grant cannot be passed on. The realm is always the creator's.
  *
  * Restrictions are compared by configuration alone, after `projectGrant` left
  * out ids and names: both are the caller's claim.
@@ -67,27 +61,22 @@ function isPassedByEveryHolder(policy: AnyPolicy) : boolean {
         (policy.type === BuiltInPolicyType.PERMISSION_BINDING && !policy.invert);
 }
 
-/** What of the creator's identity the token has too. */
-type Shared = { isIdentity: boolean, isRealm: boolean };
-
 /** Whether the policy decides the same for a token as for its creator. */
-function isTransferable(policy: AnyPolicy, shared: Shared) : boolean {
+function isTransferable(policy: AnyPolicy, isOwned: boolean) : boolean {
     switch (policy.type) {
         case BuiltInPolicyType.ATTRIBUTES:
         case BuiltInPolicyType.ATTRIBUTE_NAMES:
         case BuiltInPolicyType.DATE:
-        case BuiltInPolicyType.TIME: {
-            return true;
-        }
+        case BuiltInPolicyType.TIME:
         case BuiltInPolicyType.REALM_MATCH: {
-            return shared.isRealm;
+            return true;
         }
         case BuiltInPolicyType.IDENTITY:
         case BuiltInPolicyType.CLIENT_MATCH: {
-            return shared.isIdentity || isIdentityOfAnyType(policy);
+            return isOwned || isIdentityOfAnyType(policy);
         }
         case BuiltInPolicyType.COMPOSITE: {
-            return policy.children.every((child: AnyPolicy) => isTransferable(child, shared));
+            return policy.children.every((child: AnyPolicy) => isTransferable(child, isOwned));
         }
         default: {
             return false;
@@ -120,13 +109,7 @@ export async function normalizeGrant(input: Grant) : Promise<Grant> {
     };
 }
 
-async function resolveOne(grant: Grant, definitions: Grant[]) : Promise<Grant | undefined> {
-    const [definition, ...others] = definitions.filter((entry) => isGrantEqual(entry, grant));
-
-    if (!definition || others.length > 0) {
-        return undefined;
-    }
-
+async function resolveOne(grant: Grant, definition: Grant) : Promise<Grant | undefined> {
     try {
         const restrictions = (await normalizeGrant(definition)).policies!
             .filter((policy) => !isPassedByEveryHolder(policy));
@@ -144,45 +127,23 @@ async function resolveOne(grant: Grant, definitions: Grant[]) : Promise<Grant | 
     }
 }
 
-function canCreate(creator: ApiTokenCreator, isOwned: boolean) : boolean {
-    const { identity, token } = creator;
-
-    if (token) {
-        return !isOwned && identity.type === API_TOKEN_IDENTITY_TYPE;
-    }
-
-    return !isOwned || identity.type === 'user' || identity.type === 'client';
-}
-
-/** The widest grants the creator may pass on to the token. */
-export async function resolveDelegableGrants(creator: ApiTokenCreator, target: ApiTokenTarget) : Promise<Grant[]> {
-    const { identity, snapshot } = creator;
-    const isOwned = !!target.isOwned;
-
-    if (!canCreate(creator, isOwned)) {
-        return [];
-    }
-
-    const shared : Shared = {
-        isIdentity: isOwned,
-        isRealm: isOwned || (
-            (identity.realmId ?? undefined) === target.realmId &&
-            (identity.realmName ?? undefined) === target.realmName
-        ),
-    };
-
+/** The widest grants the holder of the snapshot may pass on to the token. */
+export async function resolveDelegableGrants(snapshot: AuthorizationSnapshot, isOwned: boolean) : Promise<Grant[]> {
+    // by the evaluator's key: to it, two spellings can be one permission
+    const definitions = Map.groupBy(snapshot.definitions, (entry) => buildPermissionKey(entry.permission));
     const output : Grant[] = [];
 
     for (const entry of snapshot.grants ?? []) {
-        const grant = await resolveOne(entry, snapshot.definitions);
+        const [definition, ...others] = definitions.get(buildPermissionKey(entry.permission)) ?? [];
 
-        if (!grant || (!shared.isRealm && grant.realmScope !== RealmScope.ANY)) {
+        if (!definition || others.length > 0) {
             continue;
         }
 
-        const isDelegable = grant.policies!.every((policy) => isTransferable(policy, shared));
+        const grant = await resolveOne(entry, definition);
+        const isDelegable = grant?.policies!.every((policy) => isTransferable(policy, isOwned));
 
-        if (isDelegable) {
+        if (grant && isDelegable) {
             output.push(grant);
         }
     }

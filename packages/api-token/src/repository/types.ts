@@ -20,7 +20,7 @@ export interface IApiTokenRepository {
 
     findOneByHash(hash: string): Promise<ApiTokenRecord | undefined>;
 
-    /** Rejects with an `EntityConflictError` when the name or the hash is taken. */
+    /** Rejects with an `EntityConflictError` when the hash is taken. */
     insert(record: ApiTokenRecord): Promise<void>;
 
     /** Whether the token was there. */

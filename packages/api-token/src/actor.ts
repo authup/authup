@@ -9,30 +9,37 @@ import { API_TOKEN_IDENTITY_TYPE, createAuthorizationSnapshotEvaluator } from '@
 import { buildTokenSnapshot, normalizeGrant } from './delegation.ts';
 import type { ApiToken, ApiTokenActor } from './types.ts';
 
-/**
- * What a service written against authup's evaluator receives for a request made
- * with the token. With an owner, the identity is the owner's, and only `token`
- * tells the request from a login. Without one it is of the type `apiToken`: a
- * policy for users or clients only does not pass, an inverted one does.
- */
+/** Internal: it asks neither for the expiry nor for the owner, so only a verified token may come here. */
 export async function createApiTokenActor(
-    token: Pick<ApiToken, 'id' | 'name' | 'grants' | 'owner' | 'realmId' | 'realmName' | 'expiresAt'>,
+    token: Omit<ApiToken, 'createdAt' | 'createdBy'>,
+    isStatic: boolean,
 ) : Promise<ApiTokenActor> {
+    const {
+        id,
+        name,
+        expiresAt,
+        realmId,
+        realmName,
+    } = token;
     const identity = token.owner ?? {
         type: API_TOKEN_IDENTITY_TYPE,
-        id: token.id,
-        realmId: token.realmId,
-        realmName: token.realmName,
+        id,
+        realmId,
+        realmName,
     };
     const grants = await Promise.all(token.grants.map((grant) => normalizeGrant(grant)));
     const snapshot = buildTokenSnapshot(grants);
 
     return {
         identity,
-        token: { id: token.id, name: token.name },
+        token: {
+            id,
+            name,
+            isStatic,
+            expiresAt,
+        },
         snapshot,
         grants: async () => grants,
         permissionEvaluator: await createAuthorizationSnapshotEvaluator({ snapshot, identity }),
-        ...(token.expiresAt === undefined ? {} : { expiresAt: token.expiresAt }),
     };
 }

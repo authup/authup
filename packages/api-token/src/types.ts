@@ -13,15 +13,10 @@ import type {
 } from '@authup/access';
 import type { IApiTokenRepository } from './repository/index.ts';
 
-/**
- * A token as an app shows it. Plain JSON data, every time in epoch
- * milliseconds. It keeps the grants it was created with until it expires or is
- * revoked, whatever its creator holds later.
- */
 export type ApiToken = {
     /** A uuid v7. */
     id: string,
-    /** What the token is called, unique per storage. */
+    /** What the token is called, for people. Several may share a name. */
     name: string,
     grants: Grant[],
     /**
@@ -29,65 +24,53 @@ export type ApiToken = {
      * never changes. Absent, the token is an identity of its own.
      */
     owner?: ActorIdentity,
-    /** The realm of a token without an owner. */
+    /** The realm of a token without an owner: the one of its creator. */
     realmId?: string,
     realmName?: string,
     /** The first instant the token is refused at. Absent, it never expires. */
     expiresAt?: number,
-    /** When it was last used, at most a minute behind. */
+    /** When it was last used, about a minute behind at most. */
     lastUsedAt?: number,
     createdAt: number,
-    createdBy: ApiTokenCreatedBy,
+    createdBy: {
+        type: string,
+        id: string,
+        name?: string
+    },
 };
 
-export type ApiTokenCreatedBy = {
-    type: string,
-    id: string,
-    name?: string,
-};
-
-/** A token as a storage keeps it. */
+/**
+ * An optional member a storage answers as null counts as absent. That holds for
+ * `owner` too: a storage must delete the token of a deleted user, never null it.
+ */
 export type ApiTokenRecord = ApiToken & {
     /** The SHA-256 of the token's value, in hex. */
     hash: string,
 };
 
-/** Who a new token is. */
-export type ApiTokenTarget = Pick<ApiToken, 'realmId' | 'realmName'> & {
-    /**
-     * Whether the token acts as its creator, who must be signed in as an authup
-     * user or client, not by a token. It is then of the creator's realm.
-     */
-    isOwned?: boolean,
+/** The credential a request was made with. No policy reads it. */
+export type ApiTokenReference = Pick<ApiToken, 'id' | 'name' | 'expiresAt'> & {
+    /** Whether the token is one of the app's configuration, not a stored one. */
+    isStatic: boolean,
 };
 
-/** The credential of a request, for a log or an audit entry. */
-export type ApiTokenReference = Pick<ApiToken, 'id' | 'name'>;
+export type ApiTokenActor = ActorContext &
+    Required<Pick<ActorContext, 'identity' | 'grants'>> &
+    { snapshot: AuthorizationSnapshot, token: ApiTokenReference };
 
-/**
- * Who creates a token. An `ApiTokenActor` is one. For a login through authup,
- * `snapshot` is the authorization catalog and the grants of that login reduced
- * by `buildAuthorizationSnapshot` of `@authup/access`: a grant whose definition
- * it lacks cannot be passed on.
- */
 export type ApiTokenCreator = {
     identity: ActorIdentity,
     snapshot: AuthorizationSnapshot,
+    /**
+     * The token the creator is signed in by, null for a login. A stored token
+     * creates none, so it must be told and has no default.
+     */
+    token: ApiTokenReference | null,
     /** What a login is called, for `createdBy`. */
     name?: string,
-    /** The token the creator is signed in by. Never leave it out for one. */
-    token?: ApiTokenReference,
-    /** When the creator itself expires: no token it creates outlives it. */
-    expiresAt?: number,
 };
 
-/** What a service receives for a request made with a token. */
-export type ApiTokenActor = ActorContext &
-    Required<Pick<ActorContext, 'identity' | 'grants'>> &
-    Omit<ApiTokenCreator, 'name'> &
-    { token: ApiTokenReference };
-
-export type ApiTokenCreateInput = ApiTokenTarget & {
+export type ApiTokenCreateInput = {
     name: string,
     /**
      * What the token may do: each grant must carry every restriction of a grant
@@ -95,17 +78,16 @@ export type ApiTokenCreateInput = ApiTokenTarget & {
      */
     grants: Grant[],
     expiresAt?: number,
-};
-
-export type ApiTokenCreateResult = {
-    token: ApiToken,
-    /** The secret the client sends. It is not stored and cannot be read again. */
-    value: string,
+    /**
+     * Whether the token acts as its creator, who must be an authup user or
+     * client. Needs the service's `isOwnerActive`.
+     */
+    isOwned?: boolean,
 };
 
 export type ApiTokenServiceOptions = {
     repository: IApiTokenRepository,
-    /** What a value starts with, before an underscore. */
+    /** What a value starts with, before an underscore: letters, digits and `-`. */
     prefix: string,
     /** The clock, in epoch milliseconds. Defaults to `Date.now`. */
     now?: () => number,
@@ -113,17 +95,17 @@ export type ApiTokenServiceOptions = {
     undelegable?: string[],
     /**
      * Asked on every verification of a token with an owner; anything but `true`
-     * refuses the token. Nothing is cached here. Without it, such a token works
-     * until it expires or is revoked, whatever happens to its owner.
+     * refuses the token. Nothing is cached here. `false` in its place says on
+     * purpose that nobody is asked: such a token then works until it expires or
+     * is revoked, whatever happens to its owner. Without either, no token with
+     * an owner is created or accepted.
      */
-    isOwnerActive?: (owner: ActorIdentity, signal?: AbortSignal) => Promise<boolean> | boolean,
+    isOwnerActive?: ((owner: ActorIdentity, signal?: AbortSignal) => Promise<boolean> | boolean) | false,
 };
 
-/** A token an app's configuration gives. */
-export type StaticApiToken = Pick<ApiToken, 'realmId' | 'realmName'> & {
+export type StaticApiToken = Pick<ApiToken, 'grants' | 'realmId' | 'realmName'> & {
     /** The secret, at least 16 characters. */
     value: string,
     /** Names the identity: two values with one name are one identity. */
     name: string,
-    grants: Grant[],
 };

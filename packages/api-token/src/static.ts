@@ -7,6 +7,7 @@
 
 import { ValidationError } from '@authup/errors';
 import { createApiTokenActor } from './actor.ts';
+import { normalizeGrant } from './delegation.ts';
 import { hashValue } from './hash.ts';
 import type { ApiTokenActor, StaticApiToken } from './types.ts';
 
@@ -21,31 +22,52 @@ function buildId(name: string) : string {
 
 /**
  * The tokens an app's configuration gives, for a first login without a storage.
- * Each is checked and its actor built here, so a bad configuration fails at
- * startup. The function answers the actor of a value, undefined for any other.
+ * Each is checked here, so a bad configuration fails at startup. The function
+ * answers a new actor of the value, undefined for any other.
  */
 export async function createStaticApiTokens(
     tokens: StaticApiToken[],
-) : Promise<(value: string) => ApiTokenActor | undefined> {
-    const actors = new Map<string, ApiTokenActor>();
+) : Promise<(value: string) => Promise<ApiTokenActor | undefined>> {
+    const builders = new Map<string, () => Promise<ApiTokenActor>>();
 
-    for (const { value, ...token } of tokens) {
-        if (typeof token.name !== 'string' || token.name.length === 0) {
+    for (const {
+        value,
+        name,
+        grants: input,
+        realmId,
+        realmName,
+    } of tokens) {
+        if (typeof name !== 'string' || name.length === 0) {
             throw new ValidationError('A static API token needs a name.');
         }
 
         if (typeof value !== 'string' || value.length < VALUE_MIN_LENGTH) {
-            throw new ValidationError(`The value of the static API token ${token.name} needs at least ${VALUE_MIN_LENGTH} characters.`);
+            throw new ValidationError(`The value of the static API token ${name} needs at least ${VALUE_MIN_LENGTH} characters.`);
+        }
+
+        if (!Array.isArray(input) || input.length === 0) {
+            throw new ValidationError(`The static API token ${name} needs at least one grant.`);
         }
 
         const hash = hashValue(value);
 
-        if (actors.has(hash)) {
-            throw new ValidationError(`The value of the static API token ${token.name} is given more than once.`);
+        if (builders.has(hash)) {
+            throw new ValidationError(`The value of the static API token ${name} is given more than once.`);
         }
 
-        actors.set(hash, await createApiTokenActor({ ...token, id: buildId(token.name) }));
+        // detached from the configuration, which may change later
+        const grants = await Promise.all(input.map((grant) => normalizeGrant(grant)));
+        const build = () => createApiTokenActor({
+            id: buildId(name),
+            name,
+            grants,
+            realmId,
+            realmName,
+        }, true);
+
+        await build();
+        builders.set(hash, build);
     }
 
-    return (value) => actors.get(hashValue(value));
+    return async (value) => (typeof value === 'string' ? builders.get(hashValue(value))?.() : undefined);
 }

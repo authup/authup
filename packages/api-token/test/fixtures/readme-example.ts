@@ -3,7 +3,6 @@ import { evaluateRecord } from '@authup/access';
 import {
     ApiTokenService,
     MemoryApiTokenRepository,
-    createApiTokenActor,
     createStaticApiTokens,
 } from '@authup/api-token';
 
@@ -20,7 +19,7 @@ export async function run() {
             grants: all,
         },
     ]);
-    const admin = findStatic('a-long-secret-from-the-environment')!;
+    const admin = await findStatic('a-long-secret-from-the-environment');
 
     // a token for a script that may edit the posts of one team
     const tokens = new ApiTokenService({ repository: new MemoryApiTokenRepository(), prefix: 'blog' });
@@ -32,13 +31,12 @@ export async function run() {
             policies: [{ type: 'attributes', query: { team: 'news' } }],
         }],
         expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
-    }, admin);
+    }, admin!);
 
     // a request with it: undefined would mean another authenticator's credential
-    const token = await tokens.verify(value);
-    const { permissionEvaluator } = await createApiTokenActor(token!);
+    const actor = await tokens.verify(value);
 
-    const edit = (team: string) => evaluateRecord(permissionEvaluator, {
+    const edit = (team: string) => evaluateRecord(actor!.permissionEvaluator, {
         name: 'post_update',
         realm: null,
         data: { attributes: { team } },

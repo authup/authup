@@ -53,6 +53,7 @@ export async function createLogin(options: LoginOptions) : Promise<ApiTokenCreat
 
     return {
         identity: options.identity ?? USER,
+        token: null,
         snapshot: await buildAuthorizationSnapshot({
             catalog: {
                 policies: {

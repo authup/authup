@@ -16,7 +16,8 @@ import {
 } from '@authup/access';
 import { defineQuery } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
-import { createApiTokenActor, createStaticApiTokens } from '../../src/index.ts';
+import { createApiTokenActor } from '../../src/actor.ts';
+import { createStaticApiTokens } from '../../src/index.ts';
 import { REALM_ID, REALM_ID_OTHER, SUBJECT_ID } from '../utils/creator.ts';
 
 const TEAM_A = { type: 'attributes', query: { team: 'a' } };
@@ -27,7 +28,7 @@ function build(grants: Grant[], realm: { realmId?: string, realmName?: string } 
         name: 'ci',
         grants,
         ...realm,
-    });
+    }, false);
 }
 
 async function passes(fn: () => Promise<unknown>) : Promise<boolean> {
@@ -217,12 +218,42 @@ describe('createStaticApiTokens', () => {
             name: 'ci',
             grants,
         }]);
-        const actor = verify(value);
+        const actor = await verify(value);
 
-        expect(actor).toMatchObject({ token: { name: 'ci' }, identity: { type: 'apiToken' } });
+        expect(actor).toMatchObject({ token: { name: 'ci', isStatic: true }, identity: { type: 'apiToken' } });
         expect(await passes(() => evaluateRecord(actor!.permissionEvaluator, { name: 'post_update', realm: REALM_ID }))).toBe(true);
-        expect(verify(`${value}x`)).toBeUndefined();
-        expect(verify('')).toBeUndefined();
+
+        for (const other of [`${value}x`, '', undefined, null, 1]) {
+            expect(await verify(other as string)).toBeUndefined();
+        }
+    });
+
+    it('shares nothing between requests, nor with the configuration', async () => {
+        const configured = structuredClone(grants);
+        const verify = await createStaticApiTokens([{
+            value,
+            name: 'ci',
+            grants: configured,
+        }]);
+        const first = (await verify(value))!;
+
+        configured.length = 0;
+        (await first.grants()).length = 0;
+        first.snapshot.grants!.length = 0;
+
+        expect(await (await verify(value))!.grants()).toHaveLength(1);
+    });
+
+    it('takes no owner from the configuration', async () => {
+        const token = {
+            value,
+            name: 'ci',
+            grants,
+            owner: { type: 'user', id: SUBJECT_ID },
+        };
+        const verify = await createStaticApiTokens([token]);
+
+        expect((await verify(value))!.identity.type).toBe('apiToken');
     });
 
     it('gives one identity to the values of one name, on every start', async () => {
@@ -236,9 +267,10 @@ describe('createStaticApiTokens', () => {
             grants,
         }]);
         const [first, second] = await Promise.all([build(), build()]);
+        const id = await first(value).then((actor) => actor!.identity.id);
 
-        expect(first(value)!.identity.id).toBe(first(`${value}-next`)!.identity.id);
-        expect(first(value)!.identity.id).toBe(second(value)!.identity.id);
+        expect((await first(`${value}-next`))!.identity.id).toBe(id);
+        expect((await second(value))!.identity.id).toBe(id);
     });
 
     it.each([
@@ -260,6 +292,11 @@ describe('createStaticApiTokens', () => {
             value,
             name: 'other',
             grants,
+        }]],
+        ['no grants', [{
+            value,
+            name: 'ci',
+            grants: [],
         }]],
         ['no grant', [{
             value,

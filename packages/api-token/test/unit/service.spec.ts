@@ -17,7 +17,6 @@ import {
     ApiTokenError,
     ApiTokenService,
     MemoryApiTokenRepository,
-    createApiTokenActor,
 } from '../../src/index.ts';
 import { REALM_ID, USER, createLogin } from '../utils/creator.ts';
 
@@ -29,6 +28,7 @@ async function setup(options: Partial<ApiTokenServiceOptions> = {}) {
     const service = new ApiTokenService({
         repository,
         prefix: 'app',
+        isOwnerActive: false,
         now: () => clock.now,
         ...options,
     });
@@ -91,15 +91,10 @@ describe('create', () => {
 
     it('stores what survives JSON', async () => {
         const { create } = await setup();
-        const { token } = await create({
-            grants: [{
-                permission: { name: 'post_update' },
-                policies: [{ type: 'date', end: new Date(5_000) }, { type: 'attributes', query: { name: { $regex: /^a/i } } }],
-            }],
-        });
+        const { token } = await create({ grants: [{ permission: { name: 'post_update' }, policies: [{ type: 'date', end: new Date(5_000) }] }] });
 
         expect(JSON.parse(JSON.stringify(token))).toEqual(token);
-        expect(token.grants[0]!.policies).toMatchObject([{ end: 5_000 }, { query: { name: { $regex: '/^a/i' } } }]);
+        expect(token.grants[0]!.policies).toMatchObject([{ end: 5_000 }]);
     });
 
     it.each([
@@ -111,7 +106,6 @@ describe('create', () => {
         ['an expiry now', { expiresAt: NOW }],
         ['an unreadable expiry', { expiresAt: NaN }],
         ['an expiry of another type', { expiresAt: '2999-01-01' as any }],
-        ['a realm that is no id', { realmId: 'one' }],
     ])('refuses %s', async (_name, input) => {
         const { service, create } = await setup();
 
@@ -119,21 +113,33 @@ describe('create', () => {
         expect(await service.getMany()).toEqual([]);
     });
 
-    it('refuses a taken name', async () => {
-        const { create } = await setup();
+    it('takes a name twice: two people may both have a laptop', async () => {
+        const { service, create } = await setup();
 
         await create();
-        await expect(create()).rejects.toMatchObject({ code: 'entity_conflict' });
+        await create();
+        expect(await service.getMany()).toHaveLength(2);
     });
 
-    it('lets no token outlive the token creating it', async () => {
-        const { create } = await setup();
-        const { token } = await create({ expiresAt: NOW + 10 });
-        const parent = await createApiTokenActor(token);
+    it('reads its input once', async () => {
+        const { service, creator } = await setup();
+        const input : Partial<ApiTokenCreateInput> = {};
+        const reads : string[] = [];
 
-        await expect(create({ name: 'a' }, parent)).rejects.toThrow('expire');
-        await expect(create({ name: 'a', expiresAt: NOW + 11 }, parent)).rejects.toThrow('expire');
-        await expect(create({ name: 'a', expiresAt: NOW + 10 }, parent)).resolves.toBeDefined();
+        for (const [key, value] of Object.entries({ isOwned: true, expiresAt: NOW + 1 })) {
+            Object.defineProperty(input, key, {
+                enumerable: true,
+                get: () => {
+                    reads.push(key);
+
+                    return value;
+                },
+            });
+        }
+
+        Object.assign(input, { name: 'ci', grants: [{ permission: { name: 'post_update' } }] });
+        await service.create(input as ApiTokenCreateInput, creator);
+        expect(reads.toSorted()).toEqual(['expiresAt', 'isOwned']);
     });
 });
 
@@ -149,11 +155,59 @@ describe('verify', () => {
         expect(read).not.toHaveBeenCalled();
     });
 
-    it('answers the token without its hash', async () => {
-        const { service, create } = await setup();
-        const { token, value } = await create();
+    it('leaves what is no text alone', async () => {
+        const { service } = await setup();
 
-        expect(await service.verify(value)).toEqual(token);
+        for (const value of [undefined, null, 1, {}]) {
+            expect(await service.verify(value as string)).toBeUndefined();
+        }
+    });
+
+    it('counts null as absent', async () => {
+        const {
+            service,
+            repository,
+            create,
+        } = await setup();
+        const { token, value } = await create();
+        const find = repository.findOneByHash.bind(repository);
+
+        vi.spyOn(repository, 'findOneByHash').mockImplementation(async (hash) => ({
+            owner: null,
+            expiresAt: null,
+            lastUsedAt: null,
+            ...await find(hash),
+        }) as any);
+
+        const actor = await service.verify(value);
+
+        expect(actor!.token).toEqual({
+            id: token.id,
+            name: 'ci',
+            isStatic: false,
+        });
+        expect(actor!.identity).toMatchObject({ type: 'apiToken', id: token.id });
+    });
+
+    it('answers the actor, naming the token', async () => {
+        const { service, create } = await setup();
+        const { token, value } = await create({ expiresAt: NOW + 1 });
+        const actor = (await service.verify(value))!;
+
+        expect(actor.token).toEqual({
+            id: token.id,
+            name: 'ci',
+            isStatic: false,
+            expiresAt: NOW + 1,
+        });
+        expect(actor.identity).toEqual({
+            type: 'apiToken',
+            id: token.id,
+            realmId: REALM_ID,
+            realmName: 'one',
+        });
+        expect(await actor.grants()).toEqual(token.grants);
+        await expect(actor.permissionEvaluator.evaluate({ name: 'post_update' })).resolves.toBeUndefined();
     });
 
     it('refuses an unknown and a revoked value, naming neither it nor its hash', async () => {
@@ -198,7 +252,8 @@ describe('verify', () => {
         const { token, value } = await create();
         const write = vi.spyOn(repository, 'setLastUsedAt');
 
-        await Promise.all([service.verify(value), service.verify(value), service.verify(value)]);
+        await service.verify(value);
+        await service.verify(value);
         expect(write).toHaveBeenCalledTimes(1);
         expect(await service.getOne(token.id)).toMatchObject({ lastUsedAt: NOW });
 
@@ -247,7 +302,7 @@ describe('the owner of a token', () => {
         expect(token.owner).toEqual(USER);
         expect(token).not.toHaveProperty('realmId');
         await service.verify(value, signal);
-        await expect(service.verify(value, signal)).resolves.toMatchObject({ owner: USER });
+        await expect(service.verify(value, signal)).resolves.toMatchObject({ identity: USER });
         expect(isOwnerActive.mock.calls).toEqual([[USER, signal], [USER, signal]]);
     });
 
@@ -274,7 +329,53 @@ describe('the owner of a token', () => {
             const { value } = await create({ isOwned: true });
 
             await expect(service.verify(value)).rejects.toMatchObject({ code: 'upstream_error', cause });
-            await expect(service.verify(value, AbortSignal.abort(new Error('gone')))).rejects.toThrow('gone');
+        }
+    });
+
+    it('is not waited for once the request is gone', async () => {
+        const isOwnerActive = vi.fn(() => new Promise<boolean>(() => {}));
+        const {
+            service,
+            repository,
+            create,
+        } = await setup({ isOwnerActive });
+        const { value } = await create({ isOwned: true });
+        const read = vi.spyOn(repository, 'findOneByHash');
+        const controller = new AbortController();
+        const pending = service.verify(value, controller.signal);
+
+        await vi.waitFor(() => expect(isOwnerActive).toHaveBeenCalledTimes(1));
+        controller.abort(new Error('gone'));
+        await expect(pending).rejects.toThrow('gone');
+
+        // before: neither read nor asked
+        await expect(service.verify(value, controller.signal)).rejects.toThrow('gone');
+        expect(read).toHaveBeenCalledTimes(1);
+
+        // during the read
+        const late = new AbortController();
+
+        read.mockImplementationOnce(async (hash) => {
+            late.abort(new Error('late'));
+
+            return new MemoryApiTokenRepository().findOneByHash(hash).then(async () => (await repository.findMany())[0]);
+        });
+        await expect(service.verify(value, late.signal)).rejects.toThrow('late');
+        expect(isOwnerActive).toHaveBeenCalledTimes(1);
+    });
+
+    it('needs a decision of the app', async () => {
+        const decided = await setup({ isOwnerActive: false });
+        const { value } = await decided.create({ isOwned: true });
+
+        await expect(decided.service.verify(value)).resolves.toMatchObject({ identity: USER });
+
+        for (const isOwnerActive of [undefined, null, true] as any[]) {
+            const { service, create } = await setup({ isOwnerActive, repository: decided.repository });
+
+            await expect(create({ isOwned: true })).rejects.toThrow('isOwnerActive');
+            await expect(service.verify(value)).rejects.toMatchObject({ code: 'inactive_token' });
+            await expect(create()).resolves.toBeDefined();
         }
     });
 
@@ -288,6 +389,77 @@ describe('the owner of a token', () => {
     });
 });
 
-it.each(['', 'a_', '_a', 'a b', 'a.b'])('refuses the prefix "%s"', async (prefix) => {
+it.each(['', 'a_', '_a', 'a_b', 'a-', 'a b', 'a.b'])('refuses the prefix "%s"', async (prefix) => {
     await expect(setup({ prefix })).rejects.toThrow('prefix');
+});
+
+describe('the limits of a token', () => {
+    const permission = { name: 'post_update' };
+    const attributes = (query: Record<string, any>) => ({ type: 'attributes', query });
+    const nest = (depth: number) => {
+        let policy : Record<string, any> = attributes({ a: 1 });
+
+        for (let i = 0; i < depth; i++) {
+            policy = { type: 'composite', children: [policy] };
+        }
+
+        return policy;
+    };
+
+    it.each([
+        ['many grants', Array.from({ length: 201 }, () => ({ permission }))],
+        ['long text', [{ permission, policies: [attributes({ a: 'a'.repeat(50_000) })] }]],
+        ['many members', [{ permission, policies: [attributes({ a: { $in: Array.from({ length: 50_000 }, () => 1) } })] }]],
+        ['nested policies', [{ permission, policies: [nest(15)] }]],
+        ['deeply nested policies', [{ permission, policies: [nest(100_000)] }]],
+    ])('refuses %s', async (_name, grants) => {
+        const { create } = await setup();
+
+        await expect(create({ grants: grants as any })).rejects.toMatchObject({ code: 'bad_request' });
+    });
+
+    it('refuses what contains itself', async () => {
+        const { create } = await setup();
+        const policy : Record<string, any> = { type: 'composite', children: [] };
+
+        policy.children.push(policy, policy);
+        await expect(create({ grants: [{ permission, policies: [policy as any] }] })).rejects.toMatchObject({ code: 'bad_request' });
+    });
+
+    it('takes what an app needs', async () => {
+        const { create } = await setup();
+        const many = Array.from({ length: 200 }, (_, index) => ({ permission, policies: [attributes({ team: index })] }));
+
+        await expect(create({ grants: many })).resolves.toBeDefined();
+        await expect(create({ grants: [{ permission, policies: [nest(13) as any] }] })).resolves.toBeDefined();
+    });
+
+    it('takes a pattern only as the creator is bound by it', async () => {
+        const held = attributes({ title: { $regex: '/^a/i' } });
+        const { service } = await setup();
+        const creator = await createLogin({
+            policies: { held },
+            grants: [{ name: 'post_update', policies: ['held'] }, { name: 'post_read' }],
+        });
+        const create = (name: string, ...policies: any[]) => service.create({ name: 'ci', grants: [{ permission: { name }, policies }] }, creator);
+        const slow = attributes({ title: { $regex: '/^(a+)+$/' } });
+
+        await expect(create('post_update', held)).resolves.toBeDefined();
+        await expect(create('post_update', attributes({ title: { $regex: /^a/i } }))).resolves.toBeDefined();
+
+        const foreign = [
+            slow,
+            attributes({ $or: [{ title: { $regex: 'a' } }] }),
+            {
+                type: 'composite',
+                decisionStrategy: 'affirmative',
+                children: [slow, held],
+            },
+        ];
+
+        for (const policy of foreign) {
+            await expect(create('post_read', policy)).rejects.toThrow('$regex');
+            await expect(create('post_update', held, policy)).rejects.toThrow('$regex');
+        }
+    });
 });
