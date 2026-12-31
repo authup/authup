@@ -16,7 +16,7 @@ import type { DecisionStrategy } from '@authup/kit';
 import { compileFilters } from '@rapiq/adapter-memory';
 import { expect, it } from 'vitest';
 import type { ApiTokenActor, ApiTokenCreator } from '../../src/index.ts';
-import { ApiTokenService, createStaticApiTokens } from '../../src/index.ts';
+import { ApiTokenService, StaticApiTokenVerifier } from '../../src/index.ts';
 import {
     REALM_ID,
     REALM_ID_OTHER,
@@ -169,7 +169,7 @@ it('no token passes a check its creator fails', async () => {
 
     const accepted = {
         own: 0,
-        owned: 0,
+        asCreator: 0,
         fromStatic: 0,
     };
     let passed = 0;
@@ -282,12 +282,12 @@ it('no token passes a check its creator fails', async () => {
             snapshot: { definitions, grants },
             token: null,
         };
-        const kind = pick(['own', 'own', 'owned', 'owned', 'fromStatic'] as const);
-        const isOwned = kind === 'owned';
+        const kind = pick(['own', 'own', 'asCreator', 'asCreator', 'fromStatic'] as const);
+        const actsAsCreator = kind === 'asCreator';
 
         if (kind === 'fromStatic') {
             const value = 'a-value-of-the-configuration';
-            const find = await createStaticApiTokens([{
+            const statics = await StaticApiTokenVerifier.create([{
                 value,
                 name: 'ci',
                 grants,
@@ -295,16 +295,16 @@ it('no token passes a check its creator fails', async () => {
                 realmName: creator.identity.realmName ?? undefined,
             }]);
 
-            creator = (await find(value))!;
+            creator = (await statics.verify(value))!;
         }
 
         const service = new ApiTokenService({
             repository: createRepository(),
             prefix: 'app',
-            isOwnerActive: false,
+            resolveCreatorSnapshot: () => creator.snapshot,
         });
         const evaluator = await createAuthorizationSnapshotEvaluator({ identity: creator.identity, snapshot: creator.snapshot });
-        const delegable = await service.getDelegableGrants(creator, { isOwned });
+        const delegable = await service.getDelegableGrants(creator, { actsAsCreator });
         const pool = [...definitions, ...grants].flatMap((entry) => entry.policies);
 
         for (const asked of [
@@ -325,7 +325,7 @@ it('no token passes a check its creator fails', async () => {
                 const { value } = await service.create({
                     name: 'ci',
                     grants: asked,
-                    isOwned,
+                    actsAsCreator,
                 }, creator);
 
                 token = (await service.verify(value))!;
@@ -335,10 +335,11 @@ it('no token passes a check its creator fails', async () => {
                 continue;
             }
 
+            expect(await token.grants(), 'a creator who lost nothing leaves the token whole').toHaveLength(asked.length);
             accepted[kind]++;
             await compare(token.permissionEvaluator, evaluator, used, () => JSON.stringify({
                 creator,
-                isOwned,
+                actsAsCreator,
                 asked,
             }));
         }
@@ -346,7 +347,7 @@ it('no token passes a check its creator fails', async () => {
 
     // the rule must accept enough for the test to say anything
     expect(accepted.own).toBeGreaterThan(ROUNDS / 4);
-    expect(accepted.owned).toBeGreaterThan(ROUNDS / 4);
+    expect(accepted.asCreator).toBeGreaterThan(ROUNDS / 4);
     expect(accepted.fromStatic).toBeGreaterThan(ROUNDS / 8);
     expect(passed).toBeGreaterThan(ROUNDS * 10);
 }, 600_000);

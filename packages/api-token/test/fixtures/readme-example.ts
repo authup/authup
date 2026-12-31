@@ -1,7 +1,7 @@
 import type { Grant } from '@authup/access';
 import { evaluateRecord } from '@authup/access';
-import type { ApiTokenRecord } from '@authup/api-token';
-import { ApiTokenService, createStaticApiTokens } from '@authup/api-token';
+import type { ApiToken } from '@authup/api-token';
+import { ApiTokenService, StaticApiTokenVerifier } from '@authup/api-token';
 import { MemoryEntityRepository } from '@repoly/memory';
 
 export async function run() {
@@ -10,17 +10,17 @@ export async function run() {
         { permission: { name: 'post_read' }, realmScope: 'any' },
         { permission: { name: 'post_update' }, realmScope: 'any' },
     ];
-    const findStatic = await createStaticApiTokens([
+    const admins = await StaticApiTokenVerifier.create([
         {
             name: 'admin',
             value: 'a-long-secret-from-the-environment',
             grants: all,
         },
     ]);
-    const admin = await findStatic('a-long-secret-from-the-environment');
+    const admin = await admins.verify('a-long-secret-from-the-environment');
 
     // a token for a script that may edit the posts of one team
-    const repository = new MemoryEntityRepository<ApiTokenRecord>({ uniqueProperties: [['hash']] });
+    const repository = new MemoryEntityRepository<ApiToken>({ uniqueProperties: [['hash']] });
     const tokens = new ApiTokenService({ repository, prefix: 'blog' });
     const { value } = await tokens.create({
         name: 'newsletter',

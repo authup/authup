@@ -10,16 +10,16 @@ import { createAuthorizationSnapshotEvaluator } from '@authup/access';
 import { buildTokenSnapshot, normalizeGrant } from '../grant/index.ts';
 import type { ApiTokenActor, ApiTokenReference } from './types.ts';
 
-/** Internal: it asks neither for the expiry nor for the owner, so only a verified token may come here. */
+/** Internal: it asks neither for the expiry nor for the creator, so only a verified token may come here. */
 export async function createApiTokenActor(
     token: Omit<ApiTokenReference, 'isStatic'> & { grants: Grant[] },
     identity: ActorIdentity,
     isStatic: boolean,
 ) : Promise<ApiTokenActor> {
     const {
-        id, 
-        name, 
-        expiresAt, 
+        id,
+        name,
+        expiresAt,
     } = token;
     const grants = await Promise.all(token.grants.map((grant) => normalizeGrant(grant)));
     const snapshot = buildTokenSnapshot(grants);

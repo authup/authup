@@ -6,8 +6,8 @@
  */
 
 import { MemoryEntityRepository } from '@repoly/memory';
-import type { ApiTokenRecord } from '../../src/index.ts';
+import type { ApiToken } from '../../src/index.ts';
 
 export function createRepository() {
-    return new MemoryEntityRepository<ApiTokenRecord>({ uniqueProperties: [['hash']] });
+    return new MemoryEntityRepository<ApiToken>({ uniqueProperties: [['hash']] });
 }

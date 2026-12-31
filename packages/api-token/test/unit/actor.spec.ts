@@ -17,16 +17,16 @@ import {
 import { defineQuery } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
 import { createApiTokenActor } from '../../src/actor/index.ts';
-import { createStaticApiTokens } from '../../src/index.ts';
+import { StaticApiTokenVerifier } from '../../src/index.ts';
 import { REALM_ID, REALM_ID_OTHER, SUBJECT_ID } from '../utils/creator.ts';
 
 const TEAM_A = { type: 'attributes', query: { team: 'a' } };
 
 function build(grants: Grant[], realm: { realmId?: string, realmName?: string } = { realmId: REALM_ID, realmName: 'blog' }) {
     return createApiTokenActor({
-        id: SUBJECT_ID, 
-        name: 'ci', 
-        grants, 
+        id: SUBJECT_ID,
+        name: 'ci',
+        grants,
     }, {
         type: 'apiToken',
         id: SUBJECT_ID,
@@ -211,47 +211,47 @@ describe('the checks of a framework without records', () => {
     });
 });
 
-describe('createStaticApiTokens', () => {
+describe('StaticApiTokenVerifier', () => {
     const value = 'a-value-of-the-configuration';
     const grants : Grant[] = [{ permission: { name: 'post_update' }, realmScope: 'any' }];
 
     it('answers the actor of a value and nothing for another', async () => {
-        const verify = await createStaticApiTokens([{
+        const verifier = await StaticApiTokenVerifier.create([{
             value,
             name: 'ci',
             grants,
         }]);
-        const actor = await verify(value);
+        const actor = await verifier.verify(value);
 
         expect(actor).toMatchObject({ token: { name: 'ci', isStatic: true }, identity: { type: 'apiToken' } });
         expect(await passes(() => evaluateRecord(actor!.permissionEvaluator, { name: 'post_update', realm: REALM_ID }))).toBe(true);
 
         for (const other of [`${value}x`, '', undefined, null, 1]) {
-            expect(await verify(other as string)).toBeUndefined();
+            expect(await verifier.verify(other as string)).toBeUndefined();
         }
     });
 
     it('shares nothing between requests, nor with the configuration', async () => {
         const configured = structuredClone(grants);
-        const verify = await createStaticApiTokens([{
+        const verifier = await StaticApiTokenVerifier.create([{
             value,
             name: 'ci',
             grants: configured,
         }]);
-        const first = (await verify(value))!;
+        const first = (await verifier.verify(value))!;
 
         configured.length = 0;
         (await first.grants()).length = 0;
         first.snapshot.grants!.length = 0;
         first.identity.id = 'changed';
 
-        expect((await verify(value))!.identity.id).not.toBe('changed');
-        expect(await (await verify(value))!.grants()).toHaveLength(1);
+        expect((await verifier.verify(value))!.identity.id).not.toBe('changed');
+        expect(await (await verifier.verify(value))!.grants()).toHaveLength(1);
     });
 
     it('refuses a realm no check could ever read', async () => {
         for (const realm of [{ realmId: 'blog' }, { realmName: 'ab' }]) {
-            await expect(createStaticApiTokens([{
+            await expect(StaticApiTokenVerifier.create([{
                 value,
                 name: 'ci',
                 grants,
@@ -267,13 +267,13 @@ describe('createStaticApiTokens', () => {
             grants,
             owner: { type: 'user', id: SUBJECT_ID },
         };
-        const verify = await createStaticApiTokens([token]);
+        const verifier = await StaticApiTokenVerifier.create([token]);
 
-        expect((await verify(value))!.identity.type).toBe('apiToken');
+        expect((await verifier.verify(value))!.identity.type).toBe('apiToken');
     });
 
     it('gives one identity to the values of one name, on every start', async () => {
-        const build = () => createStaticApiTokens([{
+        const build = () => StaticApiTokenVerifier.create([{
             value,
             name: 'ci',
             grants,
@@ -283,10 +283,10 @@ describe('createStaticApiTokens', () => {
             grants,
         }]);
         const [first, second] = await Promise.all([build(), build()]);
-        const id = await first(value).then((actor) => actor!.identity.id);
+        const id = await first.verify(value).then((actor) => actor!.identity.id);
 
-        expect((await first(`${value}-next`))!.identity.id).toBe(id);
-        expect((await second(value))!.identity.id).toBe(id);
+        expect((await first.verify(`${value}-next`))!.identity.id).toBe(id);
+        expect((await second.verify(value))!.identity.id).toBe(id);
     });
 
     it.each([
@@ -325,7 +325,7 @@ describe('createStaticApiTokens', () => {
             grants: [{ permission: { name: 'x' }, policies: [{ type: 'custom' }] }],
         }]],
     ])('refuses %s without naming the value', async (_name, tokens) => {
-        const error = await createStaticApiTokens(tokens).catch((e: unknown) => e);
+        const error = await StaticApiTokenVerifier.create(tokens).catch((e: unknown) => e);
 
         expect(error).toBeInstanceOf(Error);
         expect(JSON.stringify([error, (error as Error).message, (error as Error).stack])).not.toContain(tokens[0]!.value);

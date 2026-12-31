@@ -40,8 +40,8 @@ The package is ESM-only and needs Node.js `>=26.0.0`.
 ```typescript
 import type { Grant } from '@authup/access';
 import { evaluateRecord } from '@authup/access';
-import type { ApiTokenRecord } from '@authup/api-token';
-import { ApiTokenService, createStaticApiTokens } from '@authup/api-token';
+import type { ApiToken } from '@authup/api-token';
+import { ApiTokenService, StaticApiTokenVerifier } from '@authup/api-token';
 import { MemoryEntityRepository } from '@repoly/memory';
 
 export async function run() {
@@ -50,17 +50,17 @@ export async function run() {
         { permission: { name: 'post_read' }, realmScope: 'any' },
         { permission: { name: 'post_update' }, realmScope: 'any' },
     ];
-    const findStatic = await createStaticApiTokens([
+    const admins = await StaticApiTokenVerifier.create([
         {
             name: 'admin',
             value: 'a-long-secret-from-the-environment',
             grants: all,
         },
     ]);
-    const admin = await findStatic('a-long-secret-from-the-environment');
+    const admin = await admins.verify('a-long-secret-from-the-environment');
 
     // a token for a script that may edit the posts of one team
-    const repository = new MemoryEntityRepository<ApiTokenRecord>({ uniqueProperties: [['hash']] });
+    const repository = new MemoryEntityRepository<ApiToken>({ uniqueProperties: [['hash']] });
     const tokens = new ApiTokenService({ repository, prefix: 'blog' });
     const { value } = await tokens.create({
         name: 'newsletter',
@@ -91,10 +91,11 @@ A token is of its creator's realm. Without one it reaches a record only with `re
 
 ### Storage
 
-The app brings a [repoly](https://github.com/tada5hi/repoly) repository of `ApiTokenRecord`: `@repoly/typeorm` or `@repoly/drizzle` for a database, `@repoly/memory` as above for a test. For another storage, implement the six methods of `IApiTokenRepository`.
+The app brings a [repoly](https://github.com/tada5hi/repoly) repository of `ApiToken`: `@repoly/typeorm` or `@repoly/drizzle` for a database, `@repoly/memory` as above for a test.
 
 - Make `id` a uuid primary key and `hash` a unique one.
-- Store `grants` and `createdBy` as JSON.
+- Store `grants` as JSON.
+- Store every `creator...` property in a column of its own, as data and not as a relation. A token whose `creatorRealmId` or `creatorClientId` the database drops decides without it.
 - `createdAt`, `expiresAt` and `lastUsedAt` are epoch milliseconds, beyond 32 bits. Where a driver answers a 64-bit integer as a string, turn it into a number.
 
 ### Created by an Authup login
@@ -118,25 +119,30 @@ For a request made with a token, pass the actor itself as the creator. A stored 
 
 ### Acting as the creator
 
-With `isOwned: true` the token acts as the user or client creating it, so a rule such as "only your own posts" matches. Its owner is always `createdBy` and never changes. `actor.token` still names the token, for a log or an audit entry.
+With `actsAsCreator: true` the token acts as the user or client creating it, so a rule such as "only your own posts" matches. `actor.token` still names the token, for a log or an audit entry.
 
 ```typescript
 const tokens = new ApiTokenService({
     repository,
     prefix: 'blog',
-    isOwnerActive: (owner, signal) => users.isActive(owner.id, { signal }),
+    resolveCreatorSnapshot: async (creator, signal) => {
+        const user = await users.find(creator.id, { signal });
+
+        return user?.active ? buildSnapshot(user) : null;
+    },
 });
 
 const { token, value } = await tokens.create({
     name: 'laptop',
-    isOwned: true,
-    grants: await tokens.getDelegableGrants(creator, { isOwned: true }),
+    actsAsCreator: true,
+    grants: await tokens.getDelegableGrants(creator, { actsAsCreator: true }),
 }, creator);
 ```
 
-- The package cannot know that Authup disabled the owner, so the app decides. `isOwnerActive` is asked on every verification and nothing is cached: anything but `true` refuses the token, a failure rejects with an `UpstreamError`. With `isOwnerActive: false` nobody is asked, and the token works until it expires or is revoked. Without either, no such token is created or accepted.
-- The owner adds no grant. **An app that lets a user do something by identity alone, without asking the evaluator, lets the token do it too.** Check `actor.token` there.
-- A stored token without its creator's identity, or without a boolean `isOwned`, is refused. Store `createdBy` as data, not as a relation, and map 0 and 1 where your database has no booleans.
+- The package cannot know what Authup changed about the creator, so the app says. `resolveCreatorSnapshot` is asked on every verification and nothing is cached: the token has only those of its grants the creator could still pass on, and gets them back with the creator. A grant is kept or dropped whole, never narrowed. `null` refuses the token, a failure rejects with an `UpstreamError`.
+- With `resolveCreatorSnapshot: 'unchecked'` nobody is asked, and the token keeps its grants until it expires or is revoked. Without either, no such token is created or accepted.
+- Being the creator adds no grant. **An app that lets a user do something by identity alone, without asking the evaluator, lets the token do it too.** Check `actor.token` there.
+- A stored token without its creator's type and id, or without a boolean `actsAsCreator`, is refused. Map 0 and 1 where your database has no booleans.
 
 ## What a token may do
 
@@ -148,11 +154,11 @@ A token gets a grant only where one of its creator's grants covers it:
 - A token is always of its creator's realm.
 - It takes at most 200 grants of 50,000 characters together, nested 32 levels deep. A policy with `$regex` is taken only as the creator is bound by it, since a pattern can block the process.
 
-**Grants are fixed at creation.** A token keeps them until it expires or is revoked, whatever its creator holds later.
+**Grants are fixed at creation.** A token never gets more, and one not acting as its creator keeps them until it expires or is revoked, whatever its creator holds later.
 
-`getMany` answers `{ data, meta }`, a page of tokens and the total. It takes a query of [rapiq](https://github.com/tada5hi/rapiq), such as `{ pagination: { limit: 20 }, sorts: '-createdAt' }`, and lists the oldest first unless that sorts.
+`getMany` answers `{ data, meta }`, a page of tokens and the total. It takes a query of [rapiq](https://github.com/tada5hi/rapiq), such as `{ filters: { creatorId: user.id }, sorts: '-createdAt', pagination: { limit: 20 } }`, and lists the oldest first unless that sorts. A query naming `hash` is refused.
 
-**`getMany`, `getOne` and `revoke` take no caller.** They answer and revoke any token, so your app decides who may, and whether a caller may create one at all. Name that permission in `undelegable` to keep it from every token.
+**`getMany`, `getOne` and `revoke` take no caller.** They answer and revoke any token, so your app decides who may, and whether a caller may create one at all. To keep a permission from every token, leave its grants out of the creator's snapshot.
 
 ## API
 
@@ -160,8 +166,9 @@ A token gets a grant only where one of its creator's grants covers it:
 |---|---|---|
 | `ApiTokenService` | class | `create`, `verify`, `getMany`, `getOne`, `revoke`, `getDelegableGrants` |
 | `IApiTokenService` | interface | What `ApiTokenService` implements |
-| `createStaticApiTokens(tokens)` | function | Actors of tokens from a configuration, looked up by value |
-| `IApiTokenRepository` | interface | What the service uses of an `IEntityRepository<ApiTokenRecord>` of [repoly](https://github.com/tada5hi/repoly) |
+| `StaticApiTokenVerifier` | class | `verify` for the tokens of a configuration, which `StaticApiTokenVerifier.create(tokens)` checks |
+| `IApiTokenVerifier` | interface | `verify(value, signal?)`, which both classes have |
+| `IApiTokenRepository` | interface | An `IEntityRepository<ApiToken>` of [repoly](https://github.com/tada5hi/repoly) |
 | `IClock` | interface | The source of time, passed as `clock`, for a test |
 | `ApiTokenError` | class | A refused value: `invalid_token`, `expired_token` or `inactive_token`, each a 401 |
 

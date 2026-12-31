@@ -8,9 +8,10 @@
 import type { ActorIdentity, AuthorizationSnapshot, Grant } from '@authup/access';
 import type { IQuery, QueryBuildInput } from '@rapiq/core';
 import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
-import type { ApiTokenActor, ApiTokenReference } from '../actor/index.ts';
+import type { ApiTokenReference, IApiTokenVerifier } from '../actor/index.ts';
 import type { IClock } from '../clock/index.ts';
 
+/** An optional member a storage answers as null counts as absent. */
 export type ApiToken = {
     /** A uuid v7. */
     id: string,
@@ -21,20 +22,23 @@ export type ApiToken = {
      * Whether the token acts as its creator, an authup user or client. If not,
      * it is an identity of its own, in the creator's realm.
      */
-    isOwned: boolean,
-    /** The creator's identity, which never changes; `name` is for people. */
-    createdBy: ActorIdentity & { name?: string },
+    actsAsCreator: boolean,
+    /** The identity of the creator, which never changes. */
+    creatorType: string,
+    creatorId: string,
+    creatorRealmId?: string,
+    creatorRealmName?: string,
+    creatorClientId?: string,
+    /** What the creator was called, for people. */
+    creatorName?: string,
     /** The first instant the token is refused at. Absent, it never expires. */
     expiresAt?: number,
     /** When it was last used, about a minute behind at most. */
     lastUsedAt?: number,
     createdAt: number,
-};
 
-/** An optional member a storage answers as null counts as absent. */
-export type ApiTokenRecord = ApiToken & {
-    /** The SHA-256 of the token's value, in hex. */
-    hash: string,
+    /** The SHA-256 of the token's value, in hex. Stored, never answered. */
+    hash?: string,
 };
 
 export type ApiTokenCreator = {
@@ -45,7 +49,7 @@ export type ApiTokenCreator = {
      * creates none, so it must be told and has no default.
      */
     token: ApiTokenReference | null,
-    /** What a login is called, for `createdBy`. */
+    /** What a login is called, for `creatorName`. */
     name?: string,
 };
 
@@ -59,19 +63,21 @@ export type ApiTokenCreateInput = {
     expiresAt?: number,
     /**
      * Whether the token acts as its creator, who must be an authup user or
-     * client. Needs the service's `isOwnerActive`.
+     * client. Needs the service's `resolveCreatorSnapshot`.
      */
-    isOwned?: boolean,
+    actsAsCreator?: boolean,
 };
 
-/**
- * What the service uses of a repoly repository, so a storage repoly has no
- * implementation for needs only these. `hash` should be a unique key.
- */
-export interface IApiTokenRepository extends Pick<
-    IEntityRepository<ApiTokenRecord>,
-    'findMany' | 'findOneBy' | 'findOneById' | 'insert' | 'updateById' | 'removeById'
-> {}
+/** The storage of the tokens. `hash` should be a unique key. */
+export interface IApiTokenRepository extends IEntityRepository<ApiToken> {
+
+}
+
+/** What the creator holds now; nothing for one that is not active any more. */
+export type ApiTokenCreatorSnapshotResolver = (
+    creator: ActorIdentity,
+    signal?: AbortSignal,
+) => Promise<AuthorizationSnapshot | null | undefined> | AuthorizationSnapshot | null | undefined;
 
 export type ApiTokenServiceOptions = {
     repository: IApiTokenRepository,
@@ -79,33 +85,28 @@ export type ApiTokenServiceOptions = {
     prefix: string,
     /** The source of time. Defaults to the system clock. */
     clock?: IClock,
-    /** The names of permissions no token may be given, whoever creates it. */
-    undelegable?: string[],
     /**
-     * Asked on every verification of a token with an owner; anything but `true`
-     * refuses the token. Nothing is cached here. `false` in its place says on
-     * purpose that nobody is asked: such a token then works until it expires or
-     * is revoked, whatever happens to its owner. Without either, no token with
-     * an owner is created or accepted.
+     * Asked on every verification of a token acting as its creator, which then
+     * has only those of its grants the creator could still pass on. Nothing is
+     * cached here. `'unchecked'` says on purpose that nobody is asked: such a
+     * token keeps its grants until it expires or is revoked, whatever happens
+     * to its creator. Without either, no such token is created or accepted.
      */
-    isOwnerActive?: ((owner: ActorIdentity, signal?: AbortSignal) => Promise<boolean> | boolean) | false,
+    resolveCreatorSnapshot?: ApiTokenCreatorSnapshotResolver | 'unchecked',
+    /** Told of a failed write of `lastUsedAt`, which no caller waits for. */
+    onError?: (error: unknown) => void,
 };
 
-export interface IApiTokenService {
+export interface IApiTokenService extends IApiTokenVerifier {
     getDelegableGrants(
         creator: ApiTokenCreator,
-        { isOwned }: Pick<ApiTokenCreateInput, 'isOwned'>
+        options?: Pick<ApiTokenCreateInput, 'actsAsCreator'>
     ) : Promise<Grant[]>;
 
     create(
         input: ApiTokenCreateInput,
         creator: ApiTokenCreator
     ) : Promise<{ token: ApiToken, value: string }>;
-
-    verify(
-        value: string,
-        signal?: AbortSignal
-    ) : Promise<ApiTokenActor | undefined>;
 
     getMany(query?: IQuery | QueryBuildInput<ApiToken>) : Promise<EntityRepositoryFindManyResult<ApiToken>>;
 

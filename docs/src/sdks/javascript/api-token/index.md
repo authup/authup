@@ -9,8 +9,8 @@ npm install @authup/api-token @authup/access @repoly/memory
 ```typescript
 import type { Grant } from '@authup/access';
 import { evaluateRecord } from '@authup/access';
-import type { ApiTokenRecord } from '@authup/api-token';
-import { ApiTokenService, createStaticApiTokens } from '@authup/api-token';
+import type { ApiToken } from '@authup/api-token';
+import { ApiTokenService, StaticApiTokenVerifier } from '@authup/api-token';
 import { MemoryEntityRepository } from '@repoly/memory';
 
 export async function run() {
@@ -19,17 +19,17 @@ export async function run() {
         { permission: { name: 'post_read' }, realmScope: 'any' },
         { permission: { name: 'post_update' }, realmScope: 'any' },
     ];
-    const findStatic = await createStaticApiTokens([
+    const admins = await StaticApiTokenVerifier.create([
         {
             name: 'admin',
             value: 'a-long-secret-from-the-environment',
             grants: all,
         },
     ]);
-    const admin = await findStatic('a-long-secret-from-the-environment');
+    const admin = await admins.verify('a-long-secret-from-the-environment');
 
     // a token for a script that may edit the posts of one team
-    const repository = new MemoryEntityRepository<ApiTokenRecord>({ uniqueProperties: [['hash']] });
+    const repository = new MemoryEntityRepository<ApiToken>({ uniqueProperties: [['hash']] });
     const tokens = new ApiTokenService({ repository, prefix: 'blog' });
     const { value } = await tokens.create({
         name: 'newsletter',
@@ -62,4 +62,4 @@ The [README of the package](https://github.com/authup/authup/tree/master/package
 
 A token gets a grant only where one of its creator's grants covers it: the same permission, no further reach, and every restriction of that grant and of the permission's definition. It may add more. A policy that reads who asks is passed on only to a token acting as its creator. A stored token creates no tokens.
 
-A token keeps its grants until it expires or is revoked. For a token acting as its creator, your app passes `isOwnerActive` to say whether that user is still active, or `false` to go without the check. Listing and revoking take no caller: your app decides who may.
+A token keeps its grants until it expires or is revoked, unless it acts as its creator. For such a token your app passes `resolveCreatorSnapshot` to say what that user holds now, so the token loses what its creator loses, or `'unchecked'` to go without. Listing and revoking take no caller: your app decides who may.

@@ -21,3 +21,8 @@ export type ApiTokenReference = {
 export type ApiTokenActor = ActorContext &
     Required<Pick<ActorContext, 'identity' | 'grants'>> &
     { snapshot: AuthorizationSnapshot, token: ApiTokenReference };
+
+export interface IApiTokenVerifier {
+    /** The actor of a value, undefined for one that is another verifier's. */
+    verify(value: string, signal?: AbortSignal) : Promise<ApiTokenActor | undefined>;
+}

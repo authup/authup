@@ -62,7 +62,7 @@ function isPassedByEveryHolder(policy: AnyPolicy) : boolean {
 }
 
 /** Whether the policy decides the same for a token as for its creator. */
-function isTransferable(policy: AnyPolicy, isOwned: boolean) : boolean {
+function isTransferable(policy: AnyPolicy, actsAsCreator: boolean) : boolean {
     switch (policy.type) {
         case BuiltInPolicyType.ATTRIBUTES:
         case BuiltInPolicyType.ATTRIBUTE_NAMES:
@@ -73,10 +73,10 @@ function isTransferable(policy: AnyPolicy, isOwned: boolean) : boolean {
         }
         case BuiltInPolicyType.IDENTITY:
         case BuiltInPolicyType.CLIENT_MATCH: {
-            return isOwned || isIdentityOfAnyType(policy);
+            return actsAsCreator || isIdentityOfAnyType(policy);
         }
         case BuiltInPolicyType.COMPOSITE: {
-            return policy.children.every((child: AnyPolicy) => isTransferable(child, isOwned));
+            return policy.children.every((child: AnyPolicy) => isTransferable(child, actsAsCreator));
         }
         default: {
             return false;
@@ -128,7 +128,7 @@ async function resolveOne(grant: Grant, definition: Grant) : Promise<Grant | und
 }
 
 /** The widest grants the holder of the snapshot may pass on to the token. */
-export async function resolveDelegableGrants(snapshot: AuthorizationSnapshot, isOwned: boolean) : Promise<Grant[]> {
+export async function resolveDelegableGrants(snapshot: AuthorizationSnapshot, actsAsCreator: boolean) : Promise<Grant[]> {
     // by the evaluator's key: to it, two spellings can be one permission
     const definitions = Map.groupBy(snapshot.definitions, (entry) => buildPermissionKey(entry.permission));
     const output : Grant[] = [];
@@ -141,7 +141,7 @@ export async function resolveDelegableGrants(snapshot: AuthorizationSnapshot, is
         }
 
         const grant = await resolveOne(entry, definition);
-        const isDelegable = grant?.policies!.every((policy) => isTransferable(policy, isOwned));
+        const isDelegable = grant?.policies!.every((policy) => isTransferable(policy, actsAsCreator));
 
         if (grant && isDelegable) {
             output.push(grant);

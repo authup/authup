@@ -6,7 +6,7 @@
  */
 
 /**
- * The identity type of a token without an owner. Neither `user` nor `client`,
+ * The identity type of a token not acting as its creator. Neither `user` nor `client`,
  * so an identity policy naming those never passes for it.
  */
 export const API_TOKEN_IDENTITY_TYPE = 'apiToken';

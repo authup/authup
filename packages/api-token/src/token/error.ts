@@ -7,7 +7,7 @@
 
 import { AuthupError, ErrorCode } from '@authup/errors';
 
-/** A value with the app's prefix that is no usable token: unknown, revoked, expired or of an inactive owner. */
+/** A value with the app's prefix that is no usable token: unknown, revoked, expired, damaged or of a creator it cannot act as. */
 export class ApiTokenError extends AuthupError {
     static invalid() : ApiTokenError {
         return new ApiTokenError({ code: ErrorCode.JWT_INVALID, message: 'The API token is not known.' });
@@ -17,7 +17,17 @@ export class ApiTokenError extends AuthupError {
         return new ApiTokenError({ code: ErrorCode.JWT_EXPIRED, message: 'The API token has expired.' });
     }
 
-    static inactive() : ApiTokenError {
-        return new ApiTokenError({ code: ErrorCode.JWT_INACTIVE, message: 'The owner of the API token is not active.' });
+    /** The storage lost or changed what the token acts as. */
+    static damaged() : ApiTokenError {
+        return new ApiTokenError({ code: ErrorCode.JWT_INVALID, message: 'The stored API token is incomplete.' });
+    }
+
+    static creatorInactive() : ApiTokenError {
+        return new ApiTokenError({ code: ErrorCode.JWT_INACTIVE, message: 'The creator of the API token is not active.' });
+    }
+
+    /** The app has no `resolveCreatorSnapshot`. */
+    static creatorUnsupported() : ApiTokenError {
+        return new ApiTokenError({ code: ErrorCode.JWT_INACTIVE, message: 'API tokens acting as their creator are not accepted here.' });
     }
 }
