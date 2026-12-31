@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { API_TOKEN_IDENTITY_TYPE } from '@authup/access';
 import { ValidationError } from '@authup/errors';
 import { createApiTokenActor } from './actor.ts';
 import { normalizeGrant } from './delegation.ts';
@@ -57,10 +58,14 @@ export async function createStaticApiTokens(
 
         // detached from the configuration, which may change later
         const grants = await Promise.all(input.map((grant) => normalizeGrant(grant)));
+        const id = buildId(name);
         const build = () => createApiTokenActor({
-            id: buildId(name),
-            name,
-            grants,
+            id, 
+            name, 
+            grants, 
+        }, {
+            type: API_TOKEN_IDENTITY_TYPE,
+            id,
             realmId,
             realmName,
         }, true);

@@ -70,15 +70,10 @@ describe('create', () => {
                 realmScope: 'own',
                 policies: [],
             }],
-            realmId: REALM_ID,
-            realmName: 'one',
+            isOwned: false,
             expiresAt: NOW + 1,
             createdAt: NOW,
-            createdBy: {
-                type: 'user',
-                id: USER.id,
-                name: 'Admin',
-            },
+            createdBy: { ...USER, name: 'Admin' },
         });
 
         const hash = createHash('sha256').update(value).digest('hex');
@@ -173,7 +168,6 @@ describe('verify', () => {
         const find = repository.findOneByHash.bind(repository);
 
         vi.spyOn(repository, 'findOneByHash').mockImplementation(async (hash) => ({
-            owner: null,
             expiresAt: null,
             lastUsedAt: null,
             ...await find(hash),
@@ -299,8 +293,7 @@ describe('the owner of a token', () => {
         const { token, value } = await create({ isOwned: true });
         const { signal } = new AbortController();
 
-        expect(token.owner).toEqual(USER);
-        expect(token).not.toHaveProperty('realmId');
+        expect(token).toMatchObject({ isOwned: true, createdBy: { ...USER, name: 'Admin' } });
         await service.verify(value, signal);
         await expect(service.verify(value, signal)).resolves.toMatchObject({ identity: USER });
         expect(isOwnerActive.mock.calls).toEqual([[USER, signal], [USER, signal]]);
@@ -362,6 +355,51 @@ describe('the owner of a token', () => {
         });
         await expect(service.verify(value, late.signal)).rejects.toThrow('late');
         expect(isOwnerActive).toHaveBeenCalledTimes(1);
+    });
+
+    it('is never lost: what a storage drops refuses the token', async () => {
+        const client = {
+            ...USER,
+            type: 'client',
+            clientId: USER.id,
+        };
+
+        for (const identity of [USER, client]) {
+            const isOwnerActive = vi.fn(() => true);
+            const {
+                service,
+                repository,
+                creator,
+                create,
+            } = await setup({ isOwnerActive });
+            const { value } = await create({ isOwned: true }, { ...creator, identity });
+            const [record] = await repository.findMany();
+            const { createdBy } = record!;
+            const read = vi.spyOn(repository, 'findOneByHash');
+
+            for (const change of [
+                { createdBy: null },
+                { createdBy: undefined },
+                { createdBy: {} },
+                { createdBy: 'anna' },
+                { createdBy: { ...createdBy, id: null } },
+                { createdBy: { ...createdBy, type: null } },
+                { createdBy: { ...createdBy, type: 'apiToken' } },
+                { isOwned: null },
+                { isOwned: undefined },
+                { isOwned: 1 },
+                { isOwned: 0 },
+                { isOwned: 'true' },
+                { isOwned: null, createdBy: null },
+                { isOwned: false, createdBy: null },
+            ]) {
+                read.mockResolvedValueOnce({ ...record!, ...change } as any);
+                await expect(service.verify(value), JSON.stringify(change)).rejects.toMatchObject({ code: 'inactive_token' });
+            }
+
+            expect(isOwnerActive).not.toHaveBeenCalled();
+            await expect(service.verify(value)).resolves.toMatchObject({ identity });
+        }
     });
 
     it('needs a decision of the app', async () => {

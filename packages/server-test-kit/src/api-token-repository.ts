@@ -27,6 +27,7 @@ function build(index: number, input: Partial<ApiTokenRecord> = {}) : ApiTokenRec
             realmScope: 'own',
             policies: [],
         }],
+        isOwned: false,
         createdAt: 1_700_000_000_000 + index,
         createdBy: { type: 'user', id: '0198f0a0-0000-7000-8000-00000000000a' },
         hash: `${index}`.repeat(64),
@@ -51,18 +52,15 @@ const FULL = build(1, {
             },
         ],
     }],
-    owner: {
-        type: 'user',
-        id: '0198f0a0-0000-7000-8000-00000000000a',
-        realmId: '0198f0a0-0000-7000-8000-00000000000b',
-        realmName: 'one',
-        clientId: null,
-    },
+    isOwned: true,
     expiresAt: 1_800_000_000_123,
     lastUsedAt: 1_700_000_000_456,
     createdBy: {
-        type: 'user',
+        type: 'client',
         id: '0198f0a0-0000-7000-8000-00000000000a',
+        realmId: '0198f0a0-0000-7000-8000-00000000000b',
+        realmName: 'one',
+        clientId: '0198f0a0-0000-7000-8000-00000000000a',
         name: 'Anna',
     },
 });
@@ -88,8 +86,7 @@ export function describeApiTokenRepositoryContract(
     describe(`${name} as a storage of API tokens`, () => {
         it('answers a record as it was inserted, an absent member absent or null', async () => {
             const repository = await create();
-            const realm = build(2, { realmId: '0198f0a0-0000-7000-8000-00000000000b', realmName: 'one' });
-            const records = [FULL, realm, build(3)];
+            const records = [FULL, build(2)];
 
             for (const record of records) {
                 await repository.insert(record);
@@ -98,6 +95,21 @@ export function describeApiTokenRepositoryContract(
             }
 
             assert.deepEqual((await repository.findMany()).map((record) => clean(record)), records);
+        });
+
+        it('answers isOwned as a boolean, never as 0 or 1', async () => {
+            const repository = await create();
+
+            await repository.insert(FULL);
+            await repository.insert(build(2));
+
+            const records = [
+                ...await repository.findMany(),
+                await repository.findOneById(FULL.id),
+                await repository.findOneByHash(FULL.hash),
+            ];
+
+            assert.deepEqual(records.map((record) => record!.isOwned), [true, false, true, true]);
         });
 
         it('answers undefined, or nothing, for what is not there', async () => {

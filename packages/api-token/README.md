@@ -111,7 +111,7 @@ For a request made with a token, pass the actor itself as the creator. A stored 
 
 ### Acting as the creator
 
-With `isOwned: true` the token acts as the user or client creating it, so a rule such as "only your own posts" matches. Its `owner` is always the creator and never changes. `actor.token` still names the token, for a log or an audit entry.
+With `isOwned: true` the token acts as the user or client creating it, so a rule such as "only your own posts" matches. Its owner is always `createdBy` and never changes. `actor.token` still names the token, for a log or an audit entry.
 
 ```typescript
 const tokens = new ApiTokenService({
@@ -129,7 +129,7 @@ const { token, value } = await tokens.create({
 
 - The package cannot know that Authup disabled the owner, so the app decides. `isOwnerActive` is asked on every verification and nothing is cached: anything but `true` refuses the token, a failure rejects with an `UpstreamError`. With `isOwnerActive: false` nobody is asked, and the token works until it expires or is revoked. Without either, no such token is created or accepted.
 - The owner adds no grant. **An app that lets a user do something by identity alone, without asking the evaluator, lets the token do it too.** Check `actor.token` there.
-- When a user is deleted, delete the tokens they own. Do not set `owner` to null: that makes a token of its own out of them.
+- A stored token without its creator's identity, or without a boolean `isOwned`, is refused. Store `createdBy` as data, not as a relation, and map 0 and 1 where your database has no booleans.
 
 ## What a token may do
 

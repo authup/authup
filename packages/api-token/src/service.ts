@@ -6,7 +6,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { PermissionError, PolicyIdentityDataValidator } from '@authup/access';
+import { API_TOKEN_IDENTITY_TYPE, PermissionError, PolicyIdentityDataValidator } from '@authup/access';
 import type { ActorIdentity, AuthorizationSnapshot, Grant } from '@authup/access';
 import { UpstreamError, ValidationError } from '@authup/errors';
 import { createUUIDv7 } from '@authup/kit';
@@ -37,26 +37,52 @@ function toToken({ hash: _hash, ...token }: ApiTokenRecord) : ApiToken {
     return compact(token);
 }
 
-/** The identity of a creator who may create the token, checked as the evaluator checks it. */
-async function resolveIdentity(creator: ApiTokenCreator, isOwned: boolean) : Promise<ActorIdentity> {
+function isLogin(identity: ActorIdentity) : boolean {
+    return identity.type === 'user' || identity.type === 'client';
+}
+
+/** By the rules of the evaluator, which denies everything to an identity they refuse. */
+async function parseIdentity(identity: ActorIdentity) : Promise<ActorIdentity> {
+    return await new PolicyIdentityDataValidator().run({ ...identity, grants: undefined }) as ActorIdentity;
+}
+
+/** The identity a stored token acts as. Never a guess: a lost creator or mark refuses the token. */
+async function resolveTokenIdentity({
+    id, 
+    isOwned, 
+    createdBy, 
+}: ApiToken) : Promise<ActorIdentity> {
+    const creator = await parseIdentity(createdBy).catch(() => undefined);
+
+    if (!creator || typeof isOwned !== 'boolean' || (isOwned && !isLogin(creator))) {
+        throw ApiTokenError.inactive();
+    }
+
+    return isOwned ? creator : {
+        type: API_TOKEN_IDENTITY_TYPE,
+        id,
+        realmId: creator.realmId,
+        realmName: creator.realmName,
+    };
+}
+
+/** The identity of a creator who may create the token. */
+async function resolveCreatorIdentity(creator: ApiTokenCreator, isOwned: boolean) : Promise<ActorIdentity> {
     const { token, identity } = creator;
 
     if (token === undefined) {
         throw new ValidationError('The creator of an API token must name the token it is signed in by, or null for a login.');
     }
 
-    const isLogin = identity.type === 'user' || identity.type === 'client';
-
-    if (token ? token.isStatic !== true : !isLogin) {
+    if (token ? token.isStatic !== true : !isLogin(identity)) {
         throw new ValidationError('An API token cannot create or offer API tokens. Sign in as a user or client.');
     }
 
-    if (isOwned && (token || !isLogin)) {
+    if (isOwned && token) {
         throw new ValidationError('Only a user or client can create an API token acting as them.');
     }
 
-    // the evaluator denies an identity these rules refuse, so it may pass on nothing
-    return await new PolicyIdentityDataValidator().run({ ...identity, grants: undefined }) as ActorIdentity;
+    return parseIdentity(identity);
 }
 
 /**
@@ -97,7 +123,7 @@ export class ApiTokenService {
         creator: ApiTokenCreator,
         { isOwned = false }: Pick<ApiTokenCreateInput, 'isOwned'> = {},
     ) : Promise<Grant[]> {
-        await resolveIdentity(creator, isOwned);
+        await resolveCreatorIdentity(creator, isOwned);
 
         return this.resolveGrants(creator.snapshot, isOwned);
     }
@@ -130,21 +156,17 @@ export class ApiTokenService {
             throw new ValidationError('An API token acting as its creator needs isOwnerActive: a function, or false to go without.');
         }
 
-        const identity = await resolveIdentity(creator, isOwned);
+        const identity = await resolveCreatorIdentity(creator, isOwned);
         const grants = await this.delegate(asked, creator.snapshot, isOwned);
         const value = `${this.prefix}${randomBytes(32).toBase64({ alphabet: 'base64url', omitPadding: true })}`;
         const record : ApiTokenRecord = compact({
             id: createUUIDv7(),
             name,
             grants,
-            ...(isOwned ? { owner: identity } : { realmId: identity.realmId, realmName: identity.realmName }),
+            isOwned: !!isOwned,
             expiresAt,
             createdAt,
-            createdBy: compact({
-                type: identity.type,
-                id: identity.id,
-                name: creator.token?.name ?? creator.name,
-            }),
+            createdBy: compact({ ...identity, name: creator.token?.name ?? creator.name }),
             hash: hashValue(value),
         });
 
@@ -181,11 +203,13 @@ export class ApiTokenService {
             throw ApiTokenError.expired();
         }
 
-        if (token.owner) {
-            await this.assertOwnerActive(token.owner, signal);
+        const identity = await resolveTokenIdentity(token);
+
+        if (token.isOwned) {
+            await this.assertOwnerActive(identity, signal);
         }
 
-        const actor = await createApiTokenActor(token, false);
+        const actor = await createApiTokenActor(token, identity, false);
 
         if (token.lastUsedAt === undefined || now - token.lastUsedAt >= LAST_USED_INTERVAL) {
             this.touch(token.id, now);
@@ -194,22 +218,17 @@ export class ApiTokenService {
         return actor;
     }
 
-    /** Takes no caller: whether they may see every token is the app's check. */
     async getMany() : Promise<ApiToken[]> {
         return (await this.repository.findMany()).map((record) => toToken(record));
     }
 
-    /** Takes no caller: whether they may see this token is the app's check. */
     async getOne(id: string) : Promise<ApiToken | undefined> {
         const record = await this.repository.findOneById(id);
 
         return record ? toToken(record) : undefined;
     }
 
-    /**
-     * Whether the token was there. Takes no caller: whether they may revoke this
-     * token is the app's check.
-     */
+    /** Whether the token was there. */
     async revoke(id: string) : Promise<boolean> {
         return this.repository.remove(id);
     }

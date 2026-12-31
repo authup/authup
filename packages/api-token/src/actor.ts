@@ -5,28 +5,22 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { API_TOKEN_IDENTITY_TYPE, createAuthorizationSnapshotEvaluator } from '@authup/access';
+import type { ActorIdentity } from '@authup/access';
+import { createAuthorizationSnapshotEvaluator } from '@authup/access';
 import { buildTokenSnapshot, normalizeGrant } from './delegation.ts';
 import type { ApiToken, ApiTokenActor } from './types.ts';
 
 /** Internal: it asks neither for the expiry nor for the owner, so only a verified token may come here. */
 export async function createApiTokenActor(
-    token: Omit<ApiToken, 'createdAt' | 'createdBy'>,
+    token: Pick<ApiToken, 'id' | 'name' | 'grants' | 'expiresAt'>,
+    identity: ActorIdentity,
     isStatic: boolean,
 ) : Promise<ApiTokenActor> {
     const {
-        id,
-        name,
-        expiresAt,
-        realmId,
-        realmName,
+        id, 
+        name, 
+        expiresAt, 
     } = token;
-    const identity = token.owner ?? {
-        type: API_TOKEN_IDENTITY_TYPE,
-        id,
-        realmId,
-        realmName,
-    };
     const grants = await Promise.all(token.grants.map((grant) => normalizeGrant(grant)));
     const snapshot = buildTokenSnapshot(grants);
 

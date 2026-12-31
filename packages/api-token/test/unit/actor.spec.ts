@@ -24,9 +24,12 @@ const TEAM_A = { type: 'attributes', query: { team: 'a' } };
 
 function build(grants: Grant[], realm: { realmId?: string, realmName?: string } = { realmId: REALM_ID, realmName: 'blog' }) {
     return createApiTokenActor({
+        id: SUBJECT_ID, 
+        name: 'ci', 
+        grants, 
+    }, {
+        type: 'apiToken',
         id: SUBJECT_ID,
-        name: 'ci',
-        grants,
         ...realm,
     }, false);
 }

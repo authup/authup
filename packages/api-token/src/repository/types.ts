@@ -8,6 +8,11 @@
 import type { ApiTokenRecord } from '../types.ts';
 
 /**
+ * A record is answered as it was inserted. `isOwned` is a boolean: a storage that
+ * keeps 0 and 1 maps them. `createdBy` is data, not a relation: nothing may null
+ * a part of it. A token without either is refused.
+ */
+/**
  * Where an app keeps its tokens. `describeApiTokenRepositoryContract` of
  * `@authup/server-test-kit` is the suite an implementation passes. An error a
  * read by hash raises must not carry the hash into a log.

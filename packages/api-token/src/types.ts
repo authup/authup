@@ -20,29 +20,20 @@ export type ApiToken = {
     name: string,
     grants: Grant[],
     /**
-     * The authup user or client the token acts as. It never adds a grant and
-     * never changes. Absent, the token is an identity of its own.
+     * Whether the token acts as its creator, an authup user or client. If not,
+     * it is an identity of its own, in the creator's realm.
      */
-    owner?: ActorIdentity,
-    /** The realm of a token without an owner: the one of its creator. */
-    realmId?: string,
-    realmName?: string,
+    isOwned: boolean,
+    /** The creator's identity, which never changes; `name` is for people. */
+    createdBy: ActorIdentity & { name?: string },
     /** The first instant the token is refused at. Absent, it never expires. */
     expiresAt?: number,
     /** When it was last used, about a minute behind at most. */
     lastUsedAt?: number,
     createdAt: number,
-    createdBy: {
-        type: string,
-        id: string,
-        name?: string
-    },
 };
 
-/**
- * An optional member a storage answers as null counts as absent. That holds for
- * `owner` too: a storage must delete the token of a deleted user, never null it.
- */
+/** An optional member a storage answers as null counts as absent. */
 export type ApiTokenRecord = ApiToken & {
     /** The SHA-256 of the token's value, in hex. */
     hash: string,
@@ -103,9 +94,12 @@ export type ApiTokenServiceOptions = {
     isOwnerActive?: ((owner: ActorIdentity, signal?: AbortSignal) => Promise<boolean> | boolean) | false,
 };
 
-export type StaticApiToken = Pick<ApiToken, 'grants' | 'realmId' | 'realmName'> & {
+export type StaticApiToken = {
     /** The secret, at least 16 characters. */
     value: string,
     /** Names the identity: two values with one name are one identity. */
     name: string,
+    grants: Grant[],
+    realmId?: string,
+    realmName?: string,
 };
