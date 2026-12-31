@@ -53,7 +53,7 @@
     "dependencies": {
         "@authup/core-kit": "^1.0.0-beta.83",
         "@authup/kit": "^1.0.0-beta.83",
-        "@validup/zod": "^3.0.1",
+        "@validup/zod": "^3.1.0",
         "confinity": "^3.2.0",
         "envix": "^2.1.0",
         "validup": "^3.1.0",
