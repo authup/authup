@@ -9,9 +9,15 @@ import { randomBytes } from 'node:crypto';
 import { PermissionError } from '@authup/access';
 import type { ActorIdentity, AuthorizationSnapshot, Grant } from '@authup/access';
 import { UpstreamError, ValidationError } from '@authup/errors';
-import { createUUIDv7 } from '@authup/kit';
+import { createUUIDv7, omitRecord } from '@authup/kit';
+import { defineQuery, mergeQueries } from '@rapiq/core';
+import type { IQuery, QueryBuildInput } from '@rapiq/core';
+import { defineEntityQuery } from 'repoly';
+import type { EntityRepositoryFindManyResult } from 'repoly';
 import { API_TOKEN_IDENTITY_TYPE, createApiTokenActor, parseIdentity } from '../actor/index.ts';
 import type { ApiTokenActor } from '../actor/index.ts';
+import { systemClock } from '../clock/index.ts';
+import type { IClock } from '../clock/index.ts';
 import {
     assertGrantLimits,
     assertNoForeignPattern,
@@ -28,6 +34,7 @@ import type {
     ApiTokenRecord,
     ApiTokenServiceOptions,
     IApiTokenRepository,
+    IApiTokenService,
 } from './types.ts';
 
 const NAME_MAX_LENGTH = 128;
@@ -38,19 +45,15 @@ function compact<T extends object>(input: T) : { [K in keyof T]: Exclude<T[K], n
     return Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null && value !== undefined)) as any;
 }
 
-function toToken({ hash: _hash, ...token }: ApiTokenRecord) : ApiToken {
-    return compact(token);
-}
-
 function isLogin(identity: ActorIdentity) : boolean {
     return identity.type === 'user' || identity.type === 'client';
 }
 
 /** The identity a stored token acts as. Never a guess: a lost creator or mark refuses the token. */
 async function resolveTokenIdentity({
-    id, 
-    isOwned, 
-    createdBy, 
+    id,
+    isOwned,
+    createdBy,
 }: ApiToken) : Promise<ActorIdentity> {
     const creator = await parseIdentity(createdBy).catch(() => undefined);
 
@@ -91,12 +94,12 @@ async function resolveCreatorIdentity(creator: ApiTokenCreator, isOwned: boolean
  * token is the app's own permission check, made before the call. That a token
  * gets nothing its creator lacks is decided here.
  */
-export class ApiTokenService {
+export class ApiTokenService implements IApiTokenService {
     protected repository: IApiTokenRepository;
 
     protected prefix: string;
 
-    protected now: () => number;
+    protected clock: IClock;
 
     protected undelegable: ReadonlySet<string>;
 
@@ -110,7 +113,7 @@ export class ApiTokenService {
 
         this.repository = options.repository;
         this.prefix = `${options.prefix}_`;
-        this.now = options.now ?? Date.now;
+        this.clock = options.clock ?? systemClock;
         this.undelegable = new Set(options.undelegable);
         this.isOwnerActive = options.isOwnerActive;
     }
@@ -142,7 +145,7 @@ export class ApiTokenService {
             isOwned = false,
         } = input;
         const name = typeof nameInput === 'string' ? nameInput.trim() : '';
-        const createdAt = this.now();
+        const createdAt = this.clock.now();
 
         if (name.length === 0 || name.length > NAME_MAX_LENGTH) {
             throw new ValidationError(`The name of an API token needs 1 to ${NAME_MAX_LENGTH} characters.`);
@@ -172,7 +175,10 @@ export class ApiTokenService {
 
         await this.repository.insert(record);
 
-        return { token: toToken(record), value };
+        return {
+            token: compact(omitRecord(record, ['hash'])),
+            value,
+        };
     }
 
     /**
@@ -195,10 +201,10 @@ export class ApiTokenService {
             throw ApiTokenError.invalid();
         }
 
-        const token = toToken(record);
+        const token = compact(omitRecord(record, ['hash']));
 
         // written so that an unreadable expiry refuses
-        if (token.expiresAt !== undefined && !(this.now() < token.expiresAt)) {
+        if (token.expiresAt !== undefined && !(this.clock.now() < token.expiresAt)) {
             throw ApiTokenError.expired();
         }
 
@@ -213,7 +219,7 @@ export class ApiTokenService {
         signal?.throwIfAborted();
 
         // not before the owner was asked, which may take long; two writes at once may still land in either order
-        const now = this.now();
+        const now = this.clock.now();
 
         if (token.lastUsedAt === undefined || now - token.lastUsedAt >= LAST_USED_INTERVAL) {
             this.touch(token.id, now);
@@ -222,19 +228,23 @@ export class ApiTokenService {
         return actor;
     }
 
-    /** Every token, expired ones included, the oldest first. */
-    async getMany() : Promise<ApiToken[]> {
-        const records = await this.repository.findManyBy({});
+    /** The tokens a query asks for, all without one, expired ones included. The oldest come first unless it sorts. */
+    async getMany(query?: IQuery | QueryBuildInput<ApiToken>) : Promise<EntityRepositoryFindManyResult<ApiToken>> {
+        const { data, meta } = await this.repository.findMany(mergeQueries(
+            defineEntityQuery(query),
+            defineQuery<ApiToken>({ sorts: 'createdAt' }),
+        ));
 
-        return records
-            .map((record) => toToken(record))
-            .toSorted((a, b) => a.createdAt - b.createdAt);
+        return {
+            meta,
+            data: data.map((record) => compact(omitRecord(record, ['hash']))),
+        };
     }
 
     async getOne(id: string) : Promise<ApiToken | undefined> {
         const record = await this.repository.findOneById(id);
 
-        return record ? toToken(record) : undefined;
+        return record ? compact(omitRecord(record, ['hash'])) : undefined;
     }
 
     /** Whether the token was there. */

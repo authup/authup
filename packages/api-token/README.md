@@ -150,6 +150,8 @@ A token gets a grant only where one of its creator's grants covers it:
 
 **Grants are fixed at creation.** A token keeps them until it expires or is revoked, whatever its creator holds later.
 
+`getMany` answers `{ data, meta }`, a page of tokens and the total. It takes a query of [rapiq](https://github.com/tada5hi/rapiq), such as `{ pagination: { limit: 20 }, sorts: '-createdAt' }`, and lists the oldest first unless that sorts.
+
 **`getMany`, `getOne` and `revoke` take no caller.** They answer and revoke any token, so your app decides who may, and whether a caller may create one at all. Name that permission in `undelegable` to keep it from every token.
 
 ## API
@@ -157,8 +159,10 @@ A token gets a grant only where one of its creator's grants covers it:
 | Export | Kind | Purpose |
 |---|---|---|
 | `ApiTokenService` | class | `create`, `verify`, `getMany`, `getOne`, `revoke`, `getDelegableGrants` |
+| `IApiTokenService` | interface | What `ApiTokenService` implements |
 | `createStaticApiTokens(tokens)` | function | Actors of tokens from a configuration, looked up by value |
 | `IApiTokenRepository` | interface | What the service uses of an `IEntityRepository<ApiTokenRecord>` of [repoly](https://github.com/tada5hi/repoly) |
+| `IClock` | interface | The source of time, passed as `clock`, for a test |
 | `ApiTokenError` | class | A refused value: `invalid_token`, `expired_token` or `inactive_token`, each a 401 |
 
 A value is `<prefix>_` and 32 random bytes. Only its SHA-256 is stored. `verify` answers the `ActorContext` of the request, or `undefined`, without a read, for a value without the prefix, so another authenticator can take it. Look up static tokens first if one of them starts with the prefix. `lastUsedAt` is written about once a minute and never delays a request.

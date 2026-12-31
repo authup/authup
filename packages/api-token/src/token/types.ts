@@ -6,8 +6,10 @@
  */
 
 import type { ActorIdentity, AuthorizationSnapshot, Grant } from '@authup/access';
-import type { IEntityRepository } from 'repoly';
-import type { ApiTokenReference } from '../actor/index.ts';
+import type { IQuery, QueryBuildInput } from '@rapiq/core';
+import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
+import type { ApiTokenActor, ApiTokenReference } from '../actor/index.ts';
+import type { IClock } from '../clock/index.ts';
 
 export type ApiToken = {
     /** A uuid v7. */
@@ -68,15 +70,15 @@ export type ApiTokenCreateInput = {
  */
 export interface IApiTokenRepository extends Pick<
     IEntityRepository<ApiTokenRecord>,
-    'findManyBy' | 'findOneBy' | 'findOneById' | 'insert' | 'updateById' | 'removeById'
+    'findMany' | 'findOneBy' | 'findOneById' | 'insert' | 'updateById' | 'removeById'
 > {}
 
 export type ApiTokenServiceOptions = {
     repository: IApiTokenRepository,
     /** What a value starts with, before an underscore: letters, digits and `-`. */
     prefix: string,
-    /** The clock, in epoch milliseconds. Defaults to `Date.now`. */
-    now?: () => number,
+    /** The source of time. Defaults to the system clock. */
+    clock?: IClock,
     /** The names of permissions no token may be given, whoever creates it. */
     undelegable?: string[],
     /**
@@ -88,3 +90,26 @@ export type ApiTokenServiceOptions = {
      */
     isOwnerActive?: ((owner: ActorIdentity, signal?: AbortSignal) => Promise<boolean> | boolean) | false,
 };
+
+export interface IApiTokenService {
+    getDelegableGrants(
+        creator: ApiTokenCreator,
+        { isOwned }: Pick<ApiTokenCreateInput, 'isOwned'>
+    ) : Promise<Grant[]>;
+
+    create(
+        input: ApiTokenCreateInput,
+        creator: ApiTokenCreator
+    ) : Promise<{ token: ApiToken, value: string }>;
+
+    verify(
+        value: string,
+        signal?: AbortSignal
+    ) : Promise<ApiTokenActor | undefined>;
+
+    getMany(query?: IQuery | QueryBuildInput<ApiToken>) : Promise<EntityRepositoryFindManyResult<ApiToken>>;
+
+    getOne(id: string) : Promise<ApiToken | undefined>;
+
+    revoke(id: string) : Promise<boolean>;
+}

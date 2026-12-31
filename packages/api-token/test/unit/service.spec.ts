@@ -6,13 +6,19 @@
  */
 
 import { createHash } from 'node:crypto';
+import { defineQuery } from '@rapiq/core';
 import {
     describe,
     expect,
     it,
     vi,
 } from 'vitest';
-import type { ApiTokenCreateInput, ApiTokenCreator, ApiTokenServiceOptions  } from '../../src/index.ts';
+import type {
+    ApiToken,
+    ApiTokenCreateInput,
+    ApiTokenCreator,
+    ApiTokenServiceOptions,
+} from '../../src/index.ts';
 import {
     ApiTokenError,
     ApiTokenService,
@@ -29,7 +35,7 @@ async function setup(options: Partial<ApiTokenServiceOptions> = {}) {
         repository,
         prefix: 'app',
         isOwnerActive: false,
-        now: () => clock.now,
+        clock: { now: () => clock.now },
         ...options,
     });
     const creator = { ...await createLogin({ grants: [{ name: 'post_update', realm_scope: 'any' }] }), name: 'Admin' };
@@ -65,7 +71,7 @@ describe('the repository', () => {
 
         const { token: first } = await create({ name: 'first' });
 
-        expect(await service.getMany()).toEqual([first, second]);
+        expect((await service.getMany()).data).toEqual([first, second]);
         expect(await service.getOne(first.id)).toEqual(first);
 
         const find = repository.findOneBy.bind(repository);
@@ -81,7 +87,47 @@ describe('the repository', () => {
 
         expect(await service.revoke(second.id)).toBe(false);
         expect(await service.getOne(second.id)).toBeUndefined();
-        expect(await service.getMany()).toEqual([first]);
+        expect((await service.getMany()).data).toEqual([first]);
+    });
+});
+
+describe('getMany', () => {
+    it('sorts before it pages, the oldest first unless asked otherwise', async () => {
+        const {
+            clock,
+            service,
+            create,
+        } = await setup();
+
+        for (const [index, name] of ['third', 'first', 'second'].entries()) {
+            clock.now = NOW + [2, 0, 1][index]!;
+            await create({ name });
+        }
+
+        const { data, meta } = await service.getMany({ pagination: { limit: 2 } });
+
+        expect(data.map((token) => token.name)).toEqual(['first', 'second']);
+        expect(meta.total).toBe(3);
+
+        const latest = await service.getMany(defineQuery<ApiToken>({ sorts: '-createdAt', pagination: { limit: 2 } }));
+
+        expect(latest.data.map((token) => token.name)).toEqual(['third', 'second']);
+    });
+
+    it('answers neither the hash nor a null', async () => {
+        const {
+            service,
+            repository,
+            create,
+        } = await setup();
+        const { token } = await create();
+        const record = { ...await repository.findOneById(token.id), expiresAt: null } as any;
+
+        vi.spyOn(repository, 'findMany').mockResolvedValue({ data: [record], meta: { total: 1 } });
+        vi.spyOn(repository, 'findOneById').mockResolvedValue(record);
+
+        expect((await service.getMany()).data).toStrictEqual([token]);
+        expect(await service.getOne(token.id)).toStrictEqual(token);
     });
 });
 
@@ -117,7 +163,7 @@ describe('create', () => {
 
         expect(await repository.findOneBy({ hash })).toEqual({ ...token, hash });
         expect(JSON.stringify(await repository.findManyBy({}))).not.toContain(value.slice(4));
-        expect(await service.getMany()).toEqual([token]);
+        expect((await service.getMany()).data).toEqual([token]);
         expect(await service.getOne(token.id)).toEqual(token);
     });
 
@@ -142,7 +188,7 @@ describe('create', () => {
         const { service, create } = await setup();
 
         await expect(create(input)).rejects.toThrow();
-        expect(await service.getMany()).toEqual([]);
+        expect((await service.getMany()).data).toEqual([]);
     });
 
     it('takes a name twice: two people may both have a laptop', async () => {
@@ -150,7 +196,7 @@ describe('create', () => {
 
         await create();
         await create();
-        expect(await service.getMany()).toHaveLength(2);
+        expect((await service.getMany()).data).toHaveLength(2);
     });
 
     it('reads its input once', async () => {
@@ -365,9 +411,9 @@ describe('the owner of a token', () => {
     it('ends with the request, whoever the token acts as', async () => {
         for (const isOwned of [false, true]) {
             const {
-                service, 
-                repository, 
-                create, 
+                service,
+                repository,
+                create,
             } = await setup({ isOwnerActive: false });
             const { token: { id }, value } = await create({ isOwned });
             const write = vi.spyOn(repository, 'updateById');
@@ -390,9 +436,9 @@ describe('the owner of a token', () => {
 
     it('leaves no rejection behind when the storage throws at once', async () => {
         const {
-            service, 
-            repository, 
-            create, 
+            service,
+            repository,
+            create,
         } = await setup();
         const { value } = await create();
         const controller = new AbortController();
@@ -419,9 +465,9 @@ describe('the owner of a token', () => {
 
     it('ends with the request while the storage hangs', async () => {
         const {
-            service, 
-            repository, 
-            create, 
+            service,
+            repository,
+            create,
         } = await setup();
         const { value } = await create();
         const read = vi.spyOn(repository, 'findOneBy').mockReturnValueOnce(new Promise(() => {}));
@@ -437,9 +483,9 @@ describe('the owner of a token', () => {
         const slow = Promise.withResolvers<boolean>();
         const isOwnerActive = vi.fn<() => Promise<boolean>>().mockReturnValueOnce(slow.promise).mockResolvedValue(true);
         const {
-            clock, 
-            service, 
-            create, 
+            clock,
+            service,
+            create,
         } = await setup({ isOwnerActive });
         const { token, value } = await create({ isOwned: true });
         const first = service.verify(value);

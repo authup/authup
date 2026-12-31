@@ -6,5 +6,6 @@
  */
 
 export type * from './actor/types.ts';
+export type * from './clock/types.ts';
 export * from './static/index.ts';
 export * from './token/index.ts';
