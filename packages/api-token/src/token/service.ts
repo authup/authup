@@ -10,17 +10,19 @@ import { PermissionError } from '@authup/access';
 import type { ActorIdentity, AuthorizationSnapshot, Grant } from '@authup/access';
 import { UpstreamError, ValidationError } from '@authup/errors';
 import { createUUIDv7 } from '@authup/kit';
-import { untilAborted } from './abort.ts';
-import { createApiTokenActor } from './actor.ts';
-import { API_TOKEN_IDENTITY_TYPE } from './constants.ts';
-import { isGrantCovered, normalizeGrant, resolveDelegableGrants } from './delegation.ts';
+import { API_TOKEN_IDENTITY_TYPE, createApiTokenActor, parseIdentity } from '../actor/index.ts';
+import type { ApiTokenActor } from '../actor/index.ts';
+import {
+    assertGrantLimits,
+    assertNoForeignPattern,
+    isGrantCovered,
+    normalizeGrant,
+    resolveDelegableGrants,
+} from '../grant/index.ts';
+import { hashValue, untilAborted } from '../utils/index.ts';
 import { ApiTokenError } from './error.ts';
-import { hashValue } from './hash.ts';
-import { parseIdentity } from './identity.ts';
-import { assertGrantLimits, assertNoForeignPattern } from './limits.ts';
 import type {
     ApiToken,
-    ApiTokenActor,
     ApiTokenCreateInput,
     ApiTokenCreator,
     ApiTokenRecord,

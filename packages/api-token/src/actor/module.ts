@@ -5,14 +5,14 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ActorIdentity } from '@authup/access';
+import type { ActorIdentity, Grant } from '@authup/access';
 import { createAuthorizationSnapshotEvaluator } from '@authup/access';
-import { buildTokenSnapshot, normalizeGrant } from './delegation.ts';
-import type { ApiToken, ApiTokenActor } from './types.ts';
+import { buildTokenSnapshot, normalizeGrant } from '../grant/index.ts';
+import type { ApiTokenActor, ApiTokenReference } from './types.ts';
 
 /** Internal: it asks neither for the expiry nor for the owner, so only a verified token may come here. */
 export async function createApiTokenActor(
-    token: Pick<ApiToken, 'id' | 'name' | 'grants' | 'expiresAt'>,
+    token: Omit<ApiTokenReference, 'isStatic'> & { grants: Grant[] },
     identity: ActorIdentity,
     isStatic: boolean,
 ) : Promise<ApiTokenActor> {

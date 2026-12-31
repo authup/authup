@@ -6,12 +6,11 @@
  */
 
 import { ValidationError } from '@authup/errors';
-import { createApiTokenActor } from './actor.ts';
-import { API_TOKEN_IDENTITY_TYPE } from './constants.ts';
-import { normalizeGrant } from './delegation.ts';
-import { hashValue } from './hash.ts';
-import { parseIdentity } from './identity.ts';
-import type { ApiTokenActor, StaticApiToken } from './types.ts';
+import { API_TOKEN_IDENTITY_TYPE, createApiTokenActor, parseIdentity } from '../actor/index.ts';
+import type { ApiTokenActor } from '../actor/index.ts';
+import { normalizeGrant } from '../grant/index.ts';
+import { hashValue } from '../utils/index.ts';
+import type { StaticApiToken } from './types.ts';
 
 const VALUE_MIN_LENGTH = 16;
 

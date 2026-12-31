@@ -5,13 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type {
-    ActorContext,
-    ActorIdentity,
-    AuthorizationSnapshot,
-    Grant,
-} from '@authup/access';
+import type { ActorIdentity, AuthorizationSnapshot, Grant } from '@authup/access';
 import type { IEntityRepository } from 'repoly';
+import type { ApiTokenReference } from '../actor/index.ts';
 
 export type ApiToken = {
     /** A uuid v7. */
@@ -38,16 +34,6 @@ export type ApiTokenRecord = ApiToken & {
     /** The SHA-256 of the token's value, in hex. */
     hash: string,
 };
-
-/** The credential a request was made with. No policy reads it. */
-export type ApiTokenReference = Pick<ApiToken, 'id' | 'name' | 'expiresAt'> & {
-    /** Whether the token is one of the app's configuration, not a stored one. */
-    isStatic: boolean,
-};
-
-export type ApiTokenActor = ActorContext &
-    Required<Pick<ActorContext, 'identity' | 'grants'>> &
-    { snapshot: AuthorizationSnapshot, token: ApiTokenReference };
 
 export type ApiTokenCreator = {
     identity: ActorIdentity,
@@ -101,14 +87,4 @@ export type ApiTokenServiceOptions = {
      * an owner is created or accepted.
      */
     isOwnerActive?: ((owner: ActorIdentity, signal?: AbortSignal) => Promise<boolean> | boolean) | false,
-};
-
-export type StaticApiToken = {
-    /** The secret, at least 16 characters. */
-    value: string,
-    /** Names the identity: two values with one name are one identity. */
-    name: string,
-    grants: Grant[],
-    realmId?: string,
-    realmName?: string,
 };

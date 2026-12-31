@@ -16,7 +16,7 @@ import {
 } from '@authup/access';
 import { defineQuery } from '@rapiq/core';
 import { describe, expect, it } from 'vitest';
-import { createApiTokenActor } from '../../src/actor.ts';
+import { createApiTokenActor } from '../../src/actor/index.ts';
 import { createStaticApiTokens } from '../../src/index.ts';
 import { REALM_ID, REALM_ID_OTHER, SUBJECT_ID } from '../utils/creator.ts';
 

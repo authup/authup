@@ -5,7 +5,6 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-export * from './error.ts';
-export * from './service.ts';
-export * from './static.ts';
-export * from './types.ts';
+export type * from './actor/types.ts';
+export * from './static/index.ts';
+export * from './token/index.ts';

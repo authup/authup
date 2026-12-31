@@ -516,7 +516,7 @@ Creating or updating a role/user/client permission junction:
 - No policy-content comparison is needed here (the actor only propagates its own policy),
   unlike the superset check.
 
-**API tokens of `@authup/api-token` delegate by their own rule** (stated in `packages/api-token/src/delegation.ts`), not by `isSuperset`: their evaluator has no catalog, so a grant must carry the restrictions of the definition layer too, and policies are compared only after `buildAuthorizationSnapshotGrant` dropped their ids, which the caller claims. A new built-in policy type is refused there until `isTransferable` says whether it reads who asks. The identity evaluator ignoring `invert` without `types`, and an undefined permission counting against a consensus, are part of the proof. A stored token never creates tokens.
+**API tokens of `@authup/api-token` delegate by their own rule** (stated in `packages/api-token/src/grant/delegation.ts`), not by `isSuperset`: their evaluator has no catalog, so a grant must carry the restrictions of the definition layer too, and policies are compared only after `buildAuthorizationSnapshotGrant` dropped their ids, which the caller claims. A new built-in policy type is refused there until `isTransferable` says whether it reads who asks. The identity evaluator ignoring `invert` without `types`, and an undefined permission counting against a consensus, are part of the proof. A stored token never creates tokens.
 
 ## Self-Edit Pattern (declarative field denylists)
 
