@@ -29,6 +29,7 @@ It follows hexagonal architecture principles, separating core business logic, ad
 | Name | Type | Description |
 |------|------|-------------|
 | [access](../packages/access) | Library | Permission and policy evaluation. Record helpers (`evaluateRecord`, `evaluateRecordOneOf`, `reachesRecord*`, `evaluateRecordUpdate`) take a required `realm` (`undefined` throws, `false` = no realm, #3871) plus optional `realmId` / `clientId` naming the definition's owner (absent = global, #3769); `hasUnboundedReach` reports an `any` grant with no narrowing policy. `createAuthorizationEvaluator` builds an evaluator from the `GET /authorization` catalog plus introspected grants, as `buildAuthorizationSnapshot` (storable) then `createAuthorizationSnapshotEvaluator` (#3817); `isGrant` guards a binding; `createAuthorizationCheckEvaluator` from `POST /authorization/check` verdicts. `projectAuthorizationPolicy` is the one wire projection of a policy tree, over an open validator registry (#3635). Hosts `ActorContext` and `AuthorizationCatalogCache` (server-kit re-exports). See topics/authorization.md and topics/realms.md -> *Realm reach*. |
+| [api-token](../packages/api-token) | Library | API tokens an app stores itself; unused by authup's server. Rule: `src/delegation.ts`. |
 | [client-web-admin](../packages/client-web-admin) | Library | The admin console for a host app's own shell: the registry `adminSections` (`pages` are a section's routes, `views` its record tabs), and `defineAdmin`, one definition holding routes, navigation and the plugin, which every url comes from. Router, guard and layouts are the host's. Renders on a server. |
 | [client-web-components](../packages/client-web-components) | Library | Every Vue component over `client-web-kit`: shells, the hosted-page forms (`components/workflows/`, one folder per flow), entity forms, pickers, lists, record views (junction, session, event) and entity views (`A<Entities>View` over the generic `AEntityCollectionView` / `AEntityTable`; a generic component cannot sit in `components: {}`, so their callers are `<script setup>`). Errors emit `failed`, no toast (#3976); links only via `provideRecordLinkResolver` (#3980). One entry, so every vuecs peer is required. Entity views share ONE store (`provideEntityCollectionViewStore`: the console's route query, else memory): a second route writer spreading `route.query` drops keys (#3939). |
 | [client-web-kit](../packages/client-web-kit) | Library | The headless web client: the pinia auth store, HTTP and socket injection, translator, permission checks, hydration. No component and no vuecs beyond `@vuecs/locale` / `@vuecs/design`; `client-web-nuxt` uses it alone. Store contract below. |
@@ -51,7 +52,7 @@ It follows hexagonal architecture principles, separating core business logic, ad
 | [server-config](../packages/server-config) | Library | **Every key of `authup.yml`, declared exactly once.** Rules below. |
 | [server-console-kit](../packages/server-console-kit) | Library | The page-serving mechanism every console service shares. Rules below. Apache-2.0 by the blanket `packages/` rule, accepted deliberately. |
 | [server-kit](../packages/server-kit) | Library | Crypto, shared server primitives (`ActorContext`, `AbstractEntityService`) and service abstractions. One folder per concern (`cache/`, `core/`, `crypto/`, `domain-event/`, `logger/`, `redis/`, `utils/`), each `module.ts` + `types.ts` + `index.ts`. `@authup/server-kit/core` is a light entry: it imports none of the redis, socket.io, native or winston tail (#3872). **No singletons**: no `useLogger` / service locator and no vault module; factories (`createLogger`, `createNoopLogger`, `createRedisClient`) passed down by constructor (DIP). `Logger` is a winston-shaped structural type. `DomainEventPublisher.publish` runs every handler even when one throws, then rejects with the first error; `safePublish` catches and logs, so an event-bus failure never fails the originating DB transaction. |
-| [server-test-kit](../packages/server-test-kit) | Library | Generic server-side test fakes (`FakePermissionEvaluator`, actor factories); the in-memory repository is `@repoly/memory`. devDependency-only. |
+| [server-test-kit](../packages/server-test-kit) | Library | Generic server-side test fakes (`FakePermissionEvaluator`, actor factories) and the api-token storage suite; the in-memory repository is `@repoly/memory`. devDependency-only. |
 
 ### client-web-kit store
 
@@ -142,6 +143,7 @@ Layer 1:
 
 Layer 2:
   access            → kit, errors
+  api-token         → access, errors, kit (+ validup)
   core-kit          → kit, errors, specs (+ repoly: attribute types and codec)
   server-kit        → access, core-kit, errors, kit, specs, core-realtime-kit
 
@@ -151,7 +153,7 @@ Layer 3:
                       re-exposed `declare module`; core-kit keys the identifier catalogs)
   server-adapter-kit → kit, errors, specs, core-http-kit (+ vouchly;
                       server-kit and jose devDep-only: adapters must not inherit server-kit's tail)
-  server-test-kit   → access, core-kit, kit, server-kit
+  server-test-kit   → access, api-token, core-kit, errors, kit, server-kit
 
 Layer 4:
   server-adapter-node      → server-adapter-kit

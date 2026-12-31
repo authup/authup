@@ -18,6 +18,7 @@ graph TD
     end
 
     subgraph Layer 2
+        api-token
         core-kit
     end
 
@@ -74,6 +75,9 @@ graph TD
     specs --> kit
 
     %% Layer 2
+    api-token --> access
+    api-token --> errors
+    api-token --> kit
     core-kit --> errors
     core-kit --> kit
     core-kit --> specs
@@ -101,7 +105,9 @@ graph TD
     server-adapter-kit --> server-kit
     server-adapter-kit --> specs
     server-test-kit --> access
+    server-test-kit --> api-token
     server-test-kit --> core-kit
+    server-test-kit --> errors
     server-test-kit --> kit
     server-test-kit --> server-kit
 

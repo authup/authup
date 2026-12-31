@@ -12,6 +12,10 @@ npm install @authup/server-test-kit --save-dev
 
 Peer requirements: `@authup/access`, `@authup/core-kit`, `@authup/kit`, `@authup/server-kit`.
 
+## API token storages
+
+`describeApiTokenRepositoryContract({ describe, it }, name, create)` is the suite an `IApiTokenRepository` of [`@authup/api-token`](/sdks/javascript/api-token/) passes.
+
 ## Entity repositories
 
 The in-memory repository for service-level tests is `MemoryEntityRepository` of `@repoly/memory`. It implements the whole `IEntityRepository<T>` contract of `repoly`, filters, sorts and pagination included.
