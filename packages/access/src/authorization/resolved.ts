@@ -17,7 +17,7 @@ import type {
 } from '../permission/evaluator/index.ts';
 import { PermissionEvaluator } from '../permission/evaluator/index.ts';
 import type { INarrowablePermissionEvaluator } from '../actor/index.ts';
-import { buildPermissionKey, isSameGrant } from '../permission/grant/index.ts';
+import { buildPermissionKey, isGrantEqual, isSameGrant } from '../permission/grant/index.ts';
 import type { BasePermission, Grant } from '../permission/grant/index.ts';
 import { PermissionMemoryProvider } from '../permission/provider/index.ts';
 import type { AnyPolicy, IdentityPolicyData } from '../policy/index.ts';
@@ -392,7 +392,9 @@ export function createResolvedAuthorizationEvaluator(
         narrowGrants(named: Grant[]) {
             return createResolvedAuthorizationEvaluator({
                 ...resolved,
-                grants: grants.filter((held) => named.some((grant) => isSameGrant(grant, held)) &&
+                // under the definition's permission, whose strategy is the one that decides
+                grants: grants.filter((held) => named.some((grant) => isGrantEqual(grant, held) &&
+                    isSameGrant({ ...grant, permission: held.permission }, held)) &&
                     !held.policies?.some((policy) => containsWithheldPolicy(policy as AuthorizationPolicy))),
             }, identity, { ...options, decisionPoints: [] });
         },

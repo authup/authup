@@ -10,6 +10,7 @@ import { createApiTokenActor } from './actor.ts';
 import { API_TOKEN_IDENTITY_TYPE } from './constants.ts';
 import { normalizeGrant } from './delegation.ts';
 import { hashValue } from './hash.ts';
+import { parseIdentity } from './identity.ts';
 import type { ApiTokenActor, StaticApiToken } from './types.ts';
 
 const VALUE_MIN_LENGTH = 16;
@@ -59,16 +60,19 @@ export async function createStaticApiTokens(
         // detached from the configuration, which may change later
         const grants = await Promise.all(input.map((grant) => normalizeGrant(grant)));
         const id = buildId(name);
-        const build = () => createApiTokenActor({
-            id, 
-            name, 
-            grants, 
-        }, {
+        const identity = await parseIdentity({
             type: API_TOKEN_IDENTITY_TYPE,
             id,
             realmId,
             realmName,
-        }, true);
+        }).catch((cause: unknown) => {
+            throw new ValidationError({ message: `The realm of the static API token ${name} is invalid.`, cause });
+        });
+        const build = () => createApiTokenActor({
+            id, 
+            name, 
+            grants, 
+        }, { ...identity }, true);
 
         await build();
         builders.set(hash, build);

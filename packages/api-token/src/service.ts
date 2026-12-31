@@ -6,7 +6,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { PermissionError, PolicyIdentityDataValidator } from '@authup/access';
+import { PermissionError } from '@authup/access';
 import type { ActorIdentity, AuthorizationSnapshot, Grant } from '@authup/access';
 import { UpstreamError, ValidationError } from '@authup/errors';
 import { createUUIDv7 } from '@authup/kit';
@@ -15,6 +15,7 @@ import { API_TOKEN_IDENTITY_TYPE } from './constants.ts';
 import { isGrantCovered, normalizeGrant, resolveDelegableGrants } from './delegation.ts';
 import { ApiTokenError } from './error.ts';
 import { hashValue } from './hash.ts';
+import { parseIdentity } from './identity.ts';
 import { assertGrantLimits, assertNoForeignPattern } from './limits.ts';
 import type {
     ApiToken,
@@ -40,11 +41,6 @@ function toToken({ hash: _hash, ...token }: ApiTokenRecord) : ApiToken {
 
 function isLogin(identity: ActorIdentity) : boolean {
     return identity.type === 'user' || identity.type === 'client';
-}
-
-/** By the rules of the evaluator, which denies everything to an identity they refuse. */
-async function parseIdentity(identity: ActorIdentity) : Promise<ActorIdentity> {
-    return await new PolicyIdentityDataValidator().run({ ...identity, grants: undefined }) as ActorIdentity;
 }
 
 /** The identity a stored token acts as. Never a guess: a lost creator or mark refuses the token. */
@@ -192,6 +188,8 @@ export class ApiTokenService {
 
         const record = await this.repository.findOneBy({ hash: hashValue(value) });
 
+        signal?.throwIfAborted();
+
         if (!record) {
             throw ApiTokenError.invalid();
         }
@@ -211,6 +209,8 @@ export class ApiTokenService {
         }
 
         const actor = await createApiTokenActor(token, identity, false);
+
+        signal?.throwIfAborted();
 
         if (token.lastUsedAt === undefined || now - token.lastUsedAt >= LAST_USED_INTERVAL) {
             this.touch(token.id, now);

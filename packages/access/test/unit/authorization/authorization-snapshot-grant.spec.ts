@@ -94,6 +94,41 @@ describe('a snapshot evaluator', () => {
         expect(await reachesRecord(evaluator.narrowGrants([{ permission, realmScope: 'any' }]), check)).toBe(false);
     });
 
+    it('keeps a grant named as the snapshot holds it, whatever strategy it carries', async () => {
+        const policies = [TEAM_A, { type: 'attributes', query: { team: 'b' } }];
+
+        for (const decisionStrategy of ['unanimous', undefined] as const) {
+            const grant : Grant = {
+                permission: { ...permission, decisionStrategy },
+                realmScope: 'any',
+                policies,
+            };
+            const holder = await createAuthorizationSnapshotEvaluator({
+                snapshot: {
+                    definitions: [{
+                        permission: { ...permission, decisionStrategy: 'affirmative' },
+                        policies: [{ type: 'permissionBinding' }],
+                    }],
+                    grants: [grant],
+                },
+                identity: {
+                    type: 'user', 
+                    id: REALM_ID, 
+                    realmId: REALM_ID, 
+                },
+            });
+
+            expect(await reachesRecord(holder, check)).toBe(true);
+            expect(await reachesRecord(holder.narrowGrants([grant]), check)).toBe(true);
+            // still not one with fewer policies or of another namespace
+            expect(await reachesRecord(holder.narrowGrants([{ ...grant, policies: [TEAM_A] }]), check)).toBe(false);
+            expect(await reachesRecord(holder.narrowGrants([{
+                ...grant,
+                permission: { ...grant.permission, realmId: REALM_ID },
+            }]), check)).toBe(false);
+        }
+    });
+
     it('keeps no withheld grant and asks nobody else when narrowed', async () => {
         const withheld : Grant = {
             permission,

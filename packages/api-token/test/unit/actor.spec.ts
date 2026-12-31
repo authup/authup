@@ -243,8 +243,21 @@ describe('createStaticApiTokens', () => {
         configured.length = 0;
         (await first.grants()).length = 0;
         first.snapshot.grants!.length = 0;
+        first.identity.id = 'changed';
 
+        expect((await verify(value))!.identity.id).not.toBe('changed');
         expect(await (await verify(value))!.grants()).toHaveLength(1);
+    });
+
+    it('refuses a realm no check could ever read', async () => {
+        for (const realm of [{ realmId: 'blog' }, { realmName: 'ab' }]) {
+            await expect(createStaticApiTokens([{
+                value,
+                name: 'ci',
+                grants,
+                ...realm,
+            }]), JSON.stringify(realm)).rejects.toThrow('realm of the static API token ci');
+        }
     });
 
     it('takes no owner from the configuration', async () => {

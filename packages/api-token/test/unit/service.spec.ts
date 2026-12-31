@@ -362,6 +362,32 @@ describe('the owner of a token', () => {
         }
     });
 
+    it('ends with the request, whoever the token acts as', async () => {
+        for (const isOwned of [false, true]) {
+            const {
+                service, 
+                repository, 
+                create, 
+            } = await setup({ isOwnerActive: false });
+            const { token: { id }, value } = await create({ isOwned });
+            const write = vi.spyOn(repository, 'updateById');
+            const read = vi.spyOn(repository, 'findOneBy');
+
+            for (const answer of [() => repository.findOneById(id), async () => null]) {
+                const controller = new AbortController();
+
+                read.mockImplementationOnce(async () => {
+                    controller.abort(new Error('gone'));
+
+                    return answer();
+                });
+                await expect(service.verify(value, controller.signal)).rejects.toThrow('gone');
+            }
+
+            expect(write).not.toHaveBeenCalled();
+        }
+    });
+
     it('is not waited for once the request is gone', async () => {
         const isOwnerActive = vi.fn(() => new Promise<boolean>(() => {}));
         const {
