@@ -388,6 +388,35 @@ describe('the owner of a token', () => {
         }
     });
 
+    it('leaves no rejection behind when the storage throws at once', async () => {
+        const {
+            service, 
+            repository, 
+            create, 
+        } = await setup();
+        const { value } = await create();
+        const controller = new AbortController();
+        const unhandled = vi.fn();
+
+        vi.spyOn(repository, 'findOneBy').mockImplementationOnce(() => {
+            controller.abort(new Error('gone'));
+
+            throw new Error('closed');
+        });
+        process.on('unhandledRejection', unhandled);
+
+        try {
+            await expect(service.verify(value, controller.signal)).rejects.toThrow('gone');
+            await new Promise((resolve) => {
+                setImmediate(resolve);
+            });
+        } finally {
+            process.off('unhandledRejection', unhandled);
+        }
+
+        expect(unhandled).not.toHaveBeenCalled();
+    });
+
     it('ends with the request while the storage hangs', async () => {
         const {
             service, 
@@ -404,7 +433,7 @@ describe('the owner of a token', () => {
         await expect(pending).rejects.toThrow('gone');
     });
 
-    it('never moves the last use back when a check of the owner takes long', async () => {
+    it('takes the last use after the owner was asked, which may take long', async () => {
         const slow = Promise.withResolvers<boolean>();
         const isOwnerActive = vi.fn<() => Promise<boolean>>().mockReturnValueOnce(slow.promise).mockResolvedValue(true);
         const {

@@ -15,7 +15,7 @@ export async function untilAborted<T>(work: () => Promise<T>, signal?: AbortSign
     signal?.addEventListener('abort', abort, { once: true });
 
     try {
-        return await Promise.race([work(), aborted.promise]);
+        return await Promise.race([Promise.try(work), aborted.promise]);
     } finally {
         signal?.removeEventListener('abort', abort);
         // an answer that came with the abort is not one

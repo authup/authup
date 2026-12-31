@@ -210,7 +210,7 @@ export class ApiTokenService {
 
         signal?.throwIfAborted();
 
-        // now and not before the owner was asked, so that it never goes back
+        // not before the owner was asked, which may take long; two writes at once may still land in either order
         const now = this.now();
 
         if (token.lastUsedAt === undefined || now - token.lastUsedAt >= LAST_USED_INTERVAL) {
