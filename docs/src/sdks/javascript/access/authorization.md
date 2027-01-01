@@ -274,6 +274,27 @@ identity. What the definition answers follows from that node and the other
 policies it is combined with. A list derived from the
 catalog must go through `buildAuthorizationSnapshot`, which keeps both layers.
 
+## Pass grants on to a token
+
+A token that acts as its holder must never pass a check the holder fails.
+Three functions decide which grants may be passed on:
+
+```typescript
+import { isGrantCovered, normalizeGrant, resolveDelegableGrants } from '@authup/access';
+
+// the widest grants the holder may pass on
+const held = await resolveDelegableGrants(snapshot.definitions, snapshot.grants ?? []);
+
+const asked = await normalizeGrant({ permission: { name: 'post_update' }, policies: [{ type: 'attributes', query: { team: 'news' } }] });
+const isAllowed = held.some((grant) => isGrantCovered(grant, asked));
+```
+
+A grant is covered by ONE grant of the holder: the same permission, no further
+reach, and every restriction of that grant and of the permission's definition.
+It may add more. A grant whose permission has no definition or several, or
+with a policy type the function does not know, is not passed on.
+`normalizeGrant` throws a `ValidupError` for what is no grant.
+
 ## Catalog and grant contract
 
 The catalog (`GET /authorization`):

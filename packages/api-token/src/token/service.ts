@@ -6,7 +6,12 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { PermissionError } from '@authup/access';
+import {
+    PermissionError,
+    isGrantCovered,
+    normalizeGrant,
+    resolveDelegableGrants,
+} from '@authup/access';
 import type { ActorIdentity, Grant } from '@authup/access';
 import { UpstreamError, ValidationError } from '@authup/errors';
 import { createUUIDv7, omitRecord } from '@authup/kit';
@@ -22,13 +27,7 @@ import { defineEntityQuery } from 'repoly';
 import type { EntityRepositoryFindManyResult } from 'repoly';
 import { systemClock } from '../clock/index.ts';
 import type { IClock } from '../clock/index.ts';
-import {
-    assertGrantLimits,
-    assertNoForeignPattern,
-    isGrantCovered,
-    normalizeGrant,
-    resolveDelegableGrants,
-} from '../grant/index.ts';
+import { assertGrantLimits, assertNoForeignPattern } from '../grant/index.ts';
 import { compact, hashValue, untilAborted } from '../utils/index.ts';
 import { ApiTokenError } from './error.ts';
 import { isLogin, parseIdentity, readOwner } from './identity.ts';
@@ -320,7 +319,7 @@ export class ApiTokenService implements IApiTokenService {
             throw new UpstreamError({ message: 'The definitions of the permissions could not be loaded.', cause });
         }
 
-        return resolveDelegableGrants({ definitions, grants });
+        return resolveDelegableGrants(definitions, grants);
     }
 
     /** Those of the grants the owner could still pass on. */

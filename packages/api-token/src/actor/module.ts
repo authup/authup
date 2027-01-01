@@ -5,8 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { createAuthorizationSnapshotEvaluator } from '@authup/access';
-import { buildTokenSnapshot, normalizeGrant } from '../grant/index.ts';
+import { createAuthorizationSnapshotEvaluator, normalizeGrant } from '@authup/access';
+import { buildTokenSnapshot } from '../grant/index.ts';
 import { readOwner } from '../token/identity.ts';
 import type { ApiToken } from '../token/index.ts';
 import { API_TOKEN_IDENTITY_TYPE } from './constants.ts';

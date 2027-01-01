@@ -5,29 +5,30 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { DecisionStrategy, pickRecord } from '@authup/kit';
+import { isValidupError } from 'validup';
 import {
-    BuiltInPolicyType,
     aggregateGrants,
-    buildAuthorizationSnapshotGrant,
     buildPermissionKey,
     grantDominates,
     isGrantEqual,
-} from '@authup/access';
-import type { AnyPolicy, AuthorizationSnapshot, Grant } from '@authup/access';
-import { DecisionStrategy } from '@authup/kit';
-import { isValidupError } from 'validup';
+} from '../permission/grant/index.ts';
+import type { Grant } from '../permission/grant/index.ts';
+import { BuiltInPolicyType } from '../policy/index.ts';
+import type { AnyPolicy } from '../policy/index.ts';
+import { buildAuthorizationSnapshotGrant } from './snapshot/grant.ts';
 
 /**
- * An owner may pass on a grant only where the token provably never passes a
- * check the owner would fail:
+ * A holder may pass on a grant to a token acting as them only where the token
+ * provably never passes a check the holder would fail:
  *
  * - The token's grant names the same permission, reaches no further and carries
- *   every restriction of ONE of the owner's grants. It may add more.
+ *   every restriction of ONE of the holder's grants. It may add more.
  * - The restrictions of a grant are its own policies and those of the
  *   permission's definition, except the two every holder of the grant passes:
  *   the check that a grant is held and an identity check naming no type.
  * - A restriction that reads who asks (an identity type, a client, a realm)
- *   decides the same for both, since the token acts as its owner.
+ *   decides the same for both, since the token acts as its holder.
  *
  * Restrictions are compared by configuration alone, after `buildAuthorizationSnapshotGrant` left
  * out ids and names: both are the caller's claim.
@@ -60,7 +61,7 @@ function isPassedByEveryHolder(policy: AnyPolicy) : boolean {
         (policy.type === BuiltInPolicyType.PERMISSION_BINDING && !policy.invert);
 }
 
-/** Whether the policy decides the same for a token as for its owner. */
+/** Whether the policy decides the same for a token as for its holder. */
 function isTransferable(policy: AnyPolicy) : boolean {
     switch (policy.type) {
         case BuiltInPolicyType.ATTRIBUTES:
@@ -89,18 +90,13 @@ function isTransferable(policy: AnyPolicy) : boolean {
  */
 export async function normalizeGrant(input: Grant) : Promise<Grant> {
     const grant = await buildAuthorizationSnapshotGrant(input);
-    const {
-        name,
-        realmId,
-        clientId,
-    } = grant.permission;
 
     return {
-        permission: {
-            name,
-            realmId,
-            clientId,
-        },
+        permission: pickRecord(grant.permission, [
+            'name',
+            'realmId',
+            'clientId',
+        ]),
         realmScope: grant.realmScope,
         policies: readRestrictions(grant),
     };
@@ -124,14 +120,18 @@ async function resolveOne(grant: Grant, definition: Grant) : Promise<Grant | und
     }
 }
 
-/** The widest grants the holder of the snapshot may pass on to the token. */
-export async function resolveDelegableGrants(snapshot: AuthorizationSnapshot) : Promise<Grant[]> {
+/**
+ * The widest grants the holder of `grants` may pass on, given the definitions
+ * of the permissions. A grant whose permission has no definition or several,
+ * or whose policies do not project, is left out.
+ */
+export async function resolveDelegableGrants(definitions: Grant[], grants: Grant[]) : Promise<Grant[]> {
     // by the evaluator's key: to it, two spellings can be one permission
-    const definitions = Map.groupBy(snapshot.definitions, (entry) => buildPermissionKey(entry.permission));
+    const byKey = Map.groupBy(definitions, (entry) => buildPermissionKey(entry.permission));
     const output : Grant[] = [];
 
-    for (const entry of snapshot.grants ?? []) {
-        const [definition, ...others] = definitions.get(buildPermissionKey(entry.permission)) ?? [];
+    for (const entry of grants) {
+        const [definition, ...others] = byKey.get(buildPermissionKey(entry.permission)) ?? [];
 
         if (!definition || others.length > 0) {
             continue;
@@ -155,15 +155,4 @@ export function isGrantCovered(parent: Grant, child: Grant) : boolean {
 
     return isGrantEqual(parent, child) &&
         terms(parent).every((held) => terms(child).some((asked) => grantDominates(held, asked)));
-}
-
-/** The snapshot of a token: each permission it names demands one of its grants. */
-export function buildTokenSnapshot(grants: Grant[]) : AuthorizationSnapshot {
-    return {
-        definitions: aggregateGrants(grants).map(({ permission }) => ({
-            permission,
-            policies: [{ type: BuiltInPolicyType.PERMISSION_BINDING }],
-        })),
-        grants,
-    };
 }
