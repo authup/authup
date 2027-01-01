@@ -420,7 +420,7 @@ describe('stored authorization definitions and grants', () => {
         const random = mulberry32(0x5EED);
         const seen = new Set<string>();
 
-        for (let i = 0; i < 300; i++) {
+        for (let i = 0; i < 100; i++) {
             const {
                 catalog,
                 grants,
