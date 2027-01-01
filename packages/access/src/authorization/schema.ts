@@ -181,13 +181,17 @@ export async function parseAuthorizationHolder(
 }
 
 /**
- * Validate the whole input `createAuthorizationEvaluator` takes.
+ * Validate the whole input `createAuthorizationEvaluator` takes. Both halves
+ * are detached before anything is awaited, so what is evaluated is the input
+ * as it was handed over.
  */
 export async function parseAuthorizationEvaluatorInput(
     input: AuthorizationEvaluatorInput,
 ) : Promise<AuthorizationEvaluatorInputParsed> {
-    const holder = await parseAuthorizationHolder(input);
-    const catalog = await parseAuthorizationCatalog(input.catalog);
+    const [holder, catalog] = await Promise.all([
+        parseAuthorizationHolder(input),
+        parseAuthorizationCatalog(input.catalog),
+    ]);
 
     return { catalog, ...holder };
 }
@@ -199,10 +203,10 @@ export async function parseAuthorizationEvaluatorInput(
 export async function parseAuthorizationGrantsInput(
     input: AuthorizationGrantsInput,
 ) : Promise<AuthorizationGrantsInputParsed> {
+    // detached before anything is awaited, like the catalog
+    const holder = structuredClone({ grants: input.grants }) as Record<string, any>;
     const catalog = await parseAuthorizationCatalog(input.catalog);
-    const { grants } = await holderValidator.run(
-        structuredClone({ grants: input.grants }) as Record<string, any>,
-    ) as { grants?: AuthorizationGrant[] };
+    const { grants } = await holderValidator.run(holder) as { grants?: AuthorizationGrant[] };
 
     return { catalog, grants: grants ?? [] };
 }

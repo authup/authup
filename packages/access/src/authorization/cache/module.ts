@@ -7,8 +7,9 @@
 
 import type { INarrowablePermissionEvaluator } from '../../actor/index.ts';
 import { isAuthorizationCatalogStaleError } from '../error/index.ts';
-import { createAuthorizationEvaluatorOver, resolveAuthorizationCatalog } from '../resolved.ts';
+import { createAuthorizationEvaluatorOver, resolveAuthorizationDefinitions } from '../resolved.ts';
 import type { ResolvedAuthorizationCatalog } from '../resolved.ts';
+import { parseAuthorizationCatalog, parseAuthorizationHolder } from '../schema.ts';
 import type { AuthorizationEvaluatorInput, AuthorizationEvaluatorOptions } from '../types.ts';
 import type { AuthorizationCatalogCacheOptions, IAuthorizationCatalogCache } from './types.ts';
 
@@ -110,10 +111,12 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
         }));
     }
 
-    createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<INarrowablePermissionEvaluator> {
+    async createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<INarrowablePermissionEvaluator> {
+        const holder = await parseAuthorizationHolder(input);
+
         return this.withRead(async (read, absent) => createAuthorizationEvaluatorOver(
             await this.resolve(read),
-            input,
+            holder,
             { ...this.options.evaluator, catalogAbsent: absent },
         ));
     }
@@ -164,7 +167,12 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
         let resolved = this.resolved.get(read);
 
         if (!resolved) {
-            resolved = read.then((catalog) => resolveAuthorizationCatalog(catalog, this.options.evaluator?.validators));
+            resolved = read.then(async (input) => {
+                const catalog = await parseAuthorizationCatalog(input);
+                const definitions = await resolveAuthorizationDefinitions(catalog, this.options.evaluator?.validators);
+
+                return { catalog, definitions };
+            });
             this.resolved.set(read, resolved);
         }
 

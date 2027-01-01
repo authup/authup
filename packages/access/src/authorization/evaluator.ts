@@ -6,8 +6,8 @@
  */
 
 import type { INarrowablePermissionEvaluator } from '../actor/index.ts';
-import { createAuthorizationEvaluatorOver, resolveAuthorizationCatalog } from './resolved.ts';
-import { parseAuthorizationHolder } from './schema.ts';
+import { createAuthorizationEvaluatorOver, resolveAuthorizationDefinitions } from './resolved.ts';
+import { parseAuthorizationEvaluatorInput } from './schema.ts';
 import type { AuthorizationEvaluatorInput, AuthorizationEvaluatorOptions } from './types.ts';
 
 /**
@@ -68,10 +68,8 @@ export async function createAuthorizationEvaluator(
     input: AuthorizationEvaluatorInput,
     options: AuthorizationEvaluatorOptions = {},
 ) : Promise<INarrowablePermissionEvaluator> {
-    // the identity rule first: it needs no catalog to be refused
-    await parseAuthorizationHolder(input);
+    const { catalog, ...holder } = await parseAuthorizationEvaluatorInput(input);
+    const definitions = await resolveAuthorizationDefinitions(catalog, options.validators);
 
-    const resolved = await resolveAuthorizationCatalog(input.catalog, options.validators);
-
-    return createAuthorizationEvaluatorOver(resolved, input, options);
+    return createAuthorizationEvaluatorOver({ catalog, definitions }, holder, options);
 }

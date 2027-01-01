@@ -230,7 +230,9 @@ rules above (a stale grant throws, a definition carried with `policies: null`
 is left out and denies, a duplicate permission namespace is refused), so the
 same catalog, grants and identity answer the same way through a factory as
 through `createAuthorizationEvaluator` (for a custom policy type, within the
-limits below).
+limits below). One case differs: a definition left out is unknown to the
+factory, so it denies and is not asked of `decisionPoints`, which
+`createAuthorizationEvaluator` does for a definition it cannot project.
 
 `factory.create()` without an identity is the anonymous caller. An identity
 without `grants` holds none.

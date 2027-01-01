@@ -34,10 +34,9 @@ import { normalizeRealmScope } from '../realm-scope/index.ts';
 import type { RealmScope } from '../realm-scope/index.ts';
 import { AuthorizationCatalogStaleError } from './error/index.ts';
 import { containsWithheldPolicy, projectAuthorizationPolicy, projectAuthorizationPolicyPartially } from './policy.ts';
-import { parseAuthorizationCatalog, parseAuthorizationHolder } from './schema.ts';
+import type { AuthorizationHolderParsed } from './schema.ts';
 import type {
     AuthorizationCatalog,
-    AuthorizationEvaluatorInput,
     AuthorizationEvaluatorOptions,
     AuthorizationGrant,
     AuthorizationPolicy,
@@ -314,24 +313,15 @@ export type ResolvedAuthorizationCatalog = {
     definitions: ResolvedAuthorizationDefinitions,
 };
 
-export async function resolveAuthorizationCatalog(
-    input: unknown,
-    validators: AuthorizationEvaluatorOptions['validators'],
-) : Promise<ResolvedAuthorizationCatalog> {
-    const catalog = await parseAuthorizationCatalog(input);
-
-    return { catalog, definitions: await resolveAuthorizationDefinitions(catalog, validators) };
-}
-
 /**
- * The evaluator of an identity and its grants over a resolved catalog.
+ * The evaluator of a validated identity and its grants over a resolved catalog.
  */
 export async function createAuthorizationEvaluatorOver(
     resolved: ResolvedAuthorizationCatalog,
-    input: Omit<AuthorizationEvaluatorInput, 'catalog'>,
+    holder: AuthorizationHolderParsed,
     options: AuthorizationEvaluatorOptions,
 ) : Promise<INarrowablePermissionEvaluator> {
-    const { grants, identity } = await parseAuthorizationHolder(input);
+    const { grants, identity } = holder;
 
     return createResolvedAuthorizationEvaluator({
         definitions: resolved.definitions.definitions,

@@ -752,6 +752,25 @@ describe('stored authorization definitions and grants', () => {
         expect(received).toHaveLength(0);
     });
 
+    it('decides by the input as it was handed over, whatever the caller changes meanwhile', async () => {
+        const catalog = structuredClone(parityCatalog);
+        const grants = structuredClone(parityGrants);
+        const expected = await buildAuthorizationGrants({ catalog: parityCatalog, grants: parityGrants });
+
+        const direct = createAuthorizationEvaluator({
+            catalog,
+            grants,
+            identity,
+        });
+        const built = buildAuthorizationGrants({ catalog, grants });
+
+        grants.length = 0;
+        catalog.permissions.length = 0;
+
+        expect(await built).toEqual(expected);
+        expect(await allowed(await direct, { name: 'event_read', data: resource(realmB, true) })).toBe(true);
+    });
+
     it('shares no object with the catalog it was built from', async () => {
         const catalog = structuredClone(parityCatalog);
         const built = {
