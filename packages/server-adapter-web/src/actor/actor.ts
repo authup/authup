@@ -8,7 +8,7 @@
 import type {
     ActorContext,
     ActorIdentity,
-    AuthorizationCatalogView,
+    AuthorizationEvaluatorOptions,
     AuthorizationGrant,
     Grant,
     IAuthorizationCatalogCache,
@@ -21,7 +21,9 @@ import type {
 import {
     AUTHORIZATION_POLICY_WITHHELD_TYPE,
     PermissionError,
+    buildAuthorizationGrants,
     buildPermissionKey,
+    createAuthorizationEvaluator,
     isSameGrant,
 } from '@authup/access';
 import { toUpstreamError } from '@authup/server-adapter-kit';
@@ -29,9 +31,14 @@ import type { BuildActorOptions } from './types.ts';
 
 type GrantPair = { grant: AuthorizationGrant, binding: Grant };
 
-type Snapshot = { view: AuthorizationCatalogView, pairs: GrantPair[] };
-type SnapshotSource = () => Promise<Snapshot>;
-type GrantsSource = (snapshot: Snapshot) => AuthorizationGrant[];
+/** One catalog read with the options of its cache, and the actor's grants resolved over it. */
+type CatalogRead = {
+    catalog: unknown,
+    options: AuthorizationEvaluatorOptions,
+    pairs: GrantPair[]
+};
+type CatalogReadSource = () => Promise<CatalogRead>;
+type GrantsSource = (read: CatalogRead) => AuthorizationGrant[];
 
 function namesOf(ctx: { name: string | string[] }) : string {
     return Array.isArray(ctx.name) ? ctx.name.join(', ') : ctx.name;
@@ -46,19 +53,23 @@ function buildGrantKey(grant: AuthorizationGrant) : string {
 }
 
 /**
- * The binding of each wire grant over one pinned catalog, in one pass. The
- * snapshot keeps the input order and only removes grants, so each binding
+ * The binding of each wire grant over one catalog read, in one pass. The
+ * built list keeps the input order and only removes grants, so each binding
  * belongs to the next grant with its permission key and realm scope. This
  * holds because access drops grants per definition (every grant of a
  * permission key), never a single grant: an unstorable grant tree is kept as
  * a withheld node.
  */
-async function resolvePairs(view: AuthorizationCatalogView, grants: AuthorizationGrant[]) : Promise<GrantPair[]> {
+async function resolvePairs(
+    catalog: unknown,
+    options: AuthorizationEvaluatorOptions,
+    grants: AuthorizationGrant[],
+) : Promise<GrantPair[]> {
     if (grants.length === 0) {
         return [];
     }
 
-    const resolved = (await view.buildSnapshot(grants)).grants ?? [];
+    const resolved = await buildAuthorizationGrants({ catalog, grants }, options);
     const pairs : GrantPair[] = [];
     let next = 0;
 
@@ -99,18 +110,18 @@ function isAmbiguous(matches: GrantPair[]) : boolean {
 /**
  * A failed catalog read is the upstream's failure, whatever status or message
  * it carries: mapped like the token verifier maps its own requests. An error
- * building the snapshot is none, and a stale catalog must reach the cache.
+ * resolving the grants is none, and a stale catalog must reach the cache.
  */
-async function readSnapshot(
+async function readCatalog(
     catalogCache: IAuthorizationCatalogCache,
-    build: (view: AuthorizationCatalogView) => Promise<Snapshot>,
-) : Promise<Snapshot> {
+    build: (catalog: unknown, options: AuthorizationEvaluatorOptions) => Promise<CatalogRead>,
+) : Promise<CatalogRead> {
     let own : { error: unknown } | undefined;
 
     try {
-        return await catalogCache.withCatalog(async (view) => {
+        return await catalogCache.withCatalog(async (catalog, options) => {
             try {
-                return await build(view);
+                return await build(catalog, options);
             } catch (error) {
                 own = { error };
 
@@ -125,15 +136,15 @@ async function readSnapshot(
 class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
     protected options: BuildActorOptions;
 
-    protected snapshot: SnapshotSource;
+    protected read: CatalogReadSource;
 
     protected grants: GrantsSource;
 
     protected evaluator: Promise<IPermissionEvaluator> | undefined;
 
-    constructor(options: BuildActorOptions, snapshot: SnapshotSource, grants: GrantsSource) {
+    constructor(options: BuildActorOptions, read: CatalogReadSource, grants: GrantsSource) {
         this.options = options;
-        this.snapshot = snapshot;
+        this.read = read;
         this.grants = grants;
     }
 
@@ -146,12 +157,13 @@ class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
 
         if (!this.evaluator) {
             const evaluator = (async () => {
-                const snapshot = await this.snapshot();
+                const read = await this.read();
 
-                return snapshot.view.createEvaluator({
+                return createAuthorizationEvaluator({
+                    catalog: read.catalog,
                     identity: identity ? { ...identity } : undefined,
-                    grants: identity ? this.grants(snapshot) : undefined,
-                });
+                    grants: identity ? this.grants(read) : undefined,
+                }, read.options);
             })();
 
             this.evaluator = evaluator;
@@ -186,10 +198,10 @@ class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
     }
 
     narrowGrants(named: Grant[]) : IPermissionEvaluator {
-        return new ActorPermissionEvaluator(this.options, this.snapshot, (snapshot) => {
-            const own = this.grants(snapshot);
+        return new ActorPermissionEvaluator(this.options, this.read, (read) => {
+            const own = this.grants(read);
 
-            const held = snapshot.pairs.filter((pair) => own.includes(pair.grant));
+            const held = read.pairs.filter((pair) => own.includes(pair.grant));
             const kept = new Set<GrantPair>();
 
             for (const one of named) {
@@ -211,29 +223,30 @@ class ActorPermissionEvaluator implements INarrowablePermissionEvaluator {
  */
 export function buildActor(options: BuildActorOptions = {}) : ActorContext<ActorIdentity> {
     const wire = options.grants ?? [];
-    let snapshot : Promise<Snapshot> | undefined;
-    const resolveOnce = () : Promise<Snapshot> => {
+    let read : Promise<CatalogRead> | undefined;
+    const resolveOnce = () : Promise<CatalogRead> => {
         const { catalogCache, identity } = options;
 
         if (!catalogCache) {
             return Promise.reject(PermissionError.denied('catalog'));
         }
 
-        if (!snapshot) {
-            const current = readSnapshot(catalogCache, async (view) => ({
-                view,
-                pairs: identity ? await resolvePairs(view, wire) : [],
+        if (!read) {
+            const current = readCatalog(catalogCache, async (catalog, options) => ({
+                catalog,
+                options,
+                pairs: identity ? await resolvePairs(catalog, options, wire) : [],
             }));
 
-            snapshot = current;
+            read = current;
             current.catch(() => {
-                if (snapshot === current) {
-                    snapshot = undefined;
+                if (read === current) {
+                    read = undefined;
                 }
             });
         }
 
-        return snapshot as Promise<Snapshot>;
+        return read as Promise<CatalogRead>;
     };
 
     return {

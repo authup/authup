@@ -13,7 +13,7 @@ import type {
     PolicyValidators,
 } from '../policy/index.ts';
 import type { RealmScope } from '../realm-scope/index.ts';
-import type { Grant } from '../permission/grant/index.ts';
+import type { INarrowablePermissionEvaluator } from '../actor/index.ts';
 import type { AUTHORIZATION_CHECK_GRANTED } from './constants.ts';
 
 /**
@@ -102,34 +102,7 @@ export type AuthorizationEvaluatorInput = {
     identity?: IdentityPolicyData,
 };
 
-/**
- * The two lists an authorization evaluator is built from, as plain JSON data:
- * what `buildAuthorizationSnapshot` produces from a catalog and a grant list,
- * and what `createAuthorizationSnapshotEvaluator` evaluates, so a consumer can
- * store the pair and evaluate it later without the catalog.
- *
- * Read with no `grants` it is also the flat case: every binding of one
- * permission namespace is a disjunct, and the policies of one binding combine
- * under its permission's `decisionStrategy`. A definition carrying a binding
- * check then denies, since no grant can satisfy it; a list taken from a
- * catalog keeps both layers by going through `buildAuthorizationSnapshot`.
- * Where a namespace has several definitions, a grant of it is bound to the
- * first.
- */
-export type AuthorizationSnapshot = {
-    /**
-     * One binding per definition: the definition-layer trees. A definition
-     * applies no realm reach, so a `realmScope` here is refused.
-     */
-    definitions: Grant[],
-    /**
-     * One binding per introspected grant: its realm reach and junction trees.
-     * Each is evaluated under the `permission` of the definition it names.
-     */
-    grants?: Grant[],
-};
-
-export type AuthorizationSnapshotInput = {
+export type AuthorizationGrantsInput = {
     /**
      * An `AuthorizationCatalog`, validated by the schema.
      */
@@ -140,16 +113,24 @@ export type AuthorizationSnapshotInput = {
     grants?: unknown,
 };
 
-export type AuthorizationSnapshotEvaluatorInput = {
+export type AuthorizationEvaluatorFactoryInput = {
     /**
-     * An `AuthorizationSnapshot`, validated as untrusted stored data.
+     * `Grant[]`, one per permission definition as
+     * `buildAuthorizationDefinitions` answers them, validated as untrusted
+     * stored data. A definition applies no realm reach, so a `realmScope` is
+     * refused.
      */
-    snapshot: unknown,
+    definitions: unknown,
+};
+
+export type AuthorizationEvaluatorFactory = {
     /**
-     * The identity the snapshot's grants belong to. Omitted for an anonymous
-     * caller, which a snapshot carrying grants is refused for.
+     * An evaluator for the identity asking. Its `grants`, as
+     * `buildAuthorizationGrants` answers them, are validated as untrusted
+     * stored data; absent, it holds none. No identity is the anonymous
+     * caller.
      */
-    identity?: IdentityPolicyData,
+    create(identity?: IdentityPolicyData): Promise<INarrowablePermissionEvaluator>,
 };
 
 export type AuthorizationEvaluatorOptions = {
@@ -267,3 +248,8 @@ export type AuthorizationCheckEvaluatorInput = {
      */
     identity?: IdentityPolicyData,
 };
+
+/**
+ * What building the stored lists reads of the evaluator options.
+ */
+export type AuthorizationBuildOptions = Pick<AuthorizationEvaluatorOptions, 'validators' | 'catalogAbsent'>;

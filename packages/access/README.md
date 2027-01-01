@@ -219,9 +219,10 @@ Every policy accepts `invert`. Policy data is a `PolicyData` bag keyed by the ty
 | `createAuthorizationEvaluator` | function | An evaluator over the catalog, the introspected grants and the identity |
 | `createAuthorizationCheckEvaluator` | function | An evaluator over the batch check answer |
 | `ActorContext`, `ActorIdentity`, `INarrowablePermissionEvaluator` | type, interface | What a service receives instead of a request (`@authup/server-kit` re-exports them) |
-| `AuthorizationCatalogCache` | class | Reads the catalog once per `maxAge`, builds evaluators over it and offers `withCatalog(use)`, which hands `use` one pinned catalog view (`buildSnapshot`, `createEvaluator`) (`@authup/server-kit` re-exports it) |
+| `AuthorizationCatalogCache` | class | Reads the catalog once per `maxAge`, builds evaluators over it, resolving the definitions once per read, and offers `withCatalog(use)`, which hands `use` the catalog and the options to build from it (`@authup/server-kit` re-exports it) |
 | `isSameGrant` | function | Whether two grants name the same permission, reach and policy |
-| `buildAuthorizationSnapshotGrant` | function | A grant as plain JSON data without what no evaluator reads; throws for one that does not project |
+| `buildAuthorizationDefinitions`, `buildAuthorizationGrants` | functions | The definitions of a catalog and the grants of an identity as plain JSON data |
+| `createAuthorizationEvaluatorFactory` | function | Takes the definitions once and creates an evaluator per identity, reading its `grants` |
 | `resolveDelegableGrants`, `isGrantCovered`, `normalizeGrant` | functions | Which grants a holder may pass on to a token acting as them |
 | `AuthorizationCatalogStaleError`, `isAuthorizationCatalogStaleError` | class, function | The refetch signal |
 | `projectAuthorizationPolicy`, `AUTHORIZATION_POLICY_WITHHELD_TYPE` | function, const | The wire projection of a policy tree, and the node type the server sends in place of a tree the caller may not read |

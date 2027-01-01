@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { IdentityPolicyData } from '../../../src/index.ts';
 import {
     buildPermissionKey,
-    createAuthorizationSnapshotEvaluator,
+    createAuthorizationEvaluatorFactory,
     isPermissionError,
 } from '../../../src/index.ts';
 
@@ -69,15 +69,15 @@ describe('buildPermissionKey', () => {
             realmName: 'master',
             clientId: null,
         };
-        const evaluator = await createAuthorizationSnapshotEvaluator({
-            snapshot: {
-                definitions: [
-                    { permission: { name: 'read', realmId: null }, policies: [{ type: 'permissionBinding' }] },
-                    { permission: { name: 'read', realmId: '*' }, policies: [{ type: 'permissionBinding' }] },
-                ],
-                grants: [{ permission: { name: 'read', realmId: '*' }, realmScope: 'any' }],
-            },
-            identity,
+        const factory = await createAuthorizationEvaluatorFactory({
+            definitions: [
+                { permission: { name: 'read', realmId: null }, policies: [{ type: 'permissionBinding' }] },
+                { permission: { name: 'read', realmId: '*' }, policies: [{ type: 'permissionBinding' }] },
+            ],
+        });
+        const evaluator = await factory.create({
+            ...identity,
+            grants: [{ permission: { name: 'read', realmId: '*' }, realmScope: 'any' }],
         });
         const allowed = async (ctx: { name: string, realmId?: string | null }) => {
             try {

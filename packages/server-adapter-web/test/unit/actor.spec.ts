@@ -177,9 +177,9 @@ describe('buildActor', () => {
         });
         const catalogCache = new AuthorizationCatalogCache({ read: async () => (await client.get(url)).data.data });
         const actor = buildActor({
-            identity, 
-            grants: [grant('post_read')], 
-            catalogCache, 
+            identity,
+            grants: [grant('post_read')],
+            catalogCache,
         });
 
         failures.push(Response.json({ message: 'nope' }, { status: 401 }), new TypeError('fetch failed'));
@@ -202,9 +202,9 @@ describe('buildActor', () => {
         const client = new Client({ transport: new MemoryTransport({ fetch: () => new Promise<Response>(() => {}) }) });
         const catalogCache = new AuthorizationCatalogCache({ read: async () => (await client.get('http://authup.internal/authorization', { timeout: 20 })).data });
         const actor = buildActor({
-            identity, 
-            grants: [grant('post_read')], 
-            catalogCache, 
+            identity,
+            grants: [grant('post_read')],
+            catalogCache,
         });
 
         const error = await actor.permissionEvaluator.preEvaluate({ name: 'post_read' }).catch((e: unknown) => e);
@@ -373,7 +373,7 @@ describe('buildActor', () => {
         await expect(fresh.permissionEvaluator.evaluate({ name: 'post_read' })).rejects.toSatisfy(isPermissionError);
     });
 
-    it('pairs the grants in one snapshot pass when one is dropped', async () => {
+    it('pairs each grant with its binding when one is dropped', async () => {
         const document : AuthorizationCatalog = {
             policies: { binding: { type: 'permissionBinding' }, unknown: { type: 'nope' } },
             permissions: [
@@ -401,17 +401,6 @@ describe('buildActor', () => {
             ],
         };
         const cache = new AuthorizationCatalogCache({ read: async () => document });
-        let snapshots = 0;
-        const original = cache.withCatalog.bind(cache);
-
-        vi.spyOn(cache, 'withCatalog').mockImplementation((use) => original((view) => use({
-            ...view,
-            buildSnapshot: (grants) => {
-                snapshots++;
-
-                return view.buildSnapshot(grants);
-            },
-        })));
 
         const actor = buildActor({
             identity,
@@ -425,7 +414,6 @@ describe('buildActor', () => {
 
         const bindings = await actor.grants!();
 
-        expect(snapshots).toBe(1);
         expect(bindings.map((b) => b.permission.name)).toEqual(['post_read', 'post_drop']);
 
         const narrowed = actor.permissionEvaluator.narrowGrants(bindings);

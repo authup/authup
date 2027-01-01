@@ -7,6 +7,28 @@ either requires operator action or deliberately changes behavior.
 
 ## Next release (after v1.0.0-beta.83)
 
+### `@authup/access` keeps the definitions apart from the grants
+
+**Breaking** for code that stores authorization data with `@authup/access`.
+The snapshot, one value holding the permission definitions and the grants of
+an identity, is gone. Definitions belong to the app and are resolved once;
+grants belong to an identity and are passed per request.
+
+| Removed | Use instead |
+|---|---|
+| `buildAuthorizationSnapshot({ catalog, grants })` | `buildAuthorizationDefinitions(catalog)` and `buildAuthorizationGrants({ catalog, grants })` |
+| `createAuthorizationSnapshotEvaluator({ snapshot, identity })` | `createAuthorizationEvaluatorFactory({ definitions })`, once, then `factory.create({ ...identity, grants })` per request |
+| `AuthorizationSnapshot`, `AuthorizationSnapshotInput`, `AuthorizationSnapshotEvaluatorInput`, `AuthorizationSnapshotValidator` | your own type for the stored pair; both lists are `Grant[]` |
+| `buildAuthorizationSnapshotGrant` | `normalizeGrant` |
+| `AuthorizationCatalogView`, `view.buildSnapshot`, `view.createEvaluator` | `withCatalog((catalog, options) => ...)` hands over the catalog and the options for `createAuthorizationEvaluator` and the two builders |
+
+A stored snapshot needs no conversion: its `definitions` and `grants` are the
+two lists. `createAuthorizationEvaluator` and
+`AuthorizationCatalogCache.createEvaluator` take what they took before.
+
+**Action required:** replace the removed calls. See
+[Keep the definitions apart from the grants](/sdks/javascript/access/authorization#keep-the-definitions-apart-from-the-grants).
+
 ### Role and permission assignments are readable with any of their permissions
 
 Reading the assignments of `user-roles`, `client-roles`, `user-permissions`,

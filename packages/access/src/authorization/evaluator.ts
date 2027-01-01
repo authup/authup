@@ -5,9 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IPermissionEvaluator } from '../permission/evaluator/index.ts';
-import { createResolvedAuthorizationEvaluator, resolveAuthorization } from './resolved.ts';
-import { parseAuthorizationEvaluatorInput } from './schema.ts';
+import type { INarrowablePermissionEvaluator } from '../actor/index.ts';
+import { createAuthorizationEvaluatorOver, resolveAuthorizationCatalog } from './resolved.ts';
+import { parseAuthorizationHolder } from './schema.ts';
 import type { AuthorizationEvaluatorInput, AuthorizationEvaluatorOptions } from './types.ts';
 
 /**
@@ -67,14 +67,11 @@ import type { AuthorizationEvaluatorInput, AuthorizationEvaluatorOptions } from 
 export async function createAuthorizationEvaluator(
     input: AuthorizationEvaluatorInput,
     options: AuthorizationEvaluatorOptions = {},
-) : Promise<IPermissionEvaluator> {
-    const {
-        catalog,
-        grants,
-        identity,
-    } = await parseAuthorizationEvaluatorInput(input);
+) : Promise<INarrowablePermissionEvaluator> {
+    // the identity rule first: it needs no catalog to be refused
+    await parseAuthorizationHolder(input);
 
-    const resolved = await resolveAuthorization(catalog, grants, options.validators, options.catalogAbsent);
+    const resolved = await resolveAuthorizationCatalog(input.catalog, options.validators);
 
-    return createResolvedAuthorizationEvaluator(resolved, identity, options);
+    return createAuthorizationEvaluatorOver(resolved, input, options);
 }

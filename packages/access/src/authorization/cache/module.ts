@@ -5,12 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IPermissionEvaluator } from '../../permission/evaluator/index.ts';
+import type { INarrowablePermissionEvaluator } from '../../actor/index.ts';
 import { isAuthorizationCatalogStaleError } from '../error/index.ts';
-import { createAuthorizationEvaluator } from '../evaluator.ts';
-import { buildAuthorizationSnapshot } from '../snapshot/module.ts';
-import type { AuthorizationEvaluatorInput, AuthorizationGrant } from '../types.ts';
-import type { AuthorizationCatalogCacheOptions, AuthorizationCatalogView, IAuthorizationCatalogCache } from './types.ts';
+import { createAuthorizationEvaluatorOver, resolveAuthorizationCatalog } from '../resolved.ts';
+import type { ResolvedAuthorizationCatalog } from '../resolved.ts';
+import type { AuthorizationEvaluatorInput, AuthorizationEvaluatorOptions } from '../types.ts';
+import type { AuthorizationCatalogCacheOptions, IAuthorizationCatalogCache } from './types.ts';
 
 type Catalog = AuthorizationEvaluatorInput['catalog'];
 
@@ -45,6 +45,12 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
 
     protected absent: WeakMap<Promise<Catalog>, Set<string>>;
 
+    /**
+     * The definitions of each read, resolved once for every evaluator built
+     * over it.
+     */
+    protected resolved: WeakMap<Promise<Catalog>, Promise<ResolvedAuthorizationCatalog>>;
+
     constructor(options: AuthorizationCatalogCacheOptions) {
         const maxAge = options.maxAge ?? AUTHORIZATION_CATALOG_CACHE_MAX_AGE;
 
@@ -59,6 +65,7 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
         this.options = options;
         this.maxAge = maxAge;
         this.absent = new WeakMap();
+        this.resolved = new WeakMap();
     }
 
     get(): Promise<Catalog> {
@@ -94,11 +101,30 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
         this.current = undefined;
     }
 
-    async withCatalog<T>(use: (view: AuthorizationCatalogView) => Promise<T>): Promise<T> {
+    withCatalog<T>(
+        use: (catalog: Catalog, options: AuthorizationEvaluatorOptions) => Promise<T>,
+    ): Promise<T> {
+        return this.withRead(async (read, absent) => use(await read, {
+            ...this.options.evaluator,
+            catalogAbsent: absent,
+        }));
+    }
+
+    createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<INarrowablePermissionEvaluator> {
+        return this.withRead(async (read, absent) => createAuthorizationEvaluatorOver(
+            await this.resolve(read),
+            input,
+            { ...this.options.evaluator, catalogAbsent: absent },
+        ));
+    }
+
+    protected async withRead<T>(
+        use: (read: Promise<Catalog>, absent: ReadonlySet<string>) => Promise<T>,
+    ): Promise<T> {
         const read = this.get();
 
         try {
-            return await use(this.pin(await read, this.absentOf(read)));
+            return await use(read, this.absentOf(read));
         } catch (e) {
             if (!isAuthorizationCatalogStaleError(e)) {
                 throw e;
@@ -118,7 +144,7 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
         // shared with concurrent callers, so progress is tracked per call
         while (true) {
             try {
-                return await use(this.pin(await next, absent));
+                return await use(next, absent);
             } catch (e) {
                 if (
                     !isAuthorizationCatalogStaleError(e) ||
@@ -134,8 +160,15 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
         }
     }
 
-    createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<IPermissionEvaluator> {
-        return this.withCatalog((view) => view.createEvaluator(input));
+    protected resolve(read: Promise<Catalog>): Promise<ResolvedAuthorizationCatalog> {
+        let resolved = this.resolved.get(read);
+
+        if (!resolved) {
+            resolved = read.then((catalog) => resolveAuthorizationCatalog(catalog, this.options.evaluator?.validators));
+            this.resolved.set(read, resolved);
+        }
+
+        return resolved;
     }
 
     protected absentOf(read: Promise<Catalog>): Set<string> {
@@ -147,19 +180,5 @@ export class AuthorizationCatalogCache implements IAuthorizationCatalogCache {
         }
 
         return absent;
-    }
-
-    protected pin(catalog: Catalog, absent: ReadonlySet<string>): AuthorizationCatalogView {
-        return {
-            catalog,
-            buildSnapshot: (grants: AuthorizationGrant[]) => buildAuthorizationSnapshot(
-                { catalog, grants },
-                { validators: this.options.evaluator?.validators, catalogAbsent: absent },
-            ),
-            createEvaluator: (input) => createAuthorizationEvaluator(
-                { ...input, catalog },
-                { ...this.options.evaluator, catalogAbsent: absent },
-            ),
-        };
     }
 }

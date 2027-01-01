@@ -16,7 +16,7 @@ import {
 import type { Grant } from '../permission/grant/index.ts';
 import { BuiltInPolicyType } from '../policy/index.ts';
 import type { AnyPolicy } from '../policy/index.ts';
-import { buildAuthorizationSnapshotGrant } from './snapshot/grant.ts';
+import { buildStorableGrant } from './stored/grant.ts';
 
 /**
  * A holder may pass on a grant to a token acting as them only where the token
@@ -30,7 +30,7 @@ import { buildAuthorizationSnapshotGrant } from './snapshot/grant.ts';
  * - A restriction that reads who asks (an identity type, a client, a realm)
  *   decides the same for both, since the token acts as its holder.
  *
- * Restrictions are compared by configuration alone, after `buildAuthorizationSnapshotGrant` left
+ * Restrictions are compared by configuration alone, after the copy a grant is stored as left
  * out ids and names: both are the caller's claim.
  */
 
@@ -89,7 +89,7 @@ function isTransferable(policy: AnyPolicy) : boolean {
  * permission, so the strategy of one grant would otherwise decide another's.
  */
 export async function normalizeGrant(input: Grant) : Promise<Grant> {
-    const grant = await buildAuthorizationSnapshotGrant(input);
+    const grant = await buildStorableGrant(input);
 
     return {
         permission: pickRecord(grant.permission, [

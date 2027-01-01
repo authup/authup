@@ -5,24 +5,24 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { 
-    describe, 
-    expect, 
-    it, 
-    vi, 
+import {
+    describe,
+    expect,
+    it,
+    vi,
 } from 'vitest';
 import type { AuthorizationEvaluatorOptions, Grant } from '../../../src/index.ts';
 import {
     AUTHORIZATION_POLICY_WITHHELD_TYPE,
-    buildAuthorizationSnapshotGrant,
-    createAuthorizationSnapshotEvaluator,
+    createAuthorizationEvaluatorFactory,
     reachesRecord,
 } from '../../../src/index.ts';
+import { buildStorableGrant } from '../../../src/authorization/stored/grant.ts';
 
 const REALM_ID = '0198f0a0-0000-7000-8000-000000000001';
 const TEAM_A = { type: 'attributes', query: { team: 'a' } };
 
-describe('buildAuthorizationSnapshotGrant', () => {
+describe('buildStorableGrant', () => {
     it('answers a detached copy without what no evaluator reads', async () => {
         const query = { team: 'a', name: { $regex: /^a/i } };
         const grant = {
@@ -38,7 +38,7 @@ describe('buildAuthorizationSnapshotGrant', () => {
                 { type: 'date', end: new Date(5) },
             ],
         } as Grant;
-        const output = await buildAuthorizationSnapshotGrant(grant);
+        const output = await buildStorableGrant(grant);
 
         query.team = 'b';
 
@@ -54,7 +54,7 @@ describe('buildAuthorizationSnapshotGrant', () => {
                 { type: 'date', end: 5 },
             ],
         });
-        expect(await buildAuthorizationSnapshotGrant(output)).toEqual(output);
+        expect(await buildStorableGrant(output)).toEqual(output);
     });
 
     it.each([
@@ -63,20 +63,23 @@ describe('buildAuthorizationSnapshotGrant', () => {
         ['a refused configuration', { permission: { name: 'read' }, policies: [{ type: 'attributes' }] }],
         ['a value JSON cannot carry', { permission: { name: 'read' }, policies: [{ type: 'attributes', query: { at: new Date(5) } }] }],
     ])('refuses %s', async (_name, input) => {
-        await expect(buildAuthorizationSnapshotGrant(input as Grant)).rejects.toHaveProperty('issues');
+        await expect(buildStorableGrant(input as Grant)).rejects.toHaveProperty('issues');
     });
 });
 
-describe('a snapshot evaluator', () => {
+describe('an evaluator over stored definitions and grants', () => {
     const permission = { name: 'read' };
-    const build = (grants: Grant[], type = 'user', options: AuthorizationEvaluatorOptions = {}) => createAuthorizationSnapshotEvaluator({
-        snapshot: { definitions: [{ permission, policies: [{ type: 'permissionBinding' }] }], grants },
-        identity: {
-            type,
-            id: REALM_ID,
-            realmId: REALM_ID,
-        },
-    }, options);
+    const build = async (
+        grants: Grant[],
+        type = 'user',
+        options: AuthorizationEvaluatorOptions = {},
+        definitions: Grant[] = [{ permission, policies: [{ type: 'permissionBinding' }] }],
+    ) => (await createAuthorizationEvaluatorFactory({ definitions }, options)).create({
+        type,
+        id: REALM_ID,
+        realmId: REALM_ID,
+        grants,
+    });
     const check = {
         name: 'read',
         realm: null,
@@ -100,7 +103,7 @@ describe('a snapshot evaluator', () => {
         expect(await reachesRecord(evaluator.narrowGrants([{ permission, realmScope: 'any' }]), check)).toBe(false);
     });
 
-    it('keeps a grant named as the snapshot holds it, whatever strategy it carries', async () => {
+    it('keeps a grant named as the identity holds it, whatever strategy it carries', async () => {
         const policies = [TEAM_A, { type: 'attributes', query: { team: 'b' } }];
 
         for (const decisionStrategy of ['unanimous', undefined] as const) {
@@ -109,20 +112,10 @@ describe('a snapshot evaluator', () => {
                 realmScope: 'any',
                 policies,
             };
-            const holder = await createAuthorizationSnapshotEvaluator({
-                snapshot: {
-                    definitions: [{
-                        permission: { ...permission, decisionStrategy: 'affirmative' },
-                        policies: [{ type: 'permissionBinding' }],
-                    }],
-                    grants: [grant],
-                },
-                identity: {
-                    type: 'user', 
-                    id: REALM_ID, 
-                    realmId: REALM_ID, 
-                },
-            });
+            const holder = await build([grant], 'user', {}, [{
+                permission: { ...permission, decisionStrategy: 'affirmative' },
+                policies: [{ type: 'permissionBinding' }],
+            }]);
 
             expect(await reachesRecord(holder, check)).toBe(true);
             expect(await reachesRecord(holder.narrowGrants([grant]), check)).toBe(true);
@@ -161,17 +154,9 @@ describe('a snapshot evaluator', () => {
 
         const decide = vi.fn(async () => ({ success: true }));
         const grant : Grant = { permission, realmScope: 'any' };
-        const asking = await createAuthorizationSnapshotEvaluator({
-            snapshot: {
-                definitions: [{ permission, policies: [{ type: 'permissionBinding' }, { type: 'custom' }] }],
-                grants: [grant],
-            },
-            identity: {
-                type: 'user', 
-                id: REALM_ID, 
-                realmId: REALM_ID, 
-            },
-        }, { decisionPoints: [{ decide }] });
+        const asking = await build([grant], 'user', { decisionPoints: [{ decide }] }, [
+            { permission, policies: [{ type: 'permissionBinding' }, { type: 'custom' }] },
+        ]);
 
         expect(await reachesRecord(asking, check)).toBe(true);
         expect(decide).toHaveBeenCalledTimes(1);

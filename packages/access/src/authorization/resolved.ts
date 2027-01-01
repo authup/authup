@@ -34,8 +34,10 @@ import { normalizeRealmScope } from '../realm-scope/index.ts';
 import type { RealmScope } from '../realm-scope/index.ts';
 import { AuthorizationCatalogStaleError } from './error/index.ts';
 import { containsWithheldPolicy, projectAuthorizationPolicy, projectAuthorizationPolicyPartially } from './policy.ts';
+import { parseAuthorizationCatalog, parseAuthorizationHolder } from './schema.ts';
 import type {
     AuthorizationCatalog,
+    AuthorizationEvaluatorInput,
     AuthorizationEvaluatorOptions,
     AuthorizationGrant,
     AuthorizationPolicy,
@@ -233,9 +235,9 @@ export async function resolveAuthorizationGrants(
     catalogAbsent: ReadonlySet<string> = new Set(),
 ) : Promise<Grant[]> {
     const {
-        permissions, 
-        trees, 
-        treesPartial, 
+        permissions,
+        trees,
+        treesPartial,
     } = resolved;
 
     // a tree that does not project in full is projected partially, once, and
@@ -304,22 +306,44 @@ export async function resolveAuthorizationGrants(
 }
 
 /**
- * The catalog and the grants reduced to the definition and grant bindings,
- * each tree as the validators produced it.
+ * A validated catalog with its definitions resolved: what one catalog read
+ * is reduced to once, for every evaluator built over it.
  */
-export async function resolveAuthorization(
+export type ResolvedAuthorizationCatalog = {
     catalog: AuthorizationCatalog,
-    grants: AuthorizationGrant[],
-    validators: AuthorizationEvaluatorOptions['validators'],
-    catalogAbsent: ReadonlySet<string> = new Set(),
-) : Promise<ResolvedAuthorization> {
-    const resolved = await resolveAuthorizationDefinitions(catalog, validators);
+    definitions: ResolvedAuthorizationDefinitions,
+};
 
-    return {
-        definitions: resolved.definitions,
-        grants: await resolveAuthorizationGrants(catalog, resolved, grants, validators, catalogAbsent),
-        definitionsUnresolved: resolved.definitionsUnresolved,
-    };
+export async function resolveAuthorizationCatalog(
+    input: unknown,
+    validators: AuthorizationEvaluatorOptions['validators'],
+) : Promise<ResolvedAuthorizationCatalog> {
+    const catalog = await parseAuthorizationCatalog(input);
+
+    return { catalog, definitions: await resolveAuthorizationDefinitions(catalog, validators) };
+}
+
+/**
+ * The evaluator of an identity and its grants over a resolved catalog.
+ */
+export async function createAuthorizationEvaluatorOver(
+    resolved: ResolvedAuthorizationCatalog,
+    input: Omit<AuthorizationEvaluatorInput, 'catalog'>,
+    options: AuthorizationEvaluatorOptions,
+) : Promise<INarrowablePermissionEvaluator> {
+    const { grants, identity } = await parseAuthorizationHolder(input);
+
+    return createResolvedAuthorizationEvaluator({
+        definitions: resolved.definitions.definitions,
+        grants: await resolveAuthorizationGrants(
+            resolved.catalog,
+            resolved.definitions,
+            grants,
+            options.validators,
+            options.catalogAbsent,
+        ),
+        definitionsUnresolved: resolved.definitions.definitionsUnresolved,
+    }, identity, options);
 }
 
 /**
