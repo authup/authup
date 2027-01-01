@@ -199,7 +199,7 @@ A grant without a `realmScope` is `own`. An identity without a realm reaches not
 |---|---|---|
 | `ATTRIBUTES` | `attributes` | A MongoDB-style `query` over the `attributes` data |
 | `ATTRIBUTE_NAMES` | `attributeNames` | Which field `names` the data may carry (with `invert`, a denylist) |
-| `IDENTITY` | `identity` | The identity's `types` (`user`, `client`, `apiToken` for a token of [`@authup/api-token`](https://github.com/authup/api-token)) |
+| `IDENTITY` | `identity` | The identity's `types` (`user`, `client`, `apiToken` for a token of [`grantup`](https://github.com/authup/grantup)) |
 | `REALM_MATCH` | `realmMatch` | The record realm against the identity's realm |
 | `DATE` | `date` | A `start` / `end` date window |
 | `TIME` | `time` | A `start` / `end` time of day (`HH:MM`), optionally limited by `interval` with `dayOfWeek`, `dayOfMonth` or `dayOfYear` |
