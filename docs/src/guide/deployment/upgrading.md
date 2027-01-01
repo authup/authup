@@ -19,7 +19,7 @@ grants belong to an identity and are passed per request.
 | `buildAuthorizationSnapshot({ catalog, grants })` | `buildAuthorizationDefinitions(catalog)` and `buildAuthorizationGrants({ catalog, grants })` |
 | `createAuthorizationSnapshotEvaluator({ snapshot, identity })` | `createAuthorizationEvaluatorFactory({ definitions })`, once, then `factory.create({ ...identity, grants })` per request |
 | `AuthorizationSnapshot`, `AuthorizationSnapshotInput`, `AuthorizationSnapshotEvaluatorInput`, `AuthorizationSnapshotValidator` | your own type for the stored pair; both lists are `Grant[]` |
-| `buildAuthorizationSnapshotGrant` | `normalizeGrant` |
+| `buildAuthorizationSnapshotGrant` | no direct replacement. `buildAuthorizationGrants` answers the grants to store. `normalizeGrant` answers the form grants are compared in: it takes no validators and rewrites the policies into a list of restrictions |
 | `AuthorizationCatalogView`, `view.buildSnapshot`, `view.createEvaluator` | `withCatalog((catalog, options) => ...)` hands over the catalog and the options for `createAuthorizationEvaluator` and the two builders |
 
 A stored snapshot needs no conversion: its `definitions` and `grants` are the

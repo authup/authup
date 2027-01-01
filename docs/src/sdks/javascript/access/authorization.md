@@ -268,7 +268,9 @@ The stored lists are untrusted input, and the factory treats them that way:
 
 Definitions and grants may come from different catalog reads. A grant then
 meets the definition as it is now and keeps the restrictions of its own it was
-built with, so rebuild the grants of an identity when its permissions change.
+built with, a policy that was changed since included. Rebuild the grants of an
+identity from a fresh catalog and introspection when its permissions or a
+policy they name change, or after an age you choose.
 
 In the stored lists, a `Date` at the top level of a policy node (`date`,
 `time`) is stored as epoch milliseconds, and a `RegExp` under `$regex` as its
