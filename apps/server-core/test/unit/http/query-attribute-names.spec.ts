@@ -341,10 +341,11 @@ describe('the attribute names of a list read', () => {
             expect(total).toBeGreaterThan(0);
 
             // The record read of a row answers the allowed name alone too,
-            // with its id. The reads that judge another record refuse.
+            // with its id. The reads that judge another record refuse, and a
+            // reader reads its own client in full.
             const readerIds = readers.map(([,, readerId]) => readerId);
             const [row] = (await read(suite.client, name, {})).data
-                .filter((item: Record<string, any>) => [item.sub, item.actorId, item.session?.sub].every((id) => !readerIds.includes(id)));
+                .filter((item: Record<string, any>) => [item.id, item.sub, item.actorId, item.session?.sub].every((id) => !readerIds.includes(id)));
 
             for (const [label, reader] of readers) {
                 const api = pickEntityAPI(reader, name as keyof EntityTypeMap);

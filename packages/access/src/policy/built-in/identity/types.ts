@@ -17,7 +17,7 @@ export interface IdentityPolicy extends BasePolicy {
 
 export type IdentityPolicyData = {
     /**
-     * user, client
+     * user, client, apiToken
      */
     type: string,
     /**

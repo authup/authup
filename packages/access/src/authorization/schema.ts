@@ -74,7 +74,7 @@ export const authorizationGrantSchema = z.object({
 
 export const authorizationIdentitySchema = z.object({
     id: z.string().min(1),
-    type: z.enum(['user', 'client']),
+    type: z.enum(['user', 'client', 'apiToken']),
     realmId: z.string().nullish(),
     realmName: z.string().nullish(),
     clientId: z.string().nullish(),
