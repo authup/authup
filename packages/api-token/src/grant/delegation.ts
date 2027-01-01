@@ -18,17 +18,17 @@ import { DecisionStrategy } from '@authup/kit';
 import { isValidupError } from 'validup';
 
 /**
- * A creator may pass on a grant only where the token provably never passes a
- * check the creator would fail:
+ * An owner may pass on a grant only where the token provably never passes a
+ * check the owner would fail:
  *
  * - The token's grant names the same permission, reaches no further and carries
- *   every restriction of ONE of the creator's grants. It may add more.
+ *   every restriction of ONE of the owner's grants. It may add more.
  * - The restrictions of a grant are its own policies and those of the
  *   permission's definition, except the two every holder of the grant passes:
  *   the check that a grant is held and an identity check naming no type.
  * - A restriction that reads who asks (an identity type, a client) decides the
- *   same only for a token acting as its creator. For any other token such a
- *   grant cannot be passed on. The realm is always the creator's.
+ *   same only for a token acting as the owner. For any other token such a
+ *   grant cannot be passed on. The realm is always the owner's.
  *
  * Restrictions are compared by configuration alone, after `buildAuthorizationSnapshotGrant` left
  * out ids and names: both are the caller's claim.
@@ -61,8 +61,8 @@ function isPassedByEveryHolder(policy: AnyPolicy) : boolean {
         (policy.type === BuiltInPolicyType.PERMISSION_BINDING && !policy.invert);
 }
 
-/** Whether the policy decides the same for a token as for its creator. */
-function isTransferable(policy: AnyPolicy, actsAsCreator: boolean) : boolean {
+/** Whether the policy decides the same for a token as for its owner. */
+function isTransferable(policy: AnyPolicy, actsAsOwner: boolean) : boolean {
     switch (policy.type) {
         case BuiltInPolicyType.ATTRIBUTES:
         case BuiltInPolicyType.ATTRIBUTE_NAMES:
@@ -73,10 +73,10 @@ function isTransferable(policy: AnyPolicy, actsAsCreator: boolean) : boolean {
         }
         case BuiltInPolicyType.IDENTITY:
         case BuiltInPolicyType.CLIENT_MATCH: {
-            return actsAsCreator || isIdentityOfAnyType(policy);
+            return actsAsOwner || isIdentityOfAnyType(policy);
         }
         case BuiltInPolicyType.COMPOSITE: {
-            return policy.children.every((child: AnyPolicy) => isTransferable(child, actsAsCreator));
+            return policy.children.every((child: AnyPolicy) => isTransferable(child, actsAsOwner));
         }
         default: {
             return false;
@@ -128,7 +128,7 @@ async function resolveOne(grant: Grant, definition: Grant) : Promise<Grant | und
 }
 
 /** The widest grants the holder of the snapshot may pass on to the token. */
-export async function resolveDelegableGrants(snapshot: AuthorizationSnapshot, actsAsCreator: boolean) : Promise<Grant[]> {
+export async function resolveDelegableGrants(snapshot: AuthorizationSnapshot, actsAsOwner: boolean) : Promise<Grant[]> {
     // by the evaluator's key: to it, two spellings can be one permission
     const definitions = Map.groupBy(snapshot.definitions, (entry) => buildPermissionKey(entry.permission));
     const output : Grant[] = [];
@@ -141,7 +141,7 @@ export async function resolveDelegableGrants(snapshot: AuthorizationSnapshot, ac
         }
 
         const grant = await resolveOne(entry, definition);
-        const isDelegable = grant?.policies!.every((policy) => isTransferable(policy, actsAsCreator));
+        const isDelegable = grant?.policies!.every((policy) => isTransferable(policy, actsAsOwner));
 
         if (grant && isDelegable) {
             output.push(grant);

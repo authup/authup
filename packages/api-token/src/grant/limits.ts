@@ -62,7 +62,7 @@ function hasPattern(value: unknown) : boolean {
 }
 
 /**
- * A pattern can take exponential time on the text of a record. One the creator
+ * A pattern can take exponential time on the text of a record. One the holder
  * is already bound by adds no such risk; any other is refused. All normalized.
  */
 export function assertNoForeignPattern(grants: Grant[], held: Grant[]) : void {
@@ -71,6 +71,6 @@ export function assertNoForeignPattern(grants: Grant[], held: Grant[]) : void {
         .some((policy) => hasPattern(policy) && known.every((other) => !isDeepStrictEqual(other, policy)));
 
     if (isForeign) {
-        throw new ValidationError('A policy with $regex can only be given to an API token as its creator holds it.');
+        throw new ValidationError('A policy with $regex can only be given to an API token as its owner holds it.');
     }
 }

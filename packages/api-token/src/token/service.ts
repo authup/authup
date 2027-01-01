@@ -7,7 +7,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { PermissionError } from '@authup/access';
-import type { ActorIdentity, AuthorizationSnapshot, Grant } from '@authup/access';
+import type { ActorIdentity, Grant } from '@authup/access';
 import { UpstreamError, ValidationError } from '@authup/errors';
 import { createUUIDv7, omitRecord } from '@authup/kit';
 import {
@@ -20,8 +20,6 @@ import {
 import type { IQuery, QueryBuildInput } from '@rapiq/core';
 import { defineEntityQuery } from 'repoly';
 import type { EntityRepositoryFindManyResult } from 'repoly';
-import { API_TOKEN_IDENTITY_TYPE, createApiTokenActor, parseIdentity } from '../actor/index.ts';
-import type { ApiTokenActor } from '../actor/index.ts';
 import { systemClock } from '../clock/index.ts';
 import type { IClock } from '../clock/index.ts';
 import {
@@ -31,12 +29,13 @@ import {
     normalizeGrant,
     resolveDelegableGrants,
 } from '../grant/index.ts';
-import { hashValue, untilAborted } from '../utils/index.ts';
+import { compact, hashValue, untilAborted } from '../utils/index.ts';
 import { ApiTokenError } from './error.ts';
+import { isLogin, parseIdentity, readOwner } from './identity.ts';
 import type {
     ApiToken,
     ApiTokenCreateInput,
-    ApiTokenCreator,
+    ApiTokenOwner,
     ApiTokenServiceOptions,
     IApiTokenRepository,
     IApiTokenService,
@@ -44,15 +43,6 @@ import type {
 
 const NAME_MAX_LENGTH = 128;
 const LAST_USED_INTERVAL = 60_000;
-
-/** Without the members a caller left out or a storage answers as null. */
-function compact<T extends object>(input: T) : { [K in keyof T]: Exclude<T[K], null> } {
-    return Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null && value !== undefined)) as any;
-}
-
-function isLogin(identity: ActorIdentity) : boolean {
-    return identity.type === 'user' || identity.type === 'client';
-}
 
 /** `hash` is no part of what is answered, so a query may not ask about it either. */
 function assertNoHash(query: IQuery) : void {
@@ -68,47 +58,16 @@ function assertNoHash(query: IQuery) : void {
     }
 }
 
-/** The identity of the creator. Never a guess: a lost creator or mark refuses the token. */
-async function readCreator(token: ApiToken) : Promise<ActorIdentity> {
-    const creator = await parseIdentity({
-        type: token.creatorType,
-        id: token.creatorId,
-        realmId: token.creatorRealmId,
-        realmName: token.creatorRealmName,
-        clientId: token.creatorClientId,
-    }).catch(() => undefined);
-
-    if (!creator || typeof token.actsAsCreator !== 'boolean' || (token.actsAsCreator && !isLogin(creator))) {
-        throw ApiTokenError.damaged();
-    }
-
-    return compact(creator);
-}
-
-/** The identity of a creator who may create the token. */
-async function resolveCreatorIdentity(creator: ApiTokenCreator, actsAsCreator: boolean) : Promise<ActorIdentity> {
-    const { token, identity } = creator;
-
-    if (token === undefined) {
-        throw new ValidationError('The creator of an API token must name the token it is signed in by, or null for a login.');
-    }
-
-    if (token ? token.isStatic !== true : !isLogin(identity)) {
-        throw new ValidationError('An API token cannot create or offer API tokens. Sign in as a user or client.');
-    }
-
-    if (actsAsCreator && token) {
-        throw new ValidationError('Only a user or client can create an API token acting as them.');
-    }
-
-    return parseIdentity(identity);
+/** Each grant covered by one of `held`, all normalized. */
+function pickCovered(grants: Grant[], held: Grant[]) : Grant[] {
+    return grants.filter((grant) => held.some((parent) => isGrantCovered(parent, grant)));
 }
 
 /**
- * Creates, verifies and revokes the tokens of one app. No method but `create`
- * and `getDelegableGrants` knows who calls: who may create, read or revoke a
- * token is the app's own permission check, made before the call. That a token
- * gets nothing its creator lacks is decided here.
+ * Creates, verifies and revokes the tokens of one app. No method knows who
+ * calls: who may create, read or revoke a token is the app's own permission
+ * check, made before the call. That a token gets nothing its owner lacks
+ * is decided here.
  */
 export class ApiTokenService implements IApiTokenService {
     protected repository: IApiTokenRepository;
@@ -117,7 +76,9 @@ export class ApiTokenService implements IApiTokenService {
 
     protected clock: IClock;
 
-    protected resolveCreatorSnapshot: ApiTokenServiceOptions['resolveCreatorSnapshot'];
+    protected definitions: ApiTokenServiceOptions['definitions'];
+
+    protected resolveOwnerGrants: ApiTokenServiceOptions['resolveOwnerGrants'];
 
     protected onError: ApiTokenServiceOptions['onError'];
 
@@ -127,39 +88,52 @@ export class ApiTokenService implements IApiTokenService {
             throw new ValidationError('The prefix of the API tokens must be letters and digits, separated by -.');
         }
 
+        if (typeof options.resolveOwnerGrants === 'function' && !options.definitions) {
+            throw new ValidationError('With resolveOwnerGrants, the definitions of the permissions are needed.');
+        }
+
         this.repository = options.repository;
         this.prefix = `${options.prefix}_`;
         this.clock = options.clock ?? systemClock;
-        this.resolveCreatorSnapshot = options.resolveCreatorSnapshot;
+        this.definitions = options.definitions;
+        this.resolveOwnerGrants = options.resolveOwnerGrants;
         this.onError = options.onError;
     }
 
     /**
-     * The widest grants the creator may pass on. Each, given to `create`
+     * The widest grants the owner may pass on. Each, given to `create`
      * unchanged, with a narrower reach or with more policies, is accepted.
      */
     async getDelegableGrants(
-        creator: ApiTokenCreator,
-        { actsAsCreator = false }: Pick<ApiTokenCreateInput, 'actsAsCreator'> = {},
+        owner: ApiTokenOwner & { grants: Grant[] },
+        { actsAsOwner = false }: Pick<ApiTokenCreateInput, 'actsAsOwner'> = {},
     ) : Promise<Grant[]> {
-        await resolveCreatorIdentity(creator, actsAsCreator);
+        const { grants, ...input } = owner;
 
-        return resolveDelegableGrants(creator.snapshot, actsAsCreator);
+        if (!Array.isArray(grants)) {
+            throw new ValidationError('What an owner may pass on needs the grants of the owner.');
+        }
+
+        await this.resolveOwner(input, actsAsOwner);
+
+        return this.resolveHeld(grants, actsAsOwner);
     }
 
     /**
      * Answers the token and the secret its client sends, which is not stored and
      * cannot be read again. Rejects with a `PermissionError` naming the first
-     * grant the creator may not pass on.
+     * grant that may not be passed on.
      */
-    async create(input: ApiTokenCreateInput, creator: ApiTokenCreator) : Promise<{ token: ApiToken, value: string }> {
+    async create(input: ApiTokenCreateInput) : Promise<{ token: ApiToken, value: string }> {
         // read once: what is checked is what is stored
         const {
             name: nameInput,
             grants: asked,
             expiresAt,
-            actsAsCreator = false,
+            owner: ownerInput,
+            actsAsOwner = false,
         } = input;
+
         const name = typeof nameInput === 'string' ? nameInput.trim() : '';
         const createdAt = this.clock.now();
 
@@ -171,52 +145,79 @@ export class ApiTokenService implements IApiTokenService {
             throw new ValidationError('The expiry of an API token must be a time in the future, in epoch milliseconds.');
         }
 
-        if (actsAsCreator && this.resolveCreatorSnapshot !== 'unchecked' && typeof this.resolveCreatorSnapshot !== 'function') {
-            throw new ValidationError('An API token acting as its creator needs resolveCreatorSnapshot: a function, or \'unchecked\' to go without.');
+        if (actsAsOwner && this.resolveOwnerGrants !== 'unchecked' && typeof this.resolveOwnerGrants !== 'function') {
+            throw new ValidationError('An API token acting as its owner needs resolveOwnerGrants: a function, or \'unchecked\' to go without.');
         }
 
-        const identity = await resolveCreatorIdentity(creator, actsAsCreator);
-        const grants = await this.delegate(asked, creator.snapshot, actsAsCreator);
+        if (!Array.isArray(asked) || asked.length === 0) {
+            throw new ValidationError('An API token needs at least one grant.');
+        }
+
+        assertGrantLimits(asked);
+
+        if (ownerInput === undefined) {
+            throw new ValidationError('An API token needs an owner, or null for a token of nobody.');
+        }
+
+        const {
+            grants: limit,
+            name: ownerName,
+            ...identity
+        } = ownerInput ?? { grants: null };
+
+        if (limit !== null && !Array.isArray(limit)) {
+            throw new ValidationError('The owner of an API token needs the grants they hold, or null to take those of the token as given.');
+        }
+
+        const owner = await this.resolveOwner(ownerInput && identity as ActorIdentity, actsAsOwner);
+        const grants = limit ?
+            await this.delegate(asked, await this.resolveHeld(limit, actsAsOwner)) :
+            await Promise.all(asked.map((grant) => normalizeGrant(grant)));
         const value = `${this.prefix}${randomBytes(32).toBase64({ alphabet: 'base64url', omitPadding: true })}`;
+
         const record : ApiToken = compact({
             id: createUUIDv7(),
             name,
             grants,
-            actsAsCreator: !!actsAsCreator,
+            actsAsOwner: !!actsAsOwner,
             expiresAt,
             createdAt,
-            creatorType: identity.type,
-            creatorId: identity.id,
-            creatorRealmId: identity.realmId,
-            creatorRealmName: identity.realmName,
-            creatorClientId: identity.clientId,
-            creatorName: creator.token?.name ?? creator.name,
+            ownerType: owner?.type,
+            ownerId: owner?.id,
+            ownerRealmId: owner?.realmId,
+            ownerRealmName: owner?.realmName,
+            ownerClientId: owner?.clientId,
+            ownerName,
             hash: hashValue(value),
         });
 
         await this.repository.insert(record);
 
         return {
-            token: compact(omitRecord(record, ['hash'])),
+            token: omitRecord(record, ['hash']),
             value,
         };
     }
 
     /**
-     * The actor of a value; undefined, without a read, for a value without the
+     * The token of a value, one acting as its owner with only those of its grants
+     * the owner holds now; undefined, without a read, for a value without the
      * app's prefix, which is another authenticator's. Rejects with an
-     * `ApiTokenError` for one that is unknown, expired, damaged or of a creator
-     * who is not active, with an `UpstreamError` when the creator could not be
+     * `ApiTokenError` for one that is unknown, expired, damaged or of an owner
+     * who is not active, with an `UpstreamError` when the owner could not be
      * resolved, and with the reason of the signal once that is aborted.
      */
-    async verify(value: string, signal?: AbortSignal) : Promise<ApiTokenActor | undefined> {
+    async verify(value: string, signal?: AbortSignal) : Promise<ApiToken | undefined> {
         signal?.throwIfAborted();
 
         if (typeof value !== 'string' || !value.startsWith(this.prefix)) {
             return undefined;
         }
 
-        const record = await untilAborted(() => this.repository.findOneBy({ hash: hashValue(value) }), signal);
+        const record = await untilAborted(
+            () => this.repository.findOneBy({ hash: hashValue(value) }),
+            signal,
+        );
 
         if (!record) {
             throw ApiTokenError.invalid();
@@ -229,26 +230,21 @@ export class ApiTokenService implements IApiTokenService {
             throw ApiTokenError.expired();
         }
 
-        const creator = await readCreator(token);
-        const actor = token.actsAsCreator ?
-            await createApiTokenActor({ ...token, grants: await this.narrowToCreator(token.grants, creator, signal) }, creator, false) :
-            await createApiTokenActor(token, {
-                type: API_TOKEN_IDENTITY_TYPE,
-                id: token.id,
-                realmId: creator.realmId,
-                realmName: creator.realmName,
-            }, false);
+        const owner = await readOwner(token);
+        const grants = owner && token.actsAsOwner ?
+            await this.narrowToOwner(token.grants, owner, signal) :
+            token.grants;
 
         signal?.throwIfAborted();
 
-        // not before the creator was resolved, which may take long; two writes at once may still land in either order
+        // not before the owner was resolved, which may take long; two writes at once may still land in either order
         const now = this.clock.now();
 
         if (token.lastUsedAt === undefined || now - token.lastUsedAt >= LAST_USED_INTERVAL) {
             this.touch(token.id, now);
         }
 
-        return actor;
+        return { ...token, grants };
     }
 
     /**
@@ -293,49 +289,81 @@ export class ApiTokenService implements IApiTokenService {
         return this.repository.removeById(id);
     }
 
-    /** Those of the grants the creator could still pass on. */
-    protected async narrowToCreator(grants: Grant[], creator: ActorIdentity, signal?: AbortSignal) : Promise<Grant[]> {
-        const { resolveCreatorSnapshot } = this;
+    /** The identity of the owner, undefined for a token of nobody. */
+    protected async resolveOwner(input: ActorIdentity | null, actsAsOwner: boolean) : Promise<ActorIdentity | undefined> {
+        const owner = input ? await parseIdentity(input) : undefined;
 
-        if (resolveCreatorSnapshot === 'unchecked') {
-            return grants;
+        if (actsAsOwner && !(owner && isLogin(owner))) {
+            throw new ValidationError('An API token can only act as a user or client.');
         }
 
-        if (typeof resolveCreatorSnapshot !== 'function') {
-            throw ApiTokenError.creatorUnsupported();
+        return owner;
+    }
+
+    /** What an owner holding the grants may pass on to a token. */
+    protected async resolveHeld(grants: Grant[], actsAsOwner: boolean, signal?: AbortSignal) : Promise<Grant[]> {
+        const { definitions: source } = this;
+
+        if (!source) {
+            throw new ValidationError('The grants of an owner can only be read with the definitions of the permissions.');
         }
 
-        let held : Grant[] | undefined;
+        let definitions : Grant[];
 
         try {
-            held = await untilAborted(async () => {
-                const snapshot = await resolveCreatorSnapshot({ ...creator }, signal);
+            definitions = typeof source === 'function' ?
+                await untilAborted(async () => source(signal), signal) :
+                source;
 
-                return snapshot ? resolveDelegableGrants(snapshot, true) : undefined;
-            }, signal);
+            if (!Array.isArray(definitions)) {
+                throw new TypeError('The definitions of the permissions are no list.');
+            }
         } catch (cause) {
             signal?.throwIfAborted();
 
-            throw new UpstreamError({ message: 'The creator of the API token could not be resolved.', cause });
+            throw new UpstreamError({ message: 'The definitions of the permissions could not be loaded.', cause });
         }
 
-        if (!held) {
-            throw ApiTokenError.creatorInactive();
-        }
-
-        const normalized = await Promise.all(grants.map((grant) => normalizeGrant(grant)));
-
-        return normalized.filter((grant) => held.some((parent) => isGrantCovered(parent, grant)));
+        return resolveDelegableGrants({ definitions, grants }, actsAsOwner);
     }
 
-    protected async delegate(asked: Grant[], snapshot: AuthorizationSnapshot, actsAsCreator: boolean) : Promise<Grant[]> {
-        if (!Array.isArray(asked) || asked.length === 0) {
-            throw new ValidationError('An API token needs at least one grant.');
+    /** Those of the grants the owner could still pass on. */
+    protected async narrowToOwner(grants: Grant[], owner: ActorIdentity, signal?: AbortSignal) : Promise<Grant[]> {
+        const { resolveOwnerGrants } = this;
+
+        if (resolveOwnerGrants === 'unchecked') {
+            return grants;
         }
 
-        assertGrantLimits(asked);
+        if (typeof resolveOwnerGrants !== 'function') {
+            throw ApiTokenError.ownerUnsupported();
+        }
 
-        const held = await resolveDelegableGrants(snapshot, actsAsCreator);
+        let current : Grant[] | null | undefined;
+
+        try {
+            current = await untilAborted(async () => resolveOwnerGrants({ ...owner }, signal), signal);
+
+            if (current && !Array.isArray(current)) {
+                throw new TypeError('The grants of the owner are no list.');
+            }
+        } catch (cause) {
+            signal?.throwIfAborted();
+
+            throw new UpstreamError({ message: 'The owner of the API token could not be resolved.', cause });
+        }
+
+        if (!current) {
+            throw ApiTokenError.ownerInactive();
+        }
+
+        const held = await this.resolveHeld(current, true, signal);
+
+        return pickCovered(await Promise.all(grants.map((grant) => normalizeGrant(grant))), held);
+    }
+
+    /** The grants asked for, normalized, each covered by one of `held`. */
+    protected async delegate(asked: Grant[], held: Grant[]) : Promise<Grant[]> {
         const grants = await Promise.all(asked.map((grant) => normalizeGrant(grant)));
 
         assertNoForeignPattern(grants, held);

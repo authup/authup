@@ -5,9 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ActorIdentity, AuthorizationGrant } from '@authup/access';
+import type { ActorIdentity, AuthorizationGrant, AuthorizationSnapshot } from '@authup/access';
 import { buildAuthorizationSnapshot } from '@authup/access';
-import type { ApiTokenCreator } from '../../src/index.ts';
 
 export const REALM_ID = '0198f0a0-0000-7000-8000-000000000001';
 export const REALM_ID_OTHER = '0198f0a0-0000-7000-8000-000000000002';
@@ -27,6 +26,9 @@ export const SYSTEM_DEFAULT = {
     children: [{ type: 'identity' }, { type: 'permissionBinding' }],
 };
 
+/** Who creates a token for themselves, and what they hold. */
+export type Login = { identity: ActorIdentity, snapshot: AuthorizationSnapshot };
+
 export type LoginOptions = {
     /** The policies of the definition of every permission granted. */
     definition?: Record<string, any>[],
@@ -37,8 +39,8 @@ export type LoginOptions = {
     identity?: ActorIdentity,
 };
 
-/** A creator signed in through authup: its catalog and introspected grants as a real snapshot. */
-export async function createLogin(options: LoginOptions) : Promise<ApiTokenCreator> {
+/** A user signed in through authup: its catalog and introspected grants as a real snapshot. */
+export async function createLogin(options: LoginOptions) : Promise<Login> {
     const definition = options.definition ?? [SYSTEM_DEFAULT];
     const names = new Map(options.grants.map((grant) => [
         `${grant.realm_id}/${grant.client_id}/${grant.name}`,
@@ -53,7 +55,6 @@ export async function createLogin(options: LoginOptions) : Promise<ApiTokenCreat
 
     return {
         identity: options.identity ?? USER,
-        token: null,
         snapshot: await buildAuthorizationSnapshot({
             catalog: {
                 policies: {
@@ -65,4 +66,9 @@ export async function createLogin(options: LoginOptions) : Promise<ApiTokenCreat
             grants: options.grants,
         }),
     };
+}
+
+/** The owner of a token, limited by what they hold. */
+export function toOwner({ identity, snapshot }: Login) {
+    return { ...identity, grants: snapshot.grants! };
 }

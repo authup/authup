@@ -7,7 +7,7 @@
 
 import { AuthupError, ErrorCode } from '@authup/errors';
 
-/** A value with the app's prefix that is no usable token: unknown, revoked, expired, damaged or of a creator it cannot act as. */
+/** A value with the app's prefix that is no usable token: unknown, revoked, expired, damaged or of an owner it cannot act as. */
 export class ApiTokenError extends AuthupError {
     static invalid() : ApiTokenError {
         return new ApiTokenError({ code: ErrorCode.JWT_INVALID, message: 'The API token is not known.' });
@@ -22,12 +22,12 @@ export class ApiTokenError extends AuthupError {
         return new ApiTokenError({ code: ErrorCode.JWT_INVALID, message: 'The stored API token is incomplete.' });
     }
 
-    static creatorInactive() : ApiTokenError {
-        return new ApiTokenError({ code: ErrorCode.JWT_INACTIVE, message: 'The creator of the API token is not active.' });
+    static ownerInactive() : ApiTokenError {
+        return new ApiTokenError({ code: ErrorCode.JWT_INACTIVE, message: 'The owner of the API token is not active.' });
     }
 
-    /** The app has no `resolveCreatorSnapshot`. */
-    static creatorUnsupported() : ApiTokenError {
-        return new ApiTokenError({ code: ErrorCode.JWT_INACTIVE, message: 'API tokens acting as their creator are not accepted here.' });
+    /** The app has no `resolveOwnerGrants`. */
+    static ownerUnsupported() : ApiTokenError {
+        return new ApiTokenError({ code: ErrorCode.JWT_INACTIVE, message: 'API tokens acting as their owner are not accepted here.' });
     }
 }

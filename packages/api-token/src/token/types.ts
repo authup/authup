@@ -5,10 +5,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ActorIdentity, AuthorizationSnapshot, Grant } from '@authup/access';
+import type { ActorIdentity, Grant } from '@authup/access';
 import type { IQuery, QueryBuildInput } from '@rapiq/core';
 import type { EntityRepositoryFindManyResult, IEntityRepository } from 'repoly';
-import type { ApiTokenReference, IApiTokenVerifier } from '../actor/index.ts';
 import type { IClock } from '../clock/index.ts';
 
 /** An optional member a storage answers as null counts as absent. */
@@ -19,18 +18,18 @@ export type ApiToken = {
     name: string,
     grants: Grant[],
     /**
-     * Whether the token acts as its creator, an authup user or client. If not,
-     * it is an identity of its own, in the creator's realm.
+     * Whether the token acts as its owner, an authup user or client. If not,
+     * it is an identity of its own, in the owner's realm.
      */
-    actsAsCreator: boolean,
-    /** The identity of the creator, which never changes. */
-    creatorType: string,
-    creatorId: string,
-    creatorRealmId?: string,
-    creatorRealmName?: string,
-    creatorClientId?: string,
-    /** What the creator was called, for people. */
-    creatorName?: string,
+    actsAsOwner: boolean,
+    /** The identity the token belongs to, which never changes. All absent for a token of nobody. */
+    ownerType?: string,
+    ownerId?: string,
+    ownerRealmId?: string,
+    ownerRealmName?: string,
+    ownerClientId?: string,
+    /** What the owner was called, for people. */
+    ownerName?: string,
     /** The first instant the token is refused at. Absent, it never expires. */
     expiresAt?: number,
     /** When it was last used, about a minute behind at most. */
@@ -41,31 +40,35 @@ export type ApiToken = {
     hash?: string,
 };
 
-export type ApiTokenCreator = {
-    identity: ActorIdentity,
-    snapshot: AuthorizationSnapshot,
-    /**
-     * The token the creator is signed in by, null for a login. A stored token
-     * creates none, so it must be told and has no default.
-     */
-    token: ApiTokenReference | null,
-    /** What a login is called, for `creatorName`. */
+export type ApiTokenOwner = ActorIdentity & {
+    /** What the owner is called, for `ownerName`. */
     name?: string,
+    /**
+     * What the owner holds, which limits the token. Null says on purpose that
+     * nothing does: the app vouches for the grants of the token.
+     */
+    grants: Grant[] | null,
 };
 
+/** Everything here decides what the token may do: never pass the body of a request as it is. */
 export type ApiTokenCreateInput = {
     name: string,
     /**
      * What the token may do: each grant must carry every restriction of a grant
-     * the creator holds. Without a `realmScope` it reaches its own realm only.
+     * the owner holds. Without a `realmScope` it reaches its own realm only.
      */
     grants: Grant[],
-    expiresAt?: number,
     /**
-     * Whether the token acts as its creator, who must be an authup user or
-     * client. Needs the service's `resolveCreatorSnapshot`.
+     * Whom the token belongs to. Null for a token of nobody, which the app
+     * itself creates: it has no realm, and its grants are taken as given.
      */
-    actsAsCreator?: boolean,
+    owner: ApiTokenOwner | null,
+    /**
+     * Whether the token acts as its owner, who must be an authup user or
+     * client. Needs the service's `resolveOwnerGrants`.
+     */
+    actsAsOwner?: boolean,
+    expiresAt?: number,
 };
 
 /** The storage of the tokens. `hash` should be a unique key. */
@@ -73,11 +76,11 @@ export interface IApiTokenRepository extends IEntityRepository<ApiToken> {
 
 }
 
-/** What the creator holds now; nothing for one that is not active any more. */
-export type ApiTokenCreatorSnapshotResolver = (
-    creator: ActorIdentity,
+/** What the owner holds now; null or undefined for one that is not active any more. */
+export type ApiTokenOwnerGrantsResolver = (
+    owner: ActorIdentity,
     signal?: AbortSignal,
-) => Promise<AuthorizationSnapshot | null | undefined> | AuthorizationSnapshot | null | undefined;
+) => Promise<Grant[] | null | undefined> | Grant[] | null | undefined;
 
 export type ApiTokenServiceOptions = {
     repository: IApiTokenRepository,
@@ -86,27 +89,38 @@ export type ApiTokenServiceOptions = {
     /** The source of time. Defaults to the system clock. */
     clock?: IClock,
     /**
-     * Asked on every verification of a token acting as its creator, which then
-     * has only those of its grants the creator could still pass on. Nothing is
+     * The permissions of the app with the policies every holder is bound by, as
+     * the `definitions` of an `AuthorizationSnapshot`. A function is asked each
+     * time the grants of an owner are read and may answer from a cache. Needed
+     * wherever the grants of an owner limit a token.
+     */
+    definitions?: Grant[] | ((signal?: AbortSignal) => Promise<Grant[]> | Grant[]),
+    /**
+     * Asked on every verification of a token acting as its owner, which then
+     * has only those of its grants the owner could still pass on. Nothing is
      * cached here. `'unchecked'` says on purpose that nobody is asked: such a
      * token keeps its grants until it expires or is revoked, whatever happens
-     * to its creator. Without either, no such token is created or accepted.
+     * to its owner. Without either, no such token is created or accepted.
      */
-    resolveCreatorSnapshot?: ApiTokenCreatorSnapshotResolver | 'unchecked',
+    resolveOwnerGrants?: ApiTokenOwnerGrantsResolver | 'unchecked',
     /** Told of a failed write of `lastUsedAt`, which no caller waits for. */
     onError?: (error: unknown) => void,
 };
 
-export interface IApiTokenService extends IApiTokenVerifier {
+export interface IApiTokenService {
     getDelegableGrants(
-        creator: ApiTokenCreator,
-        options?: Pick<ApiTokenCreateInput, 'actsAsCreator'>
+        owner: ApiTokenOwner & { grants: Grant[] },
+        options?: Pick<ApiTokenCreateInput, 'actsAsOwner'>
     ) : Promise<Grant[]>;
 
-    create(
-        input: ApiTokenCreateInput,
-        creator: ApiTokenCreator
-    ) : Promise<{ token: ApiToken, value: string }>;
+    /**
+     * Who calls is not known here. The app refuses a caller who may not create a
+     * token for that owner, and one signed in by an API token.
+     */
+    create(input: ApiTokenCreateInput) : Promise<{ token: ApiToken, value: string }>;
+
+    /** The usable token of a value, undefined for one that is another authenticator's. */
+    verify(value: string, signal?: AbortSignal) : Promise<ApiToken | undefined>;
 
     getMany(query?: IQuery | QueryBuildInput<ApiToken>) : Promise<EntityRepositoryFindManyResult<ApiToken>>;
 

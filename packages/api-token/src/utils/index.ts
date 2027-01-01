@@ -6,4 +6,5 @@
  */
 
 export * from './abort.ts';
+export * from './compact.ts';
 export * from './hash.ts';

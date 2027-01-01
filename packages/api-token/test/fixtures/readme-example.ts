@@ -1,41 +1,29 @@
-import type { Grant } from '@authup/access';
 import { evaluateRecord } from '@authup/access';
 import type { ApiToken } from '@authup/api-token';
-import { ApiTokenService, StaticApiTokenVerifier } from '@authup/api-token';
+import { ApiTokenService, createApiTokenActor } from '@authup/api-token';
 import { MemoryEntityRepository } from '@repoly/memory';
 
 export async function run() {
-    // the first login: a token from the app's configuration
-    const all: Grant[] = [
-        { permission: { name: 'post_read' }, realmScope: 'any' },
-        { permission: { name: 'post_update' }, realmScope: 'any' },
-    ];
-    const admins = await StaticApiTokenVerifier.create([
-        {
-            name: 'admin',
-            value: 'a-long-secret-from-the-environment',
-            grants: all,
-        },
-    ]);
-    const admin = await admins.verify('a-long-secret-from-the-environment');
-
-    // a token for a script that may edit the posts of one team
     const repository = new MemoryEntityRepository<ApiToken>({ uniqueProperties: [['hash']] });
     const tokens = new ApiTokenService({ repository, prefix: 'blog' });
+
+    // a token of the app itself, for a script that may edit the posts of one team
     const { value } = await tokens.create({
         name: 'newsletter',
+        owner: null,
         grants: [{
             permission: { name: 'post_update' },
             realmScope: 'any',
             policies: [{ type: 'attributes', query: { team: 'news' } }],
         }],
         expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
-    }, admin!);
+    });
 
     // a request with it: undefined would mean another authenticator's credential
-    const actor = await tokens.verify(value);
+    const token = await tokens.verify(value);
+    const actor = await createApiTokenActor(token!);
 
-    const edit = (team: string) => evaluateRecord(actor!.permissionEvaluator, {
+    const edit = (team: string) => evaluateRecord(actor.permissionEvaluator, {
         name: 'post_update',
         realm: null,
         data: { attributes: { team } },

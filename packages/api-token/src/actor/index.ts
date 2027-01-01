@@ -6,6 +6,5 @@
  */
 
 export * from './constants.ts';
-export * from './identity.ts';
 export * from './module.ts';
 export * from './types.ts';

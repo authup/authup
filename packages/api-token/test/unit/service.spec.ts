@@ -6,7 +6,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import type { AuthorizationGrant, AuthorizationSnapshot } from '@authup/access';
+import type { AuthorizationGrant, Grant } from '@authup/access';
 import { defineQuery, eq, or } from '@rapiq/core';
 import {
     describe,
@@ -17,46 +17,50 @@ import {
 import type {
     ApiToken,
     ApiTokenCreateInput,
-    ApiTokenCreator,
     ApiTokenServiceOptions,
 } from '../../src/index.ts';
 import {
     ApiTokenError,
     ApiTokenService,
+    createApiTokenActor,
 } from '../../src/index.ts';
 import {
     REALM_ID,
     SYSTEM_DEFAULT,
     USER,
     createLogin,
-} from '../utils/creator.ts';
+    toOwner,
+} from '../utils/login.ts';
+import type { Login } from '../utils/login.ts';
 import { createRepository } from '../utils/repository.ts';
 
 const NOW = 1_000_000;
-const CREATOR = {
-    creatorType: USER.type,
-    creatorId: USER.id,
-    creatorRealmId: USER.realmId,
-    creatorRealmName: USER.realmName,
-    creatorName: 'Admin',
+const OWNER = {
+    ownerType: USER.type,
+    ownerId: USER.id,
+    ownerRealmId: USER.realmId,
+    ownerRealmName: USER.realmName,
+    ownerName: 'Admin',
 };
 
 async function setup(options: Partial<ApiTokenServiceOptions> = {}) {
     const clock = { now: NOW };
+    const creator = await createLogin({ grants: [{ name: 'post_update', realm_scope: 'any' }] });
     const repository = createRepository();
     const service = new ApiTokenService({
         repository,
         prefix: 'app',
-        resolveCreatorSnapshot: 'unchecked',
+        definitions: creator.snapshot.definitions,
+        resolveOwnerGrants: 'unchecked',
         clock: { now: () => clock.now },
         ...options,
     });
-    const creator = { ...await createLogin({ grants: [{ name: 'post_update', realm_scope: 'any' }] }), name: 'Admin' };
-    const create = (input: Partial<ApiTokenCreateInput> = {}, by: ApiTokenCreator = creator) => service.create({
+    const create = (input: Partial<ApiTokenCreateInput> = {}, by: Login = creator) => service.create({
         name: 'ci',
         grants: [{ permission: { name: 'post_update' } }],
+        owner: { ...toOwner(by), name: 'Admin' },
         ...input,
-    }, by);
+    });
 
     return {
         clock,
@@ -127,7 +131,7 @@ describe('getMany', () => {
         expect(latest.data.map((token) => token.name)).toEqual(['third', 'second']);
     });
 
-    it('finds the tokens of a creator, whole', async () => {
+    it('finds the tokens of an owner, whole', async () => {
         const {
             service,
             creator,
@@ -139,7 +143,7 @@ describe('getMany', () => {
 
         const find = (query: any) => service.getMany(defineQuery<ApiToken>(query));
 
-        expect((await find({ filters: { creatorId: USER.id }, fields: ['name'] })).data).toEqual([token]);
+        expect((await find({ filters: { ownerId: USER.id }, fields: ['name'] })).data).toEqual([token]);
 
         for (const query of [
             { filters: { hash: 'a' } },
@@ -190,10 +194,10 @@ describe('create', () => {
                 realmScope: 'own',
                 policies: [],
             }],
-            actsAsCreator: false,
+            actsAsOwner: false,
             expiresAt: NOW + 1,
             createdAt: NOW,
-            ...CREATOR,
+            ...OWNER,
         });
 
         const hash = createHash('sha256').update(value).digest('hex');
@@ -241,7 +245,7 @@ describe('create', () => {
         const input : Partial<ApiTokenCreateInput> = {};
         const reads : string[] = [];
 
-        for (const [key, value] of Object.entries({ actsAsCreator: true, expiresAt: NOW + 1 })) {
+        for (const [key, value] of Object.entries({ actsAsOwner: true, expiresAt: NOW + 1 })) {
             Object.defineProperty(input, key, {
                 enumerable: true,
                 get: () => {
@@ -252,9 +256,13 @@ describe('create', () => {
             });
         }
 
-        Object.assign(input, { name: 'ci', grants: [{ permission: { name: 'post_update' } }] });
-        await service.create(input as ApiTokenCreateInput, creator);
-        expect(reads.toSorted()).toEqual(['actsAsCreator', 'expiresAt']);
+        Object.assign(input, {
+            name: 'ci',
+            grants: [{ permission: { name: 'post_update' } }],
+            owner: toOwner(creator),
+        });
+        await service.create(input as ApiTokenCreateInput);
+        expect(reads.toSorted()).toEqual(['actsAsOwner', 'expiresAt']);
     });
 });
 
@@ -293,27 +301,19 @@ describe('verify', () => {
             ...await find(where),
         }) as any);
 
-        const actor = await service.verify(value);
-
-        expect(actor!.token).toEqual({
-            id: token.id,
-            name: 'ci',
-            isStatic: false,
-        });
-        expect(actor!.identity).toMatchObject({ type: 'apiToken', id: token.id });
+        expect(await service.verify(value)).toStrictEqual(token);
     });
 
-    it('answers the actor, naming the token', async () => {
+    it('answers the token, without its hash, which makes an actor', async () => {
         const { service, create } = await setup();
         const { token, value } = await create({ expiresAt: NOW + 1 });
-        const actor = (await service.verify(value))!;
+        const verified = (await service.verify(value))!;
 
-        expect(actor.token).toEqual({
-            id: token.id,
-            name: 'ci',
-            isStatic: false,
-            expiresAt: NOW + 1,
-        });
+        expect(verified).toStrictEqual(token);
+
+        const actor = await createApiTokenActor(verified);
+
+        expect(actor.token).toBe(verified);
         expect(actor.identity).toEqual({
             type: 'apiToken',
             id: token.id,
@@ -410,18 +410,18 @@ describe('verify', () => {
     });
 });
 
-describe('the creator a token acts as', () => {
+describe('the owner a token acts as', () => {
     it('is asked for on every verification, with the signal of the caller', async () => {
         const { creator } = await setup();
-        const resolveCreatorSnapshot = vi.fn(() => creator.snapshot);
-        const { service, create } = await setup({ resolveCreatorSnapshot });
-        const { token, value } = await create({ actsAsCreator: true });
+        const resolveOwnerGrants = vi.fn(() => creator.snapshot.grants);
+        const { service, create } = await setup({ resolveOwnerGrants });
+        const { token, value } = await create({ actsAsOwner: true });
         const { signal } = new AbortController();
 
-        expect(token).toMatchObject({ actsAsCreator: true, ...CREATOR });
+        expect(token).toMatchObject({ actsAsOwner: true, ...OWNER });
         await service.verify(value, signal);
-        await expect(service.verify(value, signal)).resolves.toMatchObject({ identity: USER });
-        expect(resolveCreatorSnapshot.mock.calls).toEqual([[USER, signal], [USER, signal]]);
+        await expect(service.verify(value, signal)).resolves.toMatchObject({ actsAsOwner: true, ownerId: USER.id });
+        expect(resolveOwnerGrants.mock.calls).toEqual([[USER, signal], [USER, signal]]);
     });
 
     it('takes the grants the creator lost from the token, and gives them back', async () => {
@@ -430,16 +430,17 @@ describe('the creator a token acts as', () => {
         const read = { name: 'post_read', realm_scope: 'any' } as const;
         const creator = await held([update, read]);
         let { snapshot } = creator;
-        const { service } = await setup({ resolveCreatorSnapshot: async () => snapshot });
+        const { service } = await setup({ definitions: async () => snapshot.definitions, resolveOwnerGrants: async () => snapshot.grants });
         const { value } = await service.create({
             name: 'ci',
-            actsAsCreator: true,
+            actsAsOwner: true,
             grants: [
                 { permission: { name: 'post_update' }, realmScope: 'any' },
                 { permission: { name: 'post_read' } },
             ],
-        }, creator);
-        const names = async () => (await (await service.verify(value))!.grants()).map((grant) => grant.permission.name);
+            owner: toOwner(creator),
+        });
+        const names = async () => (await service.verify(value))!.grants.map((grant) => grant.permission.name);
 
         expect(await names()).toEqual(['post_update', 'post_read']);
 
@@ -453,7 +454,7 @@ describe('the creator a token acts as', () => {
             expect(await names()).toEqual(expected);
         }
 
-        const actor = (await service.verify(value))!;
+        const actor = await createApiTokenActor((await service.verify(value))!);
 
         await expect(actor.permissionEvaluator.evaluate({ name: 'post_update' })).rejects.toThrow();
         ({ snapshot } = creator);
@@ -465,9 +466,9 @@ describe('the creator a token acts as', () => {
             service,
             repository,
             create,
-        } = await setup({ resolveCreatorSnapshot: async () => answer });
+        } = await setup({ resolveOwnerGrants: async () => answer });
         const write = vi.spyOn(repository, 'updateById');
-        const { value } = await create({ actsAsCreator: true });
+        const { value } = await create({ actsAsOwner: true });
 
         await expect(service.verify(value)).rejects.toMatchObject({ code: 'inactive_token' });
         expect(write).not.toHaveBeenCalled();
@@ -476,30 +477,58 @@ describe('the creator a token acts as', () => {
     it('refuses with an error of its own when there is no answer', async () => {
         const cause = new Error('down');
 
-        for (const resolveCreatorSnapshot of [() => Promise.reject(cause), () => {
+        for (const resolveOwnerGrants of [() => Promise.reject(cause), () => {
             throw cause;
         }]) {
-            const { service, create } = await setup({ resolveCreatorSnapshot });
-            const { value } = await create({ actsAsCreator: true });
+            const { service, create } = await setup({ resolveOwnerGrants });
+            const { value } = await create({ actsAsOwner: true });
 
             await expect(service.verify(value)).rejects.toMatchObject({ code: 'upstream_error', cause });
         }
 
-        // no snapshot either
-        const { service, create } = await setup({ resolveCreatorSnapshot: () => true as any });
-        const { value } = await create({ actsAsCreator: true });
+        // no list either
+        const { service, create } = await setup({ resolveOwnerGrants: () => true as any });
+        const { value } = await create({ actsAsOwner: true });
 
         await expect(service.verify(value)).rejects.toMatchObject({ code: 'upstream_error' });
     });
 
+    it('refuses where the definitions cannot be loaded, and asks for them each time', async () => {
+        const { creator } = await setup();
+        const cause = new Error('down');
+        const definitions = vi.fn<() => Promise<Grant[]>>().mockResolvedValue(creator.snapshot.definitions);
+        const { service, create } = await setup({ definitions, resolveOwnerGrants: () => creator.snapshot.grants });
+        const { value } = await create({ actsAsOwner: true });
+
+        await service.verify(value);
+        expect(definitions).toHaveBeenCalledTimes(2);
+
+        definitions.mockRejectedValue(cause);
+        await expect(create()).rejects.toMatchObject({ code: 'upstream_error', cause });
+        await expect(service.verify(value)).rejects.toMatchObject({ code: 'upstream_error', cause });
+
+        definitions.mockResolvedValue(undefined as any);
+        await expect(create()).rejects.toMatchObject({ code: 'upstream_error' });
+        await expect(service.verify(value)).rejects.toMatchObject({ code: 'upstream_error' });
+    });
+
+    it('needs the definitions', async () => {
+        await expect(setup({ definitions: undefined, resolveOwnerGrants: () => [] })).rejects.toMatchObject({ code: 'bad_request' });
+
+        const { create } = await setup({ definitions: undefined });
+
+        await expect(create()).rejects.toMatchObject({ code: 'bad_request' });
+        await expect(create({ owner: null })).resolves.toBeDefined();
+    });
+
     it('ends with the request, whoever the token acts as', async () => {
-        for (const actsAsCreator of [false, true]) {
+        for (const actsAsOwner of [false, true]) {
             const {
                 service,
                 repository,
                 create,
-            } = await setup({ resolveCreatorSnapshot: 'unchecked' });
-            const { token: { id }, value } = await create({ actsAsCreator });
+            } = await setup({ resolveOwnerGrants: 'unchecked' });
+            const { token: { id }, value } = await create({ actsAsOwner });
             const write = vi.spyOn(repository, 'updateById');
             const read = vi.spyOn(repository, 'findOneBy');
 
@@ -565,38 +594,38 @@ describe('the creator a token acts as', () => {
 
     it('takes the last use after the creator was resolved, which may take long', async () => {
         const { creator: { snapshot } } = await setup();
-        const slow = Promise.withResolvers<AuthorizationSnapshot>();
-        const resolveCreatorSnapshot = vi.fn<() => Promise<AuthorizationSnapshot>>().mockReturnValueOnce(slow.promise).mockResolvedValue(snapshot);
+        const slow = Promise.withResolvers<Grant[] | undefined>();
+        const resolveOwnerGrants = vi.fn<() => Promise<Grant[] | undefined>>().mockReturnValueOnce(slow.promise).mockResolvedValue(snapshot.grants);
         const {
             clock,
             service,
             create,
-        } = await setup({ resolveCreatorSnapshot });
-        const { token, value } = await create({ actsAsCreator: true });
+        } = await setup({ resolveOwnerGrants });
+        const { token, value } = await create({ actsAsOwner: true });
         const first = service.verify(value);
 
-        await vi.waitFor(() => expect(resolveCreatorSnapshot).toHaveBeenCalledTimes(1));
+        await vi.waitFor(() => expect(resolveOwnerGrants).toHaveBeenCalledTimes(1));
         clock.now = NOW + 300_000;
         await service.verify(value);
-        slow.resolve(snapshot);
+        slow.resolve(snapshot.grants);
         await first;
 
         expect(await service.getOne(token.id)).toMatchObject({ lastUsedAt: NOW + 300_000 });
     });
 
     it('is not waited for once the request is gone', async () => {
-        const resolveCreatorSnapshot = vi.fn(() => new Promise<AuthorizationSnapshot>(() => {}));
+        const resolveOwnerGrants = vi.fn(() => new Promise<Grant[] | undefined>(() => {}));
         const {
             service,
             repository,
             create,
-        } = await setup({ resolveCreatorSnapshot });
-        const { token: { id }, value } = await create({ actsAsCreator: true });
+        } = await setup({ resolveOwnerGrants });
+        const { token: { id }, value } = await create({ actsAsOwner: true });
         const read = vi.spyOn(repository, 'findOneBy');
         const controller = new AbortController();
         const pending = service.verify(value, controller.signal);
 
-        await vi.waitFor(() => expect(resolveCreatorSnapshot).toHaveBeenCalledTimes(1));
+        await vi.waitFor(() => expect(resolveOwnerGrants).toHaveBeenCalledTimes(1));
         controller.abort(new Error('gone'));
         await expect(pending).rejects.toThrow('gone');
 
@@ -613,7 +642,7 @@ describe('the creator a token acts as', () => {
             return repository.findOneById(id);
         });
         await expect(service.verify(value, late.signal)).rejects.toThrow('late');
-        expect(resolveCreatorSnapshot).toHaveBeenCalledTimes(1);
+        expect(resolveOwnerGrants).toHaveBeenCalledTimes(1);
     });
 
     it('is never lost: what a storage drops refuses the token', async () => {
@@ -625,63 +654,67 @@ describe('the creator a token acts as', () => {
 
         for (const identity of [USER, client]) {
             const { creator: { snapshot } } = await setup();
-            const resolveCreatorSnapshot = vi.fn(() => snapshot);
+            const resolveOwnerGrants = vi.fn(() => snapshot.grants);
             const {
                 service,
                 repository,
                 creator,
                 create,
-            } = await setup({ resolveCreatorSnapshot });
-            const { value } = await create({ actsAsCreator: true }, { ...creator, identity });
+            } = await setup({ resolveOwnerGrants });
+            const { value } = await create({ actsAsOwner: true }, { ...creator, identity });
             const [record] = await repository.findManyBy({});
             const read = vi.spyOn(repository, 'findOneBy');
 
             for (const change of [
-                { creatorId: null },
-                { creatorId: undefined },
-                { creatorId: 'anna' },
-                { creatorType: null },
-                { creatorType: undefined },
-                { creatorType: 'apiToken' },
-                { creatorRealmId: 'one' },
-                { actsAsCreator: null },
-                { actsAsCreator: undefined },
-                { actsAsCreator: 1 },
-                { actsAsCreator: 0 },
-                { actsAsCreator: 'true' },
-                { actsAsCreator: false, creatorId: null },
+                { ownerId: null },
+                { ownerId: undefined },
+                { ownerId: 'anna' },
+                { ownerType: null },
+                { ownerType: undefined },
+                { ownerType: 'apiToken' },
+                { ownerRealmId: 'one' },
+                { actsAsOwner: null },
+                { actsAsOwner: undefined },
+                { actsAsOwner: 1 },
+                { actsAsOwner: 0 },
+                { actsAsOwner: 'true' },
+                { actsAsOwner: false, ownerId: null },
             ]) {
                 read.mockResolvedValueOnce({ ...record!, ...change } as any);
                 await expect(service.verify(value), JSON.stringify(change)).rejects.toMatchObject({ code: 'invalid_token' });
             }
 
-            expect(resolveCreatorSnapshot).not.toHaveBeenCalled();
-            await expect(service.verify(value)).resolves.toMatchObject({ identity });
+            expect(resolveOwnerGrants).not.toHaveBeenCalled();
+            await expect(service.verify(value)).resolves.toMatchObject({
+                actsAsOwner: true,
+                ownerType: identity.type,
+                ownerId: identity.id,
+            });
         }
     });
 
     it('needs a decision of the app', async () => {
-        const decided = await setup({ resolveCreatorSnapshot: 'unchecked' });
-        const { value } = await decided.create({ actsAsCreator: true });
+        const decided = await setup({ resolveOwnerGrants: 'unchecked' });
+        const { value } = await decided.create({ actsAsOwner: true });
 
-        await expect(decided.service.verify(value)).resolves.toMatchObject({ identity: USER });
+        await expect(decided.service.verify(value)).resolves.toMatchObject({ actsAsOwner: true, ownerId: USER.id });
 
-        for (const resolveCreatorSnapshot of [undefined, null, false, true] as any[]) {
-            const { service, create } = await setup({ resolveCreatorSnapshot, repository: decided.repository });
+        for (const resolveOwnerGrants of [undefined, null, false, true] as any[]) {
+            const { service, create } = await setup({ resolveOwnerGrants, repository: decided.repository });
 
-            await expect(create({ actsAsCreator: true })).rejects.toThrow('resolveCreatorSnapshot');
+            await expect(create({ actsAsOwner: true })).rejects.toThrow('resolveOwnerGrants');
             await expect(service.verify(value)).rejects.toMatchObject({ code: 'inactive_token' });
             await expect(create()).resolves.toBeDefined();
         }
     });
 
     it('is not asked for where there is none', async () => {
-        const resolveCreatorSnapshot = vi.fn(() => null);
-        const { service, create } = await setup({ resolveCreatorSnapshot });
+        const resolveOwnerGrants = vi.fn(() => null);
+        const { service, create } = await setup({ resolveOwnerGrants });
 
         await expect(service.verify((await create()).value)).resolves.toBeDefined();
         await expect(service.verify('app_unknown')).rejects.toMatchObject({ code: 'invalid_token' });
-        expect(resolveCreatorSnapshot).not.toHaveBeenCalled();
+        expect(resolveOwnerGrants).not.toHaveBeenCalled();
     });
 });
 
@@ -732,12 +765,16 @@ describe('the limits of a token', () => {
 
     it('takes a pattern only as the creator is bound by it', async () => {
         const held = attributes({ title: { $regex: '/^a/i' } });
-        const { service } = await setup();
         const creator = await createLogin({
             policies: { held },
             grants: [{ name: 'post_update', policies: ['held'] }, { name: 'post_read' }],
         });
-        const create = (name: string, ...policies: any[]) => service.create({ name: 'ci', grants: [{ permission: { name }, policies }] }, creator);
+        const { service } = await setup({ definitions: creator.snapshot.definitions });
+        const create = (name: string, ...policies: any[]) => service.create({
+            name: 'ci',
+            grants: [{ permission: { name }, policies }],
+            owner: toOwner(creator),
+        });
         const slow = attributes({ title: { $regex: '/^(a+)+$/' } });
 
         await expect(create('post_update', held)).resolves.toBeDefined();
