@@ -5,13 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IssueGroup } from '@ebec/core';
 import { createValidator } from '@validup/zod';
 import { Container, isValidupError } from 'validup';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type {
-    AuthorizationSnapshot,
+    AuthorizationEvaluatorOptions,
     Grant,
     IPermissionEvaluator,
     IPolicyEvaluator,
@@ -26,9 +25,10 @@ import {
     PolicyData,
     PolicyDefaultEvaluators,
     PolicyDefaultValidators,
-    buildAuthorizationSnapshot,
+    buildAuthorizationDefinitions,
+    buildAuthorizationGrants,
     createAuthorizationEvaluator,
-    createAuthorizationSnapshotEvaluator,
+    createAuthorizationEvaluatorFactory,
     isPermissionError,
 } from '../../../src/index.ts';
 
@@ -103,6 +103,16 @@ function binding(name: string, policies?: Policy[], extra: Partial<Grant> = {}) 
 
 const passes : Policy = { type: 'identity', types: ['user'] };
 const fails : Policy = { type: 'identity', types: ['client'] };
+
+async function createStoredEvaluator(
+    stored: { definitions: unknown, grants?: Grant[] },
+    holder?: IdentityPolicyData,
+    options: AuthorizationEvaluatorOptions = {},
+) {
+    const factory = await createAuthorizationEvaluatorFactory({ definitions: stored.definitions }, options);
+
+    return factory.create(holder ? { ...holder, grants: stored.grants } : undefined);
+}
 
 async function issuesOf(fn: () => Promise<unknown>) {
     try {
@@ -208,7 +218,256 @@ async function verdicts(evaluator: IPermissionEvaluator, contexts: PermissionEva
     return output;
 }
 
-describe('authorization snapshot', () => {
+type Random = () => number;
+
+function mulberry32(seed: number) : Random {
+    let state = seed;
+
+    return () => {
+        state = (state + 0x6D2B79F5) | 0;
+
+        let t = Math.imul(state ^ (state >>> 15), 1 | state);
+
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function pick<T>(random: Random, values: readonly T[]) : T {
+    return values[Math.floor(random() * values.length)]!;
+}
+
+function randomPolicy(random: Random, depth: number) : Policy {
+    const leaves = ['identity', 'realmMatch', 'attributes', 'date', 'permissionBinding', 'unknown'];
+    const type = pick(random, depth > 0 ? [...leaves, 'composite', 'composite'] : leaves);
+    const invert = random() < 0.25 ? { invert: true } : {};
+
+    switch (type) {
+        case 'identity':
+            return {
+                type,
+                types: [pick(random, ['user', 'client'])],
+                ...invert,
+            };
+        case 'realmMatch':
+            return random() < 0.5 ?
+                {
+                    type,
+                    attributeName: 'realmId',
+                    attributeNullMatchAll: random() < 0.5,
+                    ...invert,
+                } :
+                { type, scope: pick(random, ['own', 'ownOrNull', 'any']) };
+        case 'attributes':
+            return {
+                type,
+                query: pick(random, [
+                    { visible: { $eq: true } },
+                    { visible: false },
+                    { realmId: { $in: [realmA] } },
+                    { name: { $ne: 'x' } },
+                ]),
+                ...invert,
+            };
+        case 'date':
+            return {
+                type,
+                ...pick(random, [
+                    { start: '2020-01-01' },
+                    { end: '2020-12-31' },
+                    { start: '2020-01-01', end: '2030-12-31' },
+                ]),
+                ...invert,
+            };
+        case 'permissionBinding':
+            return { type, ...invert };
+        case 'unknown':
+            return { type: 'randomUnknown', value: 1 };
+        default:
+            return {
+                type,
+                decisionStrategy: pick(random, ['affirmative', 'unanimous']),
+                children: Array.from({ length: 1 + Math.floor(random() * 3) }, () => randomPolicy(random, depth - 1)),
+                ...invert,
+            };
+    }
+}
+
+type RandomContext = {
+    name: string | string[],
+    realmId: string | null | undefined,
+    row?: {
+        realmId?: string | null,
+        visible: boolean,
+        date?: string
+    },
+};
+
+function randomCase(random: Random) {
+    const ids = Array.from({ length: 3 + Math.floor(random() * 4) }, (_, i) => `p${i}`);
+    const policies : Record<string, Policy> = {};
+
+    for (const id of ids) {
+        policies[id] = randomPolicy(random, 2);
+    }
+
+    const randomIds = () => Array.from({ length: Math.floor(random() * 3) }, () => pick(random, ids));
+    const names = ['a', 'b', 'c'];
+    const permissions : Definition[] = [];
+
+    for (const name of names) {
+        for (const realmId of [null, realmA]) {
+            if (permissions.length > 0 && random() < 0.4) {
+                continue;
+            }
+
+            permissions.push(definition(name, random() < 0.1 ? null : randomIds(), {
+                realmId,
+                decisionStrategy: pick(random, [null, 'affirmative', 'unanimous']),
+            }));
+        }
+    }
+
+    const holder : IdentityPolicyData | undefined = random() < 0.2 ?
+        undefined :
+        {
+            id: identity.id,
+            type: pick(random, ['user', 'client']),
+            realmId: pick(random, [realmA, realmB]),
+            realmName: 'master',
+            clientId: null,
+        };
+    const grants = holder ?
+        Array.from({ length: Math.floor(random() * 6) }, () => {
+            const target = pick(random, permissions);
+
+            return {
+                name: target.name,
+                realm_id: target.realmId,
+                client_id: null,
+                realm_scope: pick(random, ['any', 'own', 'ownOrNull', 'none', null]),
+                policies: random() < 0.15 ? null : randomIds(),
+            };
+        }) :
+        undefined;
+    const contexts = Array.from({ length: 6 }, () : RandomContext => ({
+        name: random() < 0.1 ? [pick(random, names), pick(random, names)] : pick(random, [...names, 'unknown']),
+        realmId: pick(random, [undefined, null, realmA]),
+        ...(random() < 0.7 ?
+            {
+                row: {
+                    ...(random() < 0.8 ? { realmId: pick(random, [realmA, realmB, null]) } : {}),
+                    visible: random() < 0.5,
+                    ...(random() < 0.5 ? { date: pick(random, ['2019-06-01', '2020-06-01', '2025-06-01']) } : {}),
+                },
+            } :
+            {}),
+    }));
+
+    return {
+        catalog: { policies, permissions },
+        grants,
+        holder,
+        contexts,
+    };
+}
+
+async function outcomeOf(fn: () => Promise<unknown>) {
+    try {
+        return { result: (await fn()) ?? null };
+    } catch (e) {
+        if (!(e instanceof Error)) {
+            throw e;
+        }
+
+        return { error: e.constructor.name, code: 'code' in e ? e.code : undefined };
+    }
+}
+
+async function randomOutcomes(evaluator: IPermissionEvaluator, input: RandomContext) {
+    const build = () : PermissionEvaluationContext => {
+        if (!input.row) {
+            return { name: input.name, realmId: input.realmId };
+        }
+
+        const data = new PolicyData({ [BuiltInPolicyType.ATTRIBUTES]: { ...input.row, name: 'row' } });
+
+        if (typeof input.row.realmId !== 'undefined') {
+            data.set(BuiltInPolicyType.REALM_MATCH, input.row.realmId);
+        }
+
+        if (input.row.date) {
+            data.set(BuiltInPolicyType.DATE, input.row.date);
+        }
+
+        return {
+            name: input.name,
+            realmId: input.realmId,
+            data,
+        };
+    };
+
+    return {
+        evaluate: await outcomeOf(() => evaluator.evaluate(build())),
+        preEvaluate: await outcomeOf(() => evaluator.preEvaluate(build())),
+        compile: await outcomeOf(() => evaluator.compile({ name: input.name, realmId: input.realmId })),
+    };
+}
+
+describe('stored authorization definitions and grants', () => {
+    it('answers what the catalog evaluator answers over random catalogs, grants and identities', async () => {
+        const random = mulberry32(0x5EED);
+        const seen = new Set<string>();
+
+        for (let i = 0; i < 100; i++) {
+            const {
+                catalog,
+                grants,
+                holder,
+                contexts,
+            } = randomCase(random);
+            const direct = await createAuthorizationEvaluator({
+                catalog,
+                grants,
+                identity: holder,
+            });
+            const stored = await createStoredEvaluator(JSON.parse(JSON.stringify({
+                definitions: await buildAuthorizationDefinitions(catalog),
+                grants: await buildAuthorizationGrants({ catalog, grants }),
+            })) as { definitions: Grant[], grants: Grant[] }, holder);
+
+            for (const context of contexts) {
+                const expected = await randomOutcomes(direct, context);
+                const actual = await randomOutcomes(stored, context);
+
+                expect(actual, `case ${i}: ${JSON.stringify({
+                    catalog,
+                    grants,
+                    holder,
+                    context,
+                })}`).toEqual(expected);
+
+                seen.add(`evaluate:${'error' in expected.evaluate ? expected.evaluate.error : 'pass'}`);
+                seen.add(`preEvaluate:${'error' in expected.preEvaluate ? expected.preEvaluate.error : 'pass'}`);
+                seen.add(`compile:${(expected.compile.result as { verdict?: string } | undefined)?.verdict}`);
+            }
+        }
+
+        // every outcome occurs, so the comparison is not won by catalogs that
+        // only ever deny
+        expect([...seen].sort()).toEqual([
+            'compile:allow',
+            'compile:conditional',
+            'compile:deny',
+            'compile:post',
+            'evaluate:PermissionError',
+            'evaluate:pass',
+            'preEvaluate:PermissionError',
+            'preEvaluate:pass',
+        ]);
+    });
+
     it('answers exactly what the catalog evaluator answers', async () => {
         const contexts = parityContexts();
 
@@ -226,11 +485,9 @@ describe('authorization snapshot', () => {
             { catalog: parityCatalog },
         ]) {
             const expected = await verdicts(await createAuthorizationEvaluator(input), contexts);
-            const snapshot = await buildAuthorizationSnapshot({ catalog: input.catalog, grants: input.grants });
-            const actual = await verdicts(await createAuthorizationSnapshotEvaluator({
-                snapshot,
-                identity: input.identity,
-            }), contexts);
+            const definitions = await buildAuthorizationDefinitions(input.catalog);
+            const grants = await buildAuthorizationGrants({ catalog: input.catalog, grants: input.grants });
+            const actual = await verdicts(await createStoredEvaluator({ definitions, grants }, input.identity), contexts);
 
             expect(actual).toEqual(expected);
             expect(expected).toContain(true);
@@ -311,10 +568,13 @@ describe('authorization snapshot', () => {
             return output;
         };
 
-        const snapshot = await buildAuthorizationSnapshot({ catalog, grants });
-        const stored = JSON.parse(JSON.stringify(snapshot)) as AuthorizationSnapshot;
+        const built = {
+            definitions: await buildAuthorizationDefinitions(catalog),
+            grants: await buildAuthorizationGrants({ catalog, grants }),
+        };
+        const stored = JSON.parse(JSON.stringify(built)) as typeof built;
 
-        expect(stored).toStrictEqual(snapshot);
+        expect(stored).toStrictEqual(built);
 
         const expected = await outcomes(await createAuthorizationEvaluator({
             catalog,
@@ -322,8 +582,8 @@ describe('authorization snapshot', () => {
             identity,
         }));
 
-        expect(await outcomes(await createAuthorizationSnapshotEvaluator({ snapshot, identity }))).toEqual(expected);
-        expect(await outcomes(await createAuthorizationSnapshotEvaluator({ snapshot: stored, identity }))).toEqual(expected);
+        expect(await outcomes(await createStoredEvaluator(built, identity))).toEqual(expected);
+        expect(await outcomes(await createStoredEvaluator(stored, identity))).toEqual(expected);
 
         // every type both passes and denies on these rows, so the comparison
         // cannot be won by a definition that silently dropped out
@@ -347,11 +607,11 @@ describe('authorization snapshot', () => {
             true,
             false,
         ]);
-        expect(snapshot.definitions.find((entry) => entry.permission.name === 'regex')!.policies)
+        expect(built.definitions.find((entry) => entry.permission.name === 'regex')!.policies)
             .toStrictEqual([{ type: 'attributes', query: { name: { $regex: '/^adm\\/in/i' } } }]);
     });
 
-    it('leaves out a tree a stored snapshot cannot carry, and keeps the rest', async () => {
+    it('leaves out a tree the stored lists cannot carry, and keeps the rest', async () => {
         const options = {
             validators: { ...PolicyDefaultValidators, opaque: createOpaquePolicyValidator() },
             evaluators: { ...PolicyDefaultEvaluators, opaque: { evaluate: async () => ({ success: true }) } },
@@ -391,17 +651,20 @@ describe('authorization snapshot', () => {
 
         expect(await allowed(direct, { name: 'bigint' })).toBe(true);
 
-        const snapshot = await buildAuthorizationSnapshot({ catalog, grants }, options);
+        const built = {
+            definitions: await buildAuthorizationDefinitions(catalog, options),
+            grants: await buildAuthorizationGrants({ catalog, grants }, options),
+        };
 
-        expect(() => JSON.stringify(snapshot)).not.toThrow();
-        expect(snapshot.definitions.map((entry) => entry.permission.name)).toEqual(['ok', 'granted']);
-        expect(snapshot.grants!.map((entry) => entry.policies))
+        expect(() => JSON.stringify(built)).not.toThrow();
+        expect(built.definitions.map((entry) => entry.permission.name)).toEqual(['ok', 'granted']);
+        expect(built.grants.map((entry) => entry.policies))
             .toEqual([[{ type: AUTHORIZATION_POLICY_WITHHELD_TYPE }]]);
 
-        const stored = JSON.parse(JSON.stringify(snapshot)) as AuthorizationSnapshot;
+        const stored = JSON.parse(JSON.stringify(built)) as typeof built;
 
-        for (const input of [snapshot, stored]) {
-            const evaluator = await createAuthorizationSnapshotEvaluator({ snapshot: input, identity }, options);
+        for (const input of [built, stored]) {
+            const evaluator = await createStoredEvaluator(input, identity, options);
 
             for (const name of ['cyclic', 'cyclicList', 'date', 'bigint', 'regex', 'list', 'infinite', 'granted']) {
                 expect(await allowed(evaluator, { name })).toBe(false);
@@ -428,7 +691,7 @@ describe('authorization snapshot', () => {
                 definition('last', ['binding']),
             ],
         };
-        const snapshot = await buildAuthorizationSnapshot({
+        const grants = await buildAuthorizationGrants({
             catalog,
             grants: [
                 grant('first', 'any'),
@@ -439,12 +702,12 @@ describe('authorization snapshot', () => {
             ],
         }, options);
 
-        expect(snapshot.grants!.map((entry) => [entry.permission.name, entry.realmScope])).toEqual([
+        expect(grants.map((entry) => [entry.permission.name, entry.realmScope])).toEqual([
             ['first', 'any'],
             ['first', 'own'],
             ['last', 'any'],
         ]);
-        expect(snapshot.grants![1].policies).toEqual([{ type: AUTHORIZATION_POLICY_WITHHELD_TYPE }]);
+        expect(grants[1]!.policies).toEqual([{ type: AUTHORIZATION_POLICY_WITHHELD_TYPE }]);
     });
 
     it('hands a custom evaluator the validator output on the catalog path, and stores a Date as a number', async () => {
@@ -475,49 +738,71 @@ describe('authorization snapshot', () => {
         expect(received[0]).toBeInstanceOf(Date);
         expect((received[0] as Date).getTime()).toBe(at.getTime());
 
-        // the documented limit: the snapshot stores the number, which a
-        // validator accepting only a Date refuses, so the definition drops
-        const snapshot = await buildAuthorizationSnapshot({ catalog }, options);
+        // the documented limit: the stored definition holds the number, which
+        // a validator accepting only a Date refuses, so the definition drops
+        const definitions = await buildAuthorizationDefinitions(catalog, options);
 
-        expect(snapshot.definitions[0]!.policies).toStrictEqual([{ type: 'stamp', at: at.getTime() }]);
+        expect(definitions[0]!.policies).toStrictEqual([{ type: 'stamp', at: at.getTime() }]);
 
         received.length = 0;
 
-        const stored = await createAuthorizationSnapshotEvaluator({ snapshot }, options);
+        const stored = await createStoredEvaluator({ definitions }, undefined, options);
 
         expect(await allowed(stored, { name: 'stamped' })).toBe(false);
         expect(received).toHaveLength(0);
     });
 
+    it('decides by the input as it was handed over, whatever the caller changes meanwhile', async () => {
+        const catalog = structuredClone(parityCatalog);
+        const grants = structuredClone(parityGrants);
+        const expected = await buildAuthorizationGrants({ catalog: parityCatalog, grants: parityGrants });
+
+        const direct = createAuthorizationEvaluator({
+            catalog,
+            grants,
+            identity,
+        });
+        const built = buildAuthorizationGrants({ catalog, grants });
+
+        grants.length = 0;
+        catalog.permissions.length = 0;
+
+        expect(await built).toEqual(expected);
+        expect(await allowed(await direct, { name: 'event_read', data: resource(realmB, true) })).toBe(true);
+    });
+
     it('shares no object with the catalog it was built from', async () => {
         const catalog = structuredClone(parityCatalog);
-        const snapshot = await buildAuthorizationSnapshot({ catalog, grants: parityGrants });
-        const copy = structuredClone(snapshot);
+        const built = {
+            definitions: await buildAuthorizationDefinitions(catalog),
+            grants: await buildAuthorizationGrants({ catalog, grants: parityGrants }),
+        };
+        const copy = structuredClone(built);
 
         catalog.policies.visible.query.visible.$eq = false;
         (catalog.policies.default.children as Policy[]).length = 0;
         catalog.permissions[0]!.name = 'renamed';
         catalog.permissions[0]!.decisionStrategy = 'affirmative';
 
-        expect(snapshot).toEqual(copy);
+        expect(built).toEqual(copy);
 
-        const evaluator = await createAuthorizationSnapshotEvaluator({ snapshot, identity });
+        const evaluator = await createStoredEvaluator(built, identity);
 
         expect(await allowed(evaluator, { name: 'event_read', data: resource(realmB, true) })).toBe(true);
         expect(await allowed(evaluator, { name: 'event_read', data: resource(realmB, false) })).toBe(false);
     });
 
-    describe('builder', () => {
-        it('emits the two layers as plain data, grants always present', async () => {
-            const snapshot = await buildAuthorizationSnapshot({
-                catalog: {
-                    policies: { binding: { type: 'permissionBinding', invert: null } },
-                    permissions: [definition('event_read', ['binding']), definition('open', [])],
-                },
-                grants: [{ name: 'event_read', realm_scope: null }],
-            });
+    describe('builders', () => {
+        it('emit each layer as plain data, an empty list for none', async () => {
+            const catalog = {
+                policies: { binding: { type: 'permissionBinding', invert: null } },
+                permissions: [definition('event_read', ['binding']), definition('open', [])],
+            };
 
-            expect(snapshot).toStrictEqual({
+            expect({
+                definitions: await buildAuthorizationDefinitions(catalog),
+                grants: await buildAuthorizationGrants({ catalog, grants: [{ name: 'event_read', realm_scope: null }] }),
+            }).toStrictEqual({
                 definitions: [
                     {
                         permission: {
@@ -547,33 +832,36 @@ describe('authorization snapshot', () => {
                 ],
             });
 
-            const empty = await buildAuthorizationSnapshot({ catalog: { policies: {}, permissions: [] } });
+            const empty = { policies: {}, permissions: [] };
 
-            expect(empty).toStrictEqual({ definitions: [], grants: [] });
+            expect(await buildAuthorizationDefinitions(empty)).toStrictEqual([]);
+            expect(await buildAuthorizationGrants({ catalog: empty })).toStrictEqual([]);
         });
 
-        it('reports a grant naming a missing definition or policy stale', async () => {
+        it('report a grant naming a missing definition or policy stale', async () => {
             const catalog = { policies: { binding: { type: 'permissionBinding' } }, permissions: [definition('event_read', ['binding'])] };
 
-            await expect(buildAuthorizationSnapshot({ catalog, grants: [grant('event_delete', 'any')] }))
+            await expect(buildAuthorizationGrants({ catalog, grants: [grant('event_delete', 'any')] }))
                 .rejects.toThrow(AuthorizationCatalogStaleError);
-            await expect(buildAuthorizationSnapshot({ catalog, grants: [grant('event_read', 'any', ['missing'])] }))
+            await expect(buildAuthorizationGrants({ catalog, grants: [grant('event_read', 'any', ['missing'])] }))
                 .rejects.toThrow(AuthorizationCatalogStaleError);
         });
 
-        it('leaves out an unresolved or unprojectable definition and drops its grants, keeping an unprojectable junction as the marker', async () => {
-            const snapshot = await buildAuthorizationSnapshot({
-                catalog: {
-                    policies: {
-                        binding: { type: 'permissionBinding' },
-                        future: { type: 'plan109future' },
-                    },
-                    permissions: [
-                        definition('event_read', ['binding']),
-                        definition('event_update', null),
-                        definition('event_delete', ['future']),
-                    ],
+        it('leave out an unresolved or unprojectable definition and drop its grants, keeping an unprojectable junction as the marker', async () => {
+            const catalog = {
+                policies: {
+                    binding: { type: 'permissionBinding' },
+                    future: { type: 'plan109future' },
                 },
+                permissions: [
+                    definition('event_read', ['binding']),
+                    definition('event_update', null),
+                    definition('event_delete', ['future']),
+                ],
+            };
+            const definitions = await buildAuthorizationDefinitions(catalog);
+            const grants = await buildAuthorizationGrants({
+                catalog,
                 grants: [
                     grant('event_read', 'any'),
                     grant('event_read', 'own', ['future']),
@@ -582,8 +870,8 @@ describe('authorization snapshot', () => {
                 ],
             });
 
-            expect(snapshot.definitions.map((entry) => entry.permission.name)).toEqual(['event_read']);
-            expect(snapshot.grants).toEqual([
+            expect(definitions.map((entry) => entry.permission.name)).toEqual(['event_read']);
+            expect(grants).toEqual([
                 {
                     permission: {
                         name: 'event_read',
@@ -604,22 +892,34 @@ describe('authorization snapshot', () => {
             ]);
         });
 
-        it('refuses a duplicate namespace, naming the entry at fault', async () => {
-            const issues = await issuesOf(() => buildAuthorizationSnapshot({
-                catalog: {
-                    policies: {},
-                    permissions: [definition('event_read', []), definition('event_read', null)],
-                },
-            }));
+        it('refuse a duplicate namespace, naming the entry at fault', async () => {
+            const catalog = {
+                policies: {},
+                permissions: [definition('event_read', []), definition('event_read', null)],
+            };
 
-            expect(issues).toEqual([expect.objectContaining({ path: ['catalog', 'permissions', 1] })]);
+            for (const build of [
+                () => buildAuthorizationDefinitions(catalog),
+                () => buildAuthorizationGrants({ catalog }),
+            ]) {
+                expect(await issuesOf(build)).toEqual([expect.objectContaining({ path: ['catalog', 'permissions', 1] })]);
+            }
         });
 
-        it('refuses a malformed catalog or grant list', async () => {
-            expect((await issuesOf(() => buildAuthorizationSnapshot({ catalog: { policies: {} } })))[0]!.path)
-                .toEqual(['catalog', 'permissions']);
-            expect((await issuesOf(() => buildAuthorizationSnapshot({ catalog: { policies: {}, permissions: [definition('event_read', ['missing'])] } })))[0]!.path).toEqual(['catalog', 'permissions', 0, 'policies', 0]);
-            expect((await issuesOf(() => buildAuthorizationSnapshot({
+        it('refuse a malformed catalog or grant list', async () => {
+            const dangling = { policies: {}, permissions: [definition('event_read', ['missing'])] };
+
+            for (const build of [
+                (catalog: unknown) => buildAuthorizationDefinitions(catalog),
+                (catalog: unknown) => buildAuthorizationGrants({ catalog }),
+            ]) {
+                expect((await issuesOf(() => build({ policies: {} })))[0]!.path)
+                    .toEqual(['catalog', 'permissions']);
+                expect((await issuesOf(() => build(dangling)))[0]!.path)
+                    .toEqual(['catalog', 'permissions', 0, 'policies', 0]);
+            }
+
+            expect((await issuesOf(() => buildAuthorizationGrants({
                 catalog: { policies: {}, permissions: [] },
                 grants: [{ realm_scope: 'any' }],
             })))[0]!.path).toEqual(['grants', 0, 'name']);
@@ -627,38 +927,34 @@ describe('authorization snapshot', () => {
     });
 
     describe('evaluator over stored data', () => {
-        it('refuses a malformed envelope with the path of the member at fault', async () => {
-            const leafPaths = async (input: Record<string, unknown>) => {
-                const [group] = await issuesOf(() => createAuthorizationSnapshotEvaluator({ snapshot: input.snapshot, identity }));
+        it('refuses malformed definitions or grants with the path of the member at fault', async () => {
+            const paths = async (fn: () => Promise<unknown>) => (await issuesOf(fn)).map((issue) => issue.path);
+            const factory = await createAuthorizationEvaluatorFactory({ definitions: [] });
 
-                expect(group).toEqual(expect.objectContaining({ type: 'group', path: ['snapshot'] }));
-
-                return (group as IssueGroup).issues.map((issue) => issue.path);
-            };
-
-            expect(await leafPaths({ snapshot: 'x' })).toEqual([['snapshot', 'definitions']]);
-            expect(await leafPaths({ snapshot: { definitions: [binding('a'), { permission: {} }] } }))
-                .toEqual([['snapshot', 'definitions', 1]]);
-            expect(await leafPaths({ snapshot: { definitions: [], grants: [{ permission: { name: 'a' }, realmScope: 'everywhere' }] } })).toEqual([['snapshot', 'grants', 0]]);
+            expect(await paths(() => createAuthorizationEvaluatorFactory({ definitions: 'x' })))
+                .toEqual([['definitions']]);
+            expect(await paths(() => createAuthorizationEvaluatorFactory({ definitions: [binding('a'), { permission: {} }] })))
+                .toEqual([['definitions', 1]]);
+            expect(await paths(() => factory.create({
+                ...identity,
+                grants: [binding('a'), binding('a', undefined, { realmScope: 'everywhere' as Grant['realmScope'] })],
+            }))).toEqual([['identity', 'grants', 1]]);
         });
 
         it('refuses a realm reach on a definition', async () => {
-            const issues = await issuesOf(() => createAuthorizationSnapshotEvaluator({ snapshot: { definitions: [binding('a'), binding('b', undefined, { realmScope: 'any' })] } }));
+            const issues = await issuesOf(() => createAuthorizationEvaluatorFactory({ definitions: [binding('a'), binding('b', undefined, { realmScope: 'any' })] }));
 
-            expect(issues).toEqual([expect.objectContaining({ path: ['snapshot', 'definitions', 1, 'realmScope'] })]);
+            expect(issues).toEqual([expect.objectContaining({ path: ['definitions', 1, 'realmScope'] })]);
         });
 
         it('drops a definition whose tree does not project', async () => {
-            const evaluator = await createAuthorizationSnapshotEvaluator({
-                snapshot: {
-                    definitions: [
-                        binding('a', [{ type: 'plan109future' }]),
-                        binding('b', [{ type: 'attributes', query: 'broken' }]),
-                        binding('c', [passes]),
-                    ],
-                },
-                identity,
-            });
+            const evaluator = await createStoredEvaluator({
+                definitions: [
+                    binding('a', [{ type: 'plan109future' }]),
+                    binding('b', [{ type: 'attributes', query: 'broken' }]),
+                    binding('c', [passes]),
+                ],
+            }, identity);
 
             expect(await allowed(evaluator, { name: 'a' })).toBe(false);
             expect(await allowed(evaluator, { name: 'b' })).toBe(false);
@@ -666,19 +962,16 @@ describe('authorization snapshot', () => {
         });
 
         it('drops a grant with a binding check, an unprojectable tree or no definition', async () => {
-            const evaluator = await createAuthorizationSnapshotEvaluator({
-                snapshot: {
-                    definitions: [binding('a', [{ type: 'permissionBinding' }])],
-                    grants: [
-                        binding('a', [{ type: 'permissionBinding' }], { realmScope: 'any' }),
-                        binding('a', [{ type: 'composite', children: [passes, { type: 'permissionBinding' }] }], { realmScope: 'any' }),
-                        binding('a', [{ type: 'plan109future' }], { realmScope: 'any' }),
-                        binding('a', undefined, { realmScope: 'own' }),
-                        binding('b', undefined, { realmScope: 'any' }),
-                    ],
-                },
-                identity,
-            });
+            const evaluator = await createStoredEvaluator({
+                definitions: [binding('a', [{ type: 'permissionBinding' }])],
+                grants: [
+                    binding('a', [{ type: 'permissionBinding' }], { realmScope: 'any' }),
+                    binding('a', [{ type: 'composite', children: [passes, { type: 'permissionBinding' }] }], { realmScope: 'any' }),
+                    binding('a', [{ type: 'plan109future' }], { realmScope: 'any' }),
+                    binding('a', undefined, { realmScope: 'own' }),
+                    binding('b', undefined, { realmScope: 'any' }),
+                ],
+            }, identity);
 
             expect(await allowed(evaluator, { name: 'a', data: resource(realmA, true) })).toBe(true);
             expect(await allowed(evaluator, { name: 'a', data: resource(realmB, true) })).toBe(false);
@@ -693,20 +986,17 @@ describe('authorization snapshot', () => {
                     clientId: null,
                 };
 
-                return createAuthorizationSnapshotEvaluator({
-                    snapshot: {
-                        definitions: [{
-                            permission: { ...permission, decisionStrategy: definitionStrategy },
-                            policies: [{ type: 'permissionBinding' }],
-                        }],
-                        grants: [{
-                            permission: { ...permission, decisionStrategy: grantStrategy },
-                            realmScope: 'any',
-                            policies: [passes, fails],
-                        }],
-                    },
-                    identity,
-                });
+                return createStoredEvaluator({
+                    definitions: [{
+                        permission: { ...permission, decisionStrategy: definitionStrategy },
+                        policies: [{ type: 'permissionBinding' }],
+                    }],
+                    grants: [{
+                        permission: { ...permission, decisionStrategy: grantStrategy },
+                        realmScope: 'any',
+                        policies: [passes, fails],
+                    }],
+                }, identity);
             };
 
             expect(await allowed(await build('affirmative', 'unanimous'), { name: 'a' })).toBe(true);
@@ -714,7 +1004,7 @@ describe('authorization snapshot', () => {
         });
 
         it('refuses the policy bypass options', async () => {
-            const evaluator = await createAuthorizationSnapshotEvaluator({ snapshot: { definitions: [binding('a')] } });
+            const evaluator = await createStoredEvaluator({ definitions: [binding('a')] });
 
             await expect(evaluator.evaluate({ name: 'a', options: { policiesIncluded: ['x'] } }))
                 .rejects.toThrow('The authorization evaluator does not accept policy bypass options.');
@@ -726,35 +1016,27 @@ describe('authorization snapshot', () => {
     });
 
     describe('identity', () => {
-        it('refuses grants without the identity they belong to', async () => {
-            const issues = await issuesOf(() => createAuthorizationSnapshotEvaluator({ snapshot: { definitions: [binding('a')], grants: [binding('a', undefined, { realmScope: 'any' })] } }));
+        it('removes an identity the caller supplied for an anonymous evaluator', async () => {
+            const evaluator = await createStoredEvaluator({ definitions: [binding('a', [passes])] });
+            const data = new PolicyData();
 
-            expect(issues).toEqual([expect.objectContaining({ path: ['identity'] })]);
+            data.set(BuiltInPolicyType.IDENTITY, {
+                id: identity.id,
+                type: 'user',
+                realmId: realmA,
+            });
+            data.setValidated(BuiltInPolicyType.IDENTITY);
+
+            expect(await allowed(evaluator, { name: 'a', data })).toBe(false);
         });
 
-        it('accepts empty or absent grants without an identity and removes a supplied one', async () => {
-            for (const grants of [undefined, []]) {
-                const evaluator = await createAuthorizationSnapshotEvaluator({ snapshot: { definitions: [binding('a', [passes])], ...(grants ? { grants } : {}) } });
-                const data = new PolicyData();
-
-                data.set(BuiltInPolicyType.IDENTITY, {
-                    id: identity.id,
-                    type: 'user',
-                    realmId: realmA,
-                });
-                data.setValidated(BuiltInPolicyType.IDENTITY);
-
-                expect(await allowed(evaluator, { name: 'a', data })).toBe(false);
-            }
-        });
-
-        it('hands an identity a known, empty grant list when the snapshot carries none', async () => {
+        it('hands an identity a known, empty grant list when it carries none', async () => {
             // an inverted binding check passes on a known empty list and
             // denies on a missing one, so this tells the two apart
-            const snapshot = { definitions: [binding('a', [{ type: 'permissionBinding', invert: true }])] };
+            const stored = { definitions: [binding('a', [{ type: 'permissionBinding', invert: true }])] };
 
-            expect(await allowed(await createAuthorizationSnapshotEvaluator({ snapshot, identity }), { name: 'a' })).toBe(true);
-            expect(await allowed(await createAuthorizationSnapshotEvaluator({ snapshot }), { name: 'a' })).toBe(false);
+            expect(await allowed(await createStoredEvaluator(stored, identity), { name: 'a' })).toBe(true);
+            expect(await allowed(await createStoredEvaluator(stored), { name: 'a' })).toBe(false);
         });
     });
 
@@ -774,8 +1056,11 @@ describe('authorization snapshot', () => {
                 permissions: [definition('d', ['definition'])],
             };
             const grants = [grant('d', 'any', ['junction'])];
-            const snapshot = await buildAuthorizationSnapshot({ catalog, grants });
-            const stored = JSON.parse(JSON.stringify(snapshot)) as AuthorizationSnapshot;
+            const built = {
+                definitions: await buildAuthorizationDefinitions(catalog),
+                grants: await buildAuthorizationGrants({ catalog, grants }),
+            };
+            const stored = JSON.parse(JSON.stringify(built)) as typeof built;
             const output : boolean[] = [];
 
             for (const evaluator of [
@@ -784,8 +1069,8 @@ describe('authorization snapshot', () => {
                     grants,
                     identity,
                 }),
-                await createAuthorizationSnapshotEvaluator({ snapshot, identity }),
-                await createAuthorizationSnapshotEvaluator({ snapshot: stored, identity }),
+                await createStoredEvaluator(built, identity),
+                await createStoredEvaluator(stored, identity),
             ]) {
                 output.push(await allowed(evaluator, { name: 'd', data: resource(realmA, true) }));
                 output.push(await allowed(evaluator, { name: 'd' }, 'preEvaluate'));
@@ -826,12 +1111,12 @@ describe('authorization snapshot', () => {
 
         it('stores the partial tree, which survives JSON and projects again as it is', async () => {
             const junction = composite('unanimous', [unsupported, client]);
-            const snapshot = await buildAuthorizationSnapshot({
+            const grants = await buildAuthorizationGrants({
                 catalog: { policies: { plain, junction }, permissions: [definition('d', ['plain'])] },
                 grants: [grant('d', 'any', ['junction'])],
             });
 
-            expect(snapshot.grants![0]!.policies).toEqual([
+            expect(grants[0]!.policies).toEqual([
                 composite('unanimous', [{ type: AUTHORIZATION_POLICY_WITHHELD_TYPE }, client]),
             ]);
         });
@@ -853,8 +1138,11 @@ describe('authorization snapshot', () => {
                 policies,
                 permissions: [definition('d', [definitionPolicy])],
             };
-            const snapshot = await buildAuthorizationSnapshot({ catalog, grants });
-            const stored = JSON.parse(JSON.stringify(snapshot)) as AuthorizationSnapshot;
+            const built = {
+                definitions: await buildAuthorizationDefinitions(catalog),
+                grants: await buildAuthorizationGrants({ catalog, grants }),
+            };
+            const stored = JSON.parse(JSON.stringify(built)) as typeof built;
 
             return [
                 await createAuthorizationEvaluator({
@@ -862,8 +1150,8 @@ describe('authorization snapshot', () => {
                     grants,
                     identity,
                 }),
-                await createAuthorizationSnapshotEvaluator({ snapshot, identity }),
-                await createAuthorizationSnapshotEvaluator({ snapshot: stored, identity }),
+                await createStoredEvaluator(built, identity),
+                await createStoredEvaluator(stored, identity),
             ];
         }
 
@@ -896,12 +1184,12 @@ describe('authorization snapshot', () => {
         });
 
         it('stores the grant with the tree it cannot evaluate, or the withheld marker', async () => {
-            const snapshot = await buildAuthorizationSnapshot({
+            const grants = await buildAuthorizationGrants({
                 catalog: { policies, permissions: [definition('d', ['plain'])] },
                 grants: junctions.map((junction) => grant('d', 'any', [junction])),
             });
 
-            expect(snapshot.grants!.map((entry) => entry.policies)).toEqual([
+            expect(grants.map((entry) => entry.policies)).toEqual([
                 [{ type: 'permissionBinding' }],
                 [{ type: 'composite', children: [passes, { type: 'permissionBinding' }] }],
                 [{ type: AUTHORIZATION_POLICY_WITHHELD_TYPE }],
@@ -916,18 +1204,110 @@ describe('authorization snapshot', () => {
             };
             const catalog = { policies, permissions: [definition('d', ['plain'])] };
             const grants = [grant('d', 'any', ['future'])];
-            const snapshot = await buildAuthorizationSnapshot({ catalog, grants });
+            const stored = {
+                definitions: await buildAuthorizationDefinitions(catalog),
+                grants: await buildAuthorizationGrants({ catalog, grants }),
+            };
 
             expect(await allowed(await createAuthorizationEvaluator({
                 catalog,
                 grants,
                 identity,
             }, { evaluators }), { name: 'd' })).toBe(false);
-            expect(await allowed(await createAuthorizationSnapshotEvaluator({ snapshot, identity }, { evaluators }), { name: 'd' })).toBe(false);
+            expect(await allowed(await createStoredEvaluator(stored, identity, { evaluators }), { name: 'd' })).toBe(false);
         });
     });
 
-    describe('flat case', () => {
+    describe('definitions and grants of different catalog reads', () => {
+        const older = {
+            policies: {
+                binding: { type: 'permissionBinding' },
+                visible: { type: 'attributes', query: { visible: { $eq: true } } },
+            },
+            permissions: [definition('d', ['binding'])],
+        };
+
+        it('applies a restriction the definition gained after the grants were built', async () => {
+            const newer = { ...older, permissions: [definition('d', ['binding', 'visible'])] };
+            const grants = await buildAuthorizationGrants({ catalog: older, grants: [grant('d', 'any')] });
+
+            const before = await createStoredEvaluator({ definitions: await buildAuthorizationDefinitions(older), grants }, identity);
+            const after = await createStoredEvaluator({ definitions: await buildAuthorizationDefinitions(newer), grants }, identity);
+
+            expect(await allowed(before, { name: 'd', data: resource(realmA, false) })).toBe(true);
+            expect(await allowed(after, { name: 'd', data: resource(realmA, false) })).toBe(false);
+            expect(await allowed(after, { name: 'd', data: resource(realmA, true) })).toBe(true);
+        });
+
+        it('drops the grant of a definition removed since, which then denies', async () => {
+            const newer = { ...older, permissions: [definition('other', [])] };
+            const grants = await buildAuthorizationGrants({ catalog: older, grants: [grant('d', 'any')] });
+            const evaluator = await createStoredEvaluator({ definitions: await buildAuthorizationDefinitions(newer), grants }, identity);
+
+            expect(await allowed(evaluator, { name: 'd', data: resource(realmA, true) })).toBe(false);
+            expect(await allowed(evaluator, { name: 'd' }, 'preEvaluate')).toBe(false);
+            expect(await allowed(evaluator, { name: 'other' })).toBe(true);
+        });
+
+        it('keeps the junction restrictions a grant was built with', async () => {
+            const newer = {
+                ...older,
+                policies: { ...older.policies, visible: { type: 'attributes', query: { visible: { $eq: false } } } },
+            };
+            const grants = await buildAuthorizationGrants({ catalog: older, grants: [grant('d', 'any', ['visible'])] });
+            const evaluator = await createStoredEvaluator({ definitions: await buildAuthorizationDefinitions(newer), grants }, identity);
+
+            expect(await allowed(evaluator, { name: 'd', data: resource(realmA, true) })).toBe(true);
+            expect(await allowed(evaluator, { name: 'd', data: resource(realmA, false) })).toBe(false);
+        });
+    });
+
+    describe('one factory for several identities', () => {
+        it('projects the definitions once and keeps the grants of each identity apart', async () => {
+            let projections = 0;
+            const validator = new Container<{ value: number }>();
+
+            validator.mount('value', createValidator(z.number().refine(() => {
+                projections++;
+
+                return true;
+            })));
+
+            const options = {
+                validators: { ...PolicyDefaultValidators, counted: validator },
+                evaluators: { ...PolicyDefaultEvaluators, counted: { evaluate: async () => ({ success: true }) } },
+            };
+            const catalog = {
+                policies: { binding: { type: 'permissionBinding' }, counted: { type: 'counted', value: 1 } },
+                permissions: [definition('a', ['binding', 'counted']), definition('b', ['binding'])],
+            };
+            const definitions = await buildAuthorizationDefinitions(catalog, options);
+            const grantsOf = (name: string) => buildAuthorizationGrants({ catalog, grants: [grant(name, 'any')] }, options);
+            const first = { ...identity, grants: await grantsOf('a') };
+            const second = {
+                ...identity,
+                id: '245e3c5d-5747-4fbd-8554-c33d34780c59',
+                grants: await grantsOf('b'),
+            };
+
+            projections = 0;
+
+            const factory = await createAuthorizationEvaluatorFactory({ definitions }, options);
+
+            expect(projections).toBe(1);
+
+            const evaluators = [await factory.create(first), await factory.create(second), await factory.create()];
+
+            expect(projections).toBe(1);
+            expect(await Promise.all(evaluators.map((evaluator) => allowed(evaluator, { name: 'a' }))))
+                .toEqual([true, false, false]);
+            expect(await Promise.all(evaluators.map((evaluator) => allowed(evaluator, { name: 'b' }))))
+                .toEqual([false, true, false]);
+            expect(projections).toBe(1);
+        });
+    });
+
+    describe('definitions without grants', () => {
         const flat = {
             definitions: [
                 binding('a', [fails]),
@@ -942,7 +1322,7 @@ describe('authorization snapshot', () => {
         };
 
         it('ORs the bindings of a name and combines one binding\'s policies under its strategy', async () => {
-            const evaluator = await createAuthorizationSnapshotEvaluator({ snapshot: flat, identity });
+            const evaluator = await createStoredEvaluator(flat, identity);
 
             expect(await allowed(evaluator, { name: 'a' })).toBe(true);
             expect(await allowed(evaluator, { name: 'denied' })).toBe(false);
@@ -953,8 +1333,8 @@ describe('authorization snapshot', () => {
         });
 
         it('denies a binding check without and with an identity', async () => {
-            const anonymous = await createAuthorizationSnapshotEvaluator({ snapshot: flat });
-            const identified = await createAuthorizationSnapshotEvaluator({ snapshot: flat, identity });
+            const anonymous = await createStoredEvaluator(flat);
+            const identified = await createStoredEvaluator(flat, identity);
 
             expect(await allowed(anonymous, { name: 'bound' })).toBe(false);
             expect(await allowed(identified, { name: 'bound' })).toBe(false);

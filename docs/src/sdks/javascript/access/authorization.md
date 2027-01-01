@@ -187,55 +187,73 @@ adapter instead. Call `compile` without `realmMatch` or `attributes` data. A
 pending policy that cannot be lowered produces `post`, never an unrestricted
 query.
 
-## Store the decision data as a snapshot
+## Keep the definitions apart from the grants
 
-`createAuthorizationEvaluator` runs in two steps you can call yourself. When
-the decision has to be made later or elsewhere (a stored job, a worker, a
-browser), build the snapshot where the catalog and the introspection are at
-hand, store it, and build the evaluator from it when you need one.
+The permission definitions belong to your app, the grants to an identity.
+`createAuthorizationEvaluator` resolves both on every call. When the decision
+is made later or elsewhere (a stored job, a worker, a browser), or when you
+want to resolve the definitions once for many requests, build the two lists
+yourself and evaluate them through a factory.
 
 ```typescript
 import {
-    buildAuthorizationSnapshot,
-    createAuthorizationSnapshotEvaluator,
+    buildAuthorizationDefinitions,
+    buildAuthorizationGrants,
+    createAuthorizationEvaluatorFactory,
 } from '@authup/access';
 
-// where the catalog and the grants are at hand; no identity is needed.
-// Build one for an ACTIVE introspection only, as above: the builder reads a
+// where the catalog is at hand: once per catalog read, no identity needed
+const definitions = await buildAuthorizationDefinitions(catalog);
+
+// where the introspection is at hand: once per identity.
+// Build them for an ACTIVE introspection only, as above: the builder reads a
 // missing grant list as an empty one, and it cannot refuse an inactive token
 // the way `createAuthorizationEvaluator` does, since it sees no identity.
-const snapshot = await buildAuthorizationSnapshot({
+const grants = await buildAuthorizationGrants({
     catalog,
     grants: introspection.permissions ?? [],
 });
 
-await store.save(JSON.stringify(snapshot));
+await store.save(JSON.stringify({ definitions, grants }));
 
-// later, possibly in another process
-const authorization = await createAuthorizationSnapshotEvaluator({
-    snapshot: JSON.parse(await store.load()),
-    identity,
-});
+// later, possibly in another process: once per app
+const factory = await createAuthorizationEvaluatorFactory({ definitions });
+
+// per request
+const authorization = await factory.create({ ...identity, grants });
 ```
 
-`AuthorizationSnapshot` is `{ definitions, grants? }`: one
-`Grant` per definition and one per grant, plain data that
-shares no object with the catalog and survives a JSON round trip. The builder
-applies the catalog rules above (a stale grant throws, a definition carried
-with `policies: null` is left out and denies, a duplicate permission namespace
-is refused), so the same catalog, grants and identity answer the same way
-through a snapshot as through `createAuthorizationEvaluator` (for a custom
-policy type, within the limits below). The one difference is an identity
-without a grant list: `createAuthorizationEvaluator` refuses it, while a
-snapshot built without `grants` stores an empty list.
+Both lists are `Grant[]`: one entry per definition and one per grant, plain
+data that shares no object with the catalog and survives a JSON round trip.
+How you store the pair is yours to decide. The builders apply the catalog
+rules above (a stale grant throws, a definition carried with `policies: null`
+is left out and denies, a duplicate permission namespace is refused), so the
+same catalog, grants and identity answer the same way through a factory as
+through `createAuthorizationEvaluator` (for a custom policy type, within the
+limits below). One case differs: a definition left out is unknown to the
+factory, so it denies and is not asked of `decisionPoints`, which
+`createAuthorizationEvaluator` does for a definition it cannot project.
 
-A stored snapshot is untrusted input, and the evaluator treats it that way:
+`factory.create()` without an identity is the anonymous caller. An identity
+without `grants` holds none.
 
-- A malformed envelope throws a validation error, grouped under `snapshot`
-  with the member at fault nested. The check is `AuthorizationSnapshotValidator`,
-  a validup container you can mount into the validator of the document that
-  stores the snapshot; `isGrant` checks a single binding.
-- Every policy tree is projected again under your validators. A definition
+With an `AuthorizationCatalogCache`, build both over one read, with the
+options the cache hands over:
+
+```typescript
+const { definitions, grants } = await catalogCache.withCatalog(async (catalog, options) => ({
+    definitions: await buildAuthorizationDefinitions(catalog, options),
+    grants: await buildAuthorizationGrants({ catalog, grants: introspection.permissions ?? [] }, options),
+}));
+```
+
+The stored lists are untrusted input, and the factory treats them that way:
+
+- A malformed list throws a validation error naming the member at fault,
+  under `definitions` from `createAuthorizationEvaluatorFactory` and under
+  `identity` from `create`. `isGrant` checks a single entry.
+- Every policy tree is projected again under your validators, the definitions
+  once when the factory is created, the grants on each `create`. A definition
   whose tree does not project denies. A grant's tree is projected partially:
   only the part that does not project becomes a withheld node, and a composite
   around it still decides from its other children. A grant whose tree carries
@@ -244,35 +262,40 @@ A stored snapshot is untrusted input, and the evaluator treats it that way:
   missing grant.
 - A grant is evaluated under the permission of the definition it names, so a
   stored grant cannot disagree with it on `decisionStrategy`. A grant naming no
-  definition of the snapshot is left out.
+  definition is left out.
 - `realmScope` on a definition is refused: the definition layer applies no
   reach, so honouring it would allow what the server denies.
-- A non-empty `grants` without an `identity` is refused, as above.
 
-In a snapshot, a `Date` at the top level of a policy node (`date`, `time`) is
-stored as epoch milliseconds, and a `RegExp` under `$regex` as its slash
-literal (`"/^adm/i"`). Any other value JSON cannot carry (a nested `Date`, a
-`RegExp` elsewhere, a `bigint`, a non-finite number, a function, a class
-instance, `undefined` in an array) makes its tree unstorable: a definition
-naming it is left out and denies, and a grant naming it keeps a withheld node
-in its place. Nothing throws. `createAuthorizationEvaluator` builds no snapshot: it
-hands the evaluators the validator output unchanged, a `Date` included. To be
-evaluated from a snapshot, a custom policy type must therefore accept a number
-wherever it accepts a `Date`, and its validator must accept its own output,
-since the snapshot evaluator projects a stored tree again. A type that does not
-still evaluates through `createAuthorizationEvaluator`; from a snapshot, the
-definitions using it deny.
+Definitions and grants may come from different catalog reads. A grant then
+meets the definition as it is now and keeps the restrictions of its own it was
+built with, a policy that was changed since included. Rebuild the grants of an
+identity from a fresh catalog and introspection when its permissions or a
+policy they name change, or after an age you choose.
 
-**Self-contained bindings.** `{ definitions: bindings }` without `grants`
-evaluates a flat list: bindings sharing a name are ORed, and the policies of
-one binding combine under its `decisionStrategy`. When grants are given next
-to definitions sharing a namespace, each grant is evaluated under the first of
-them. Such a list has no grant layer: an identity evaluated against it holds
+In the stored lists, a `Date` at the top level of a policy node (`date`,
+`time`) is stored as epoch milliseconds, and a `RegExp` under `$regex` as its
+slash literal (`"/^adm/i"`). Any other value JSON cannot carry (a nested
+`Date`, a `RegExp` elsewhere, a `bigint`, a non-finite number, a function, a
+class instance, `undefined` in an array) makes its tree unstorable: a
+definition naming it is left out and denies, and a grant naming it keeps a
+withheld node in its place. Nothing throws. `createAuthorizationEvaluator`
+stores nothing: it hands the evaluators the validator output unchanged, a
+`Date` included. To be evaluated through a factory, a custom policy type must
+therefore accept a number wherever it accepts a `Date`, and its validator must
+accept its own output, since the factory projects a stored tree again. A type
+that does not still evaluates through `createAuthorizationEvaluator`; through
+a factory, the definitions using it deny.
+
+**Self-contained bindings.** A factory whose identities carry no `grants`
+evaluates a flat list: definitions sharing a name are ORed, and the policies
+of one combine under its `decisionStrategy`. When grants are given next to
+definitions sharing a namespace, each grant is evaluated under the first of
+them. A flat list has no grant layer: an identity evaluated against it holds
 nothing, so a `permissionBinding` node (as `system.default` carries one)
 fails in it, and an inverted `permissionBinding` node passes for every
 identity. What the definition answers follows from that node and the other
-policies it is combined with. A list derived from the
-catalog must go through `buildAuthorizationSnapshot`, which keeps both layers.
+policies it is combined with. Lists derived from the catalog must go through
+the two builders, which keep both layers.
 
 ## Pass grants on to a token
 
@@ -283,7 +306,7 @@ Three functions decide which grants may be passed on:
 import { isGrantCovered, normalizeGrant, resolveDelegableGrants } from '@authup/access';
 
 // the widest grants the holder may pass on
-const held = await resolveDelegableGrants(snapshot.definitions, snapshot.grants ?? []);
+const held = await resolveDelegableGrants(definitions, grants);
 
 const asked = await normalizeGrant({ permission: { name: 'post_update' }, policies: [{ type: 'attributes', query: { team: 'news' } }] });
 const isAllowed = held.some((grant) => isGrantCovered(grant, asked));

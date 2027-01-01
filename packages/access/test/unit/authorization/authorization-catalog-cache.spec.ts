@@ -12,11 +12,19 @@ import {
     it,
     vi,
 } from 'vitest';
+import { createValidator } from '@validup/zod';
+import { Container } from 'validup';
+import { z } from 'zod';
 import type { AuthorizationCatalog, AuthorizationGrant, IdentityPolicyData } from '../../../src/index.ts';
 import {
     AUTHORIZATION_CATALOG_CACHE_MAX_AGE,
     AuthorizationCatalogCache,
     AuthorizationCatalogStaleError,
+    PolicyDefaultEvaluators,
+    PolicyDefaultValidators,
+    buildAuthorizationDefinitions,
+    buildAuthorizationGrants,
+    createAuthorizationEvaluatorFactory,
     isAuthorizationCatalogStaleError,
     reachesRecord,
 } from '../../../src/index.ts';
@@ -162,9 +170,9 @@ describe('core/authorization/catalog-cache', () => {
             expect(await reachesRecord(evaluator, { name: 'post_delete', realm: false })).toBe(false);
         }
 
-        const snapshot = await cache.withCatalog((view) => view.buildSnapshot(grants));
+        const stored = await cache.withCatalog((catalog, options) => buildAuthorizationGrants({ catalog, grants }, options));
 
-        expect(snapshot.grants?.map((grant) => grant.permission.name)).toEqual(['post_read']);
+        expect(stored.map((grant) => grant.permission.name)).toEqual(['post_read']);
         expect(reads).toBe(2);
     });
 
@@ -451,21 +459,82 @@ describe('core/authorization/catalog-cache', () => {
         })).rejects.toSatisfy(isAuthorizationCatalogStaleError);
     });
 
-    it('pins one catalog value for the view', async () => {
-        let catalog = buildCatalog(['post_update']);
-        const cache = new AuthorizationCatalogCache({ read: async () => catalog });
+    it('hands the callback one catalog value, whatever the cache reads meanwhile', async () => {
+        let current = buildCatalog(['post_update']);
+        const cache = new AuthorizationCatalogCache({ read: async () => current });
 
-        await cache.withCatalog(async (view) => {
-            catalog = buildCatalog(['post_read']);
+        await cache.withCatalog(async (catalog, options) => {
+            current = buildCatalog(['post_read']);
             cache.invalidate();
 
-            const snapshot = await view.buildSnapshot([buildGrant('post_update')]);
+            const definitions = await buildAuthorizationDefinitions(catalog, options);
+            const grants = await buildAuthorizationGrants({ catalog, grants: [buildGrant('post_update')] }, options);
 
-            expect(snapshot.grants).toHaveLength(1);
+            expect(grants).toHaveLength(1);
 
-            const evaluator = await view.createEvaluator({ identity, grants: [buildGrant('post_update')] });
+            const factory = await createAuthorizationEvaluatorFactory({ definitions }, options);
+            const evaluator = await factory.create({ ...identity, grants });
 
             expect(await reachesRecord(evaluator, { name: 'post_update', realm: false })).toBe(true);
         });
+    });
+
+    it('hands the callback the cache\'s validators', async () => {
+        const validators = { ...PolicyDefaultValidators };
+        const cache = new AuthorizationCatalogCache({
+            read: async () => buildCatalog(['post_read']),
+            evaluator: { validators },
+        });
+
+        await cache.withCatalog(async (_catalog, options) => {
+            expect(options.validators).toBe(validators);
+            expect(options.catalogAbsent).toBeInstanceOf(Set);
+        });
+    });
+
+    it('projects the definition trees of a read once for every evaluator over it', async () => {
+        let projections = 0;
+        const validator = new Container<{ value: number }>();
+
+        validator.mount('value', createValidator(z.number().refine(() => {
+            projections++;
+
+            return true;
+        })));
+
+        const cache = new AuthorizationCatalogCache({
+            read: async () => ({
+                policies: { binding: { type: 'permissionBinding' }, counted: { type: 'counted', value: 1 } },
+                permissions: [
+                    {
+                        name: 'post_read',
+                        realmId: null,
+                        clientId: null,
+                        decisionStrategy: null,
+                        policies: ['binding', 'counted'],
+                    },
+                ],
+            }),
+            evaluator: {
+                validators: { ...PolicyDefaultValidators, counted: validator },
+                evaluators: { ...PolicyDefaultEvaluators, counted: { evaluate: async () => ({ success: true }) } },
+            },
+        });
+
+        const first = await cache.createEvaluator({ identity, grants: [buildGrant('post_read')] });
+
+        expect(await reachesRecord(first, { name: 'post_read', realm: false })).toBe(true);
+        expect(projections).toBe(1);
+
+        const second = await cache.createEvaluator({ identity, grants: [] });
+
+        expect(await reachesRecord(second, { name: 'post_read', realm: false })).toBe(false);
+        expect(projections).toBe(1);
+
+        cache.invalidate();
+
+        await cache.createEvaluator({ identity, grants: [buildGrant('post_read')] });
+
+        expect(projections).toBe(2);
     });
 });

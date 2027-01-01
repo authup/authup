@@ -26,9 +26,10 @@ import {
     AuthZENPolicyDecisionPoint,
     BuiltInPolicyType,
     PolicyData,
-    buildAuthorizationSnapshot,
+    buildAuthorizationDefinitions,
+    buildAuthorizationGrants,
     createAuthorizationEvaluator,
-    createAuthorizationSnapshotEvaluator,
+    createAuthorizationEvaluatorFactory,
     createPolicyTransitionCollector,
     isPermissionError,
 } from '../../../src/index.ts';
@@ -316,16 +317,18 @@ describe('authorization evaluator decision points', () => {
         expect(client.calls).toHaveLength(1);
     });
 
-    it('forwards from a snapshot evaluator', async () => {
+    it('forwards from an evaluator over stored definitions and grants', async () => {
         const client = new FakeClient();
-        const snapshot = await buildAuthorizationSnapshot({ catalog: input().catalog, grants: input().grants });
+        const definitions = await buildAuthorizationDefinitions(input().catalog);
+        const grants = await buildAuthorizationGrants({ catalog: input().catalog, grants: input().grants });
 
-        expect(JSON.stringify(snapshot)).toContain(AUTHORIZATION_POLICY_WITHHELD_TYPE);
+        expect(JSON.stringify({ definitions, grants })).toContain(AUTHORIZATION_POLICY_WITHHELD_TYPE);
 
-        const evaluator = await createAuthorizationSnapshotEvaluator(
-            { snapshot, identity },
+        const factory = await createAuthorizationEvaluatorFactory(
+            { definitions },
             { decisionPoints: [new AuthZENPolicyDecisionPoint({ client })] },
         );
+        const evaluator = await factory.create({ ...identity, grants });
 
         expect(await allowed(evaluator, (e) => e.evaluate({ name: 'event_read', data: record() }))).toBe(true);
         expect(client.calls).toHaveLength(1);

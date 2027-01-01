@@ -17,14 +17,14 @@ import type { AuthorizationEvaluatorOptions } from '../types.ts';
 import { toSerializablePolicy } from './serialize.ts';
 
 /**
- * A grant as a snapshot stores it: a copy in plain JSON data, each policy tree
+ * A grant as it is stored: a copy in plain JSON data, each policy tree
  * reduced to what its type's validator reads, so without an `id`, a name or
  * any other member no evaluator looks at. Two projected grants can therefore
- * be compared by their configuration alone. Unlike `buildAuthorizationSnapshot`,
+ * be compared by their configuration alone. Unlike `buildAuthorizationGrants`,
  * which withholds what it cannot store, it throws a `ValidupError` for
  * anything that is no grant or carries a tree that does not project in full.
  */
-export async function buildAuthorizationSnapshotGrant(
+export async function buildStorableGrant(
     grant: Grant,
     options: Pick<AuthorizationEvaluatorOptions, 'validators'> = {},
 ) : Promise<Grant> {

@@ -34,6 +34,7 @@ import { normalizeRealmScope } from '../realm-scope/index.ts';
 import type { RealmScope } from '../realm-scope/index.ts';
 import { AuthorizationCatalogStaleError } from './error/index.ts';
 import { containsWithheldPolicy, projectAuthorizationPolicy, projectAuthorizationPolicyPartially } from './policy.ts';
+import type { AuthorizationHolderParsed } from './schema.ts';
 import type {
     AuthorizationCatalog,
     AuthorizationEvaluatorOptions,
@@ -129,39 +130,44 @@ function refuseDocument(message: string, path: PropertyKey[]) : never {
 }
 
 /**
- * The catalog and the grants reduced to the definition and grant bindings,
- * each tree as the validators produced it.
+ * The definitions half of a catalog: what every identity is asked, resolved
+ * once per catalog read, plus what the grants half needs to bind a grant.
  */
-export async function resolveAuthorization(
+export type ResolvedAuthorizationDefinitions = Pick<ResolvedAuthorization, 'definitions' | 'definitionsUnresolved'> & {
+    /**
+     * The permission of each definition by its key; null for one that exists
+     * but could not be resolved, whose grants are dropped.
+     */
+    permissions: Map<string, BasePermission | null>,
+    /**
+     * Every policy tree of the catalog that projects in full, by id.
+     */
+    trees: Map<string, AuthorizationPolicy>,
+    /**
+     * The policy trees that do not, by id, each with its partial projection
+     * once a grant asked for it.
+     */
+    treesPartial: Map<string, AuthorizationPolicy | undefined>,
+};
+
+/**
+ * The catalog reduced to the definition bindings, each tree as the
+ * validators produced it.
+ */
+export async function resolveAuthorizationDefinitions(
     catalog: AuthorizationCatalog,
-    grants: AuthorizationGrant[],
     validators: AuthorizationEvaluatorOptions['validators'],
-    catalogAbsent: ReadonlySet<string> = new Set(),
-) : Promise<ResolvedAuthorization> {
+) : Promise<ResolvedAuthorizationDefinitions> {
     const trees = new Map<string, AuthorizationPolicy>();
-    const unevaluable = new Set<string>();
+    const treesPartial = new Map<string, AuthorizationPolicy | undefined>();
 
     for (const [id, raw] of Object.entries(catalog.policies)) {
         try {
             trees.set(id, await projectAuthorizationPolicy(raw, validators));
         } catch {
-            unevaluable.add(id);
+            treesPartial.set(id, undefined);
         }
     }
-
-    // a tree that does not project in full is projected partially, once, and
-    // only for a grant: a definition naming it stays unresolved instead
-    const partialTrees = new Map<string, AuthorizationPolicy>();
-    const projectGrantTree = async (id: string) : Promise<AuthorizationPolicy> => {
-        let tree = partialTrees.get(id);
-
-        if (!tree) {
-            tree = await projectAuthorizationPolicyPartially(catalog.policies[id], validators);
-            partialTrees.set(id, tree);
-        }
-
-        return tree;
-    };
 
     const definitions : Grant[] = [];
     const definitionsUnresolved : Grant[] = [];
@@ -178,7 +184,7 @@ export async function resolveAuthorization(
             );
         }
 
-        const hasUnevaluablePolicies = entry.policies?.some((id) => unevaluable.has(id));
+        const hasUnevaluablePolicies = entry.policies?.some((id) => treesPartial.has(id));
 
         if (hasUnevaluablePolicies || entry.policies === null) {
             permissions.set(key, null);
@@ -207,6 +213,45 @@ export async function resolveAuthorization(
         definitions.push(toBinding(permission, policies));
     }
 
+    return {
+        definitions,
+        definitionsUnresolved,
+        permissions,
+        trees,
+        treesPartial,
+    };
+}
+
+/**
+ * The grants of one identity bound to the resolved definitions of the
+ * catalog they name.
+ */
+export async function resolveAuthorizationGrants(
+    catalog: AuthorizationCatalog,
+    resolved: ResolvedAuthorizationDefinitions,
+    grants: AuthorizationGrant[],
+    validators: AuthorizationEvaluatorOptions['validators'],
+    catalogAbsent: ReadonlySet<string> = new Set(),
+) : Promise<Grant[]> {
+    const {
+        permissions,
+        trees,
+        treesPartial,
+    } = resolved;
+
+    // a tree that does not project in full is projected partially, once, and
+    // only for a grant: a definition naming it stays unresolved instead
+    const projectGrantTree = async (id: string) : Promise<AuthorizationPolicy> => {
+        let tree = treesPartial.get(id);
+
+        if (!tree) {
+            tree = await projectAuthorizationPolicyPartially(catalog.policies[id], validators);
+            treesPartial.set(id, tree);
+        }
+
+        return tree;
+    };
+
     const bindings : Grant[] = [];
 
     for (const grant of grants) {
@@ -232,7 +277,7 @@ export async function resolveAuthorization(
         const policies : AnyPolicy[] = [];
 
         for (const id of grant.policies ?? []) {
-            if (unevaluable.has(id)) {
+            if (treesPartial.has(id)) {
                 policies.push(toPolicy(await projectGrantTree(id)));
 
                 continue;
@@ -256,11 +301,39 @@ export async function resolveAuthorization(
         bindings.push(toBinding(permission, policies, normalizeRealmScope(grant.realm_scope)));
     }
 
-    return {
-        definitions,
-        grants: bindings,
-        definitionsUnresolved,
-    };
+    return bindings;
+}
+
+/**
+ * A validated catalog with its definitions resolved: what one catalog read
+ * is reduced to once, for every evaluator built over it.
+ */
+export type ResolvedAuthorizationCatalog = {
+    catalog: AuthorizationCatalog,
+    definitions: ResolvedAuthorizationDefinitions,
+};
+
+/**
+ * The evaluator of a validated identity and its grants over a resolved catalog.
+ */
+export async function createAuthorizationEvaluatorOver(
+    resolved: ResolvedAuthorizationCatalog,
+    holder: AuthorizationHolderParsed,
+    options: AuthorizationEvaluatorOptions,
+) : Promise<INarrowablePermissionEvaluator> {
+    const { grants, identity } = holder;
+
+    return createResolvedAuthorizationEvaluator({
+        definitions: resolved.definitions.definitions,
+        grants: await resolveAuthorizationGrants(
+            resolved.catalog,
+            resolved.definitions,
+            grants,
+            options.validators,
+            options.catalogAbsent,
+        ),
+        definitionsUnresolved: resolved.definitions.definitionsUnresolved,
+    }, identity, options);
 }
 
 /**

@@ -5,12 +5,10 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IPermissionEvaluator } from '../../permission/evaluator/index.ts';
+import type { INarrowablePermissionEvaluator } from '../../actor/index.ts';
 import type {
     AuthorizationEvaluatorInput,
     AuthorizationEvaluatorOptions,
-    AuthorizationGrant,
-    AuthorizationSnapshot,
 } from '../types.ts';
 
 export type AuthorizationCatalogCacheOptions = {
@@ -32,23 +30,6 @@ export type AuthorizationCatalogCacheOptions = {
     evaluator?: AuthorizationEvaluatorOptions,
 };
 
-/**
- * One catalog read, pinned, with the cache's own `evaluator` options:
- * everything built from a view decides by the same catalog whatever the
- * cache holds meanwhile.
- */
-export type AuthorizationCatalogView = {
-    catalog: AuthorizationEvaluatorInput['catalog'],
-    /**
-     * The storable snapshot of `grants` over the pinned catalog.
-     */
-    buildSnapshot: (grants: AuthorizationGrant[]) => Promise<AuthorizationSnapshot>,
-    /**
-     * An evaluator over the pinned catalog.
-     */
-    createEvaluator: (input: Omit<AuthorizationEvaluatorInput, 'catalog'>) => Promise<IPermissionEvaluator>,
-};
-
 export interface IAuthorizationCatalogCache {
     /**
      * The catalog, read once per `maxAge`. Concurrent callers share one
@@ -62,19 +43,25 @@ export interface IAuthorizationCatalogCache {
     invalidate(): void;
 
     /**
-     * Runs `use` over a pinned view of the cached catalog. When it throws
-     * `AuthorizationCatalogStaleError` the catalog is read again and `use`
-     * runs again over the new read. A reference that read still lacks is
-     * remembered as absent for it, and its grant is dropped instead of
+     * Runs `use` over the cached catalog, with the options to hand to
+     * whatever is built from it (`createAuthorizationEvaluator`,
+     * `buildAuthorizationDefinitions`, `buildAuthorizationGrants`): the
+     * cache's own `evaluator` options and the references known absent. When it
+     * throws `AuthorizationCatalogStaleError` the catalog is read again and
+     * `use` runs again over the new read. A reference that read still lacks
+     * is remembered as absent for it, and its grant is dropped instead of
      * throwing, for every later caller of that read until `maxAge` or
      * `invalidate()` replaces it. Any other missing reference still refetches.
      */
-    withCatalog<T>(use: (view: AuthorizationCatalogView) => Promise<T>): Promise<T>;
+    withCatalog<T>(
+        use: (catalog: AuthorizationEvaluatorInput['catalog'], options: AuthorizationEvaluatorOptions) => Promise<T>,
+    ): Promise<T>;
 
     /**
-     * An evaluator over the cached catalog. A catalog the grants outdate
+     * An evaluator over the cached catalog, whose definitions are resolved
+     * once per read. A catalog the grants outdate
      * (`AuthorizationCatalogStaleError`) is read again once; a grant the
      * new read still lacks is dropped.
      */
-    createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<IPermissionEvaluator>;
+    createEvaluator(input: Omit<AuthorizationEvaluatorInput, 'catalog'>): Promise<INarrowablePermissionEvaluator>;
 }

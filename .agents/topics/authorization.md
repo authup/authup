@@ -149,20 +149,23 @@ the endpoints cannot drift.
 
 **`createAuthorizationEvaluator({ catalog, grants?, identity? }, { validators?, evaluators? })`**
 rebuilds the server's raw `Grant` model and runs the same aggregation and
-evaluators, so parity holds by construction. It shares one internal resolver (catalog to
-bindings) and one evaluator factory with `buildAuthorizationSnapshot` /
-`createAuthorizationSnapshotEvaluator` (#3817), but never goes through a snapshot: its
+evaluators, so parity holds by construction. It shares one internal resolver with
+`buildAuthorizationDefinitions` / `buildAuthorizationGrants` but stores nothing: its
 evaluators get the validator output once, unconverted.
 
-- **The snapshot** is `{ definitions, grants }` as plain, JSON-safe bindings: a top-level
-  `Date` stored as epoch ms, a `$regex` `RegExp` as its slash literal; any other value JSON
-  cannot carry makes the tree unstorable (definition left out, grant keeps the withheld
-  node), never a throw. Stored, it is untrusted: the evaluator re-projects every tree (a
-  grant tree partially, #3823), re-binds each grant to the
-  first definition of its namespace (dropping one naming none) and refuses `realmScope` on
-  a definition (the definition layer applies no reach, so honouring it would fail open). `{ definitions }` alone is the flat list of
-  self-contained bindings, ORed across same-named bindings. Rejected: a flat list with
-  reach baked in for one realm (lossy: it drops every grant it cannot express).
+- **Definitions belong to the app, grants to the identity.** The builders answer plain,
+  JSON-safe `Grant[]`: a top-level `Date` stored as epoch ms, a `$regex` `RegExp` as its
+  slash literal; any other value JSON cannot carry makes the tree unstorable (definition
+  left out, grant keeps the withheld node), never a throw.
+  `createAuthorizationEvaluatorFactory({ definitions })` projects the definitions once;
+  `factory.create(identity)` reads `identity.grants` per request. Both are untrusted: every
+  tree is re-projected (a grant tree partially, #3823), each grant re-bound to the first
+  definition of its namespace (one naming none dropped), and `realmScope` on a definition
+  refused (the definition layer applies no reach, so honouring it would fail open). Without
+  grants it is the flat list of self-contained bindings, ORed across same-named ones.
+  Rejected: one stored value holding both (every request projected every definition
+  again), and a flat list with reach baked in for one realm (lossy: it drops every grant
+  it cannot express).
 
 - A grant naming a definition or policy the catalog lacks throws
   `AuthorizationCatalogStaleError`: refetch and rebuild. Never read an absence as a deny. A

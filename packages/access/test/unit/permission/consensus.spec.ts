@@ -10,7 +10,7 @@ import type { DecisionStrategy } from '@authup/kit';
 import {
     PermissionEvaluator,
     PermissionMemoryProvider,
-    createAuthorizationSnapshotEvaluator,
+    createAuthorizationEvaluatorFactory,
 } from '../../../src/index.ts';
 
 const BINDING = { type: 'permissionBinding' };
@@ -18,16 +18,16 @@ const BINDING = { type: 'permissionBinding' };
 describe('several names under consensus', () => {
     const evaluators = async () => [
         new PermissionEvaluator({ provider: new PermissionMemoryProvider([{ permission: { name: 'a' } }, { permission: { name: 'b' } }]) }),
-        await createAuthorizationSnapshotEvaluator({
-            identity: { type: 'user', id: '0198f0a0-0000-7000-8000-000000000001' },
-            snapshot: {
-                definitions: [
-                    { permission: { name: 'a' }, policies: [BINDING] },
-                    { permission: { name: 'b' }, policies: [BINDING] },
-                    { permission: { name: 'not_held' }, policies: [BINDING] },
-                ],
-                grants: [{ permission: { name: 'a' } }, { permission: { name: 'b' } }],
-            },
+        await (await createAuthorizationEvaluatorFactory({
+            definitions: [
+                { permission: { name: 'a' }, policies: [BINDING] },
+                { permission: { name: 'b' }, policies: [BINDING] },
+                { permission: { name: 'not_held' }, policies: [BINDING] },
+            ],
+        })).create({
+            type: 'user',
+            id: '0198f0a0-0000-7000-8000-000000000001',
+            grants: [{ permission: { name: 'a' } }, { permission: { name: 'b' } }],
         }),
     ];
 
