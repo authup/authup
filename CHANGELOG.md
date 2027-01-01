@@ -3,6 +3,36 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.0.0-beta.84](https://github.com/authup/authup/compare/v1.0.0-beta.83...v1.0.0-beta.84) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **access:** the snapshot API of @authup/access is removed (AuthorizationSnapshot, AuthorizationSnapshotInput, AuthorizationSnapshotEvaluatorInput, buildAuthorizationSnapshot, createAuthorizationSnapshotEvaluator, AuthorizationSnapshotValidator, buildAuthorizationSnapshotGrant, AuthorizationCatalogView). Use buildAuthorizationDefinitions, buildAuthorizationGrants and createAuthorizationEvaluatorFactory. withCatalog hands its callback the catalog and the evaluator options instead of a view.
+* **access:** `getMany` answers `{ data, meta }` instead of an array, `IApiTokenRepository` needs `findMany` instead of `findManyBy`, and the option `now` is replaced by `clock`, an `IClock`.
+* **client-web-kit:** deny a permission check whose realm is undefined
+* **server-core:** `usePermissionCheck` denies while a passed `realm` is `undefined`
+
+### Features
+
+* **access:** keep the definitions of an app apart from the grants of an identity ([#4261](https://github.com/authup/authup/issues/4261)) ([6613cd8](https://github.com/authup/authup/commit/6613cd81184a7c41bcaf9bdd9371453c5a60dd86))
+* **access:** state which grants a holder may pass on to a token ([#4256](https://github.com/authup/authup/issues/4256)) ([6c6a631](https://github.com/authup/authup/commit/6c6a631ee77373b2a903442e90d7150158b04bbb))
+* adopt upstream features and export the activity boxes ([#4251](https://github.com/authup/authup/issues/4251)) ([ef8dba0](https://github.com/authup/authup/commit/ef8dba0157a6fee9ff7923d17b414b59b7b34079))
+* **server-core:** make the time bucket of [@stats](https://github.com/stats) optional ([#4231](https://github.com/authup/authup/issues/4231)) ([6b7ba3d](https://github.com/authup/authup/commit/6b7ba3dd0a1aa9cb9ac07b8cbad3fdbea75554bd))
+
+
+### Bug Fixes
+
+* **client-web-kit:** deny a permission check whose realm is undefined ([6b7ba3d](https://github.com/authup/authup/commit/6b7ba3dd0a1aa9cb9ac07b8cbad3fdbea75554bd))
+* **client-web-kit:** keep useId stable between the server render and the browser ([#4232](https://github.com/authup/authup/issues/4232)) ([6b7ba3d](https://github.com/authup/authup/commit/6b7ba3dd0a1aa9cb9ac07b8cbad3fdbea75554bd))
+* **deps-dev:** bump node-forge from 1.4.4 to 1.5.0 ([#4235](https://github.com/authup/authup/issues/4235)) ([08eeb84](https://github.com/authup/authup/commit/08eeb8444ecabe0a6b8b816211807b8b298786c0))
+* **deps:** bump @grpc/grpc-js from 1.14.5 to 1.14.7 ([#4243](https://github.com/authup/authup/issues/4243)) ([bafd3b7](https://github.com/authup/authup/commit/bafd3b7f23affb83f20f12e8beca89de799e8fd1))
+* **deps:** bump js-yaml ([#4254](https://github.com/authup/authup/issues/4254)) ([7a573d6](https://github.com/authup/authup/commit/7a573d64f4c364501a62e8f508978544fb1b0299))
+* **deps:** bump the minorandpatch group across 1 directory with 6 updates ([#4257](https://github.com/authup/authup/issues/4257)) ([0a65027](https://github.com/authup/authup/commit/0a650270a8510054e9a8c893e68dc18081d38d2e))
+* **deps:** bump ws, engine.io, socket.io-adapter and engine.io-client ([#4255](https://github.com/authup/authup/issues/4255)) ([18c1f61](https://github.com/authup/authup/commit/18c1f61f03d39d1b35f9e80aa9eb33b4961fff22))
+* ensure consistent version for release ([2a0278e](https://github.com/authup/authup/commit/2a0278ea2c8df5f6055b25fdbb9b426b64115a48))
+* read role and permission assignments with any of their permissions ([#4246](https://github.com/authup/authup/issues/4246)) ([2d6e00a](https://github.com/authup/authup/commit/2d6e00a1341a2479a1a147281d6885997e4fec70))
+
 ## [1.0.0-beta.83](https://github.com/authup/authup/compare/v1.0.0-beta.82...v1.0.0-beta.83) (2026-12-27)
 
 

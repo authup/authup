@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.0.0-beta.84](https://github.com/authup/authup/compare/v1.0.0-beta.83...v1.0.0-beta.84) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group across 1 directory with 6 updates ([#4257](https://github.com/authup/authup/issues/4257)) ([0a65027](https://github.com/authup/authup/commit/0a650270a8510054e9a8c893e68dc18081d38d2e))
+* ensure consistent version for release ([2a0278e](https://github.com/authup/authup/commit/2a0278ea2c8df5f6055b25fdbb9b426b64115a48))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/core-http-kit bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+  * devDependencies
+    * @authup/client-web-components bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/client-web-components-theme bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/client-web-kit bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/client-web-theme bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/core-kit bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/i18n bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/kit bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+
 ## [1.0.0-beta.83](https://github.com/authup/authup/compare/v1.0.0-beta.82...v1.0.0-beta.83) (2026-12-27)
 
 
