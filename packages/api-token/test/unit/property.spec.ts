@@ -169,10 +169,7 @@ it('no token passes a check its owner fails', async () => {
         ])();
     };
 
-    const accepted = {
-        own: 0,
-        asOwner: 0,
-    };
+    let accepted = 0;
     let passed = 0;
 
     /** Asks both the same and expects the creator to pass wherever the token does. */
@@ -282,8 +279,6 @@ it('no token passes a check its owner fails', async () => {
             identity: pick(IDENTITIES),
             snapshot: { definitions, grants },
         };
-        const kind = pick(['own', 'asOwner'] as const);
-        const actsAsOwner = kind === 'asOwner';
 
         const service = new ApiTokenService({
             repository: createRepository(),
@@ -292,7 +287,7 @@ it('no token passes a check its owner fails', async () => {
             resolveOwnerGrants: () => grants,
         });
         const evaluator = await createAuthorizationSnapshotEvaluator({ identity: creator.identity, snapshot: creator.snapshot });
-        const delegable = await service.getDelegableGrants(toOwner(creator), { actsAsOwner });
+        const delegable = await service.getDelegableGrants(toOwner(creator));
         const pool = [...definitions, ...grants].flatMap((entry) => entry.policies);
 
         for (const asked of [
@@ -313,7 +308,6 @@ it('no token passes a check its owner fails', async () => {
                 const { value } = await service.create({
                     name: 'ci',
                     grants: asked,
-                    actsAsOwner,
                     owner: toOwner(creator),
                 });
 
@@ -325,17 +319,15 @@ it('no token passes a check its owner fails', async () => {
             }
 
             expect(await token.grants(), 'a creator who lost nothing leaves the token whole').toHaveLength(asked.length);
-            accepted[kind]++;
+            accepted++;
             await compare(token.permissionEvaluator, evaluator, used, () => JSON.stringify({
                 creator,
-                actsAsOwner,
                 asked,
             }));
         }
     }
 
     // the rule must accept enough for the test to say anything
-    expect(accepted.own).toBeGreaterThan(ROUNDS / 4);
-    expect(accepted.asOwner).toBeGreaterThan(ROUNDS / 4);
+    expect(accepted).toBeGreaterThan(ROUNDS / 2);
     expect(passed).toBeGreaterThan(ROUNDS * 10);
 }, 600_000);

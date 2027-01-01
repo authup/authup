@@ -26,9 +26,8 @@ import { isValidupError } from 'validup';
  * - The restrictions of a grant are its own policies and those of the
  *   permission's definition, except the two every holder of the grant passes:
  *   the check that a grant is held and an identity check naming no type.
- * - A restriction that reads who asks (an identity type, a client) decides the
- *   same only for a token acting as the owner. For any other token such a
- *   grant cannot be passed on. The realm is always the owner's.
+ * - A restriction that reads who asks (an identity type, a client, a realm)
+ *   decides the same for both, since the token acts as its owner.
  *
  * Restrictions are compared by configuration alone, after `buildAuthorizationSnapshotGrant` left
  * out ids and names: both are the caller's claim.
@@ -62,21 +61,19 @@ function isPassedByEveryHolder(policy: AnyPolicy) : boolean {
 }
 
 /** Whether the policy decides the same for a token as for its owner. */
-function isTransferable(policy: AnyPolicy, actsAsOwner: boolean) : boolean {
+function isTransferable(policy: AnyPolicy) : boolean {
     switch (policy.type) {
         case BuiltInPolicyType.ATTRIBUTES:
         case BuiltInPolicyType.ATTRIBUTE_NAMES:
         case BuiltInPolicyType.DATE:
         case BuiltInPolicyType.TIME:
-        case BuiltInPolicyType.REALM_MATCH: {
-            return true;
-        }
+        case BuiltInPolicyType.REALM_MATCH:
         case BuiltInPolicyType.IDENTITY:
         case BuiltInPolicyType.CLIENT_MATCH: {
-            return actsAsOwner || isIdentityOfAnyType(policy);
+            return true;
         }
         case BuiltInPolicyType.COMPOSITE: {
-            return policy.children.every((child: AnyPolicy) => isTransferable(child, actsAsOwner));
+            return policy.children.every((child: AnyPolicy) => isTransferable(child));
         }
         default: {
             return false;
@@ -128,7 +125,7 @@ async function resolveOne(grant: Grant, definition: Grant) : Promise<Grant | und
 }
 
 /** The widest grants the holder of the snapshot may pass on to the token. */
-export async function resolveDelegableGrants(snapshot: AuthorizationSnapshot, actsAsOwner: boolean) : Promise<Grant[]> {
+export async function resolveDelegableGrants(snapshot: AuthorizationSnapshot) : Promise<Grant[]> {
     // by the evaluator's key: to it, two spellings can be one permission
     const definitions = Map.groupBy(snapshot.definitions, (entry) => buildPermissionKey(entry.permission));
     const output : Grant[] = [];
@@ -141,7 +138,7 @@ export async function resolveDelegableGrants(snapshot: AuthorizationSnapshot, ac
         }
 
         const grant = await resolveOne(entry, definition);
-        const isDelegable = grant?.policies!.every((policy) => isTransferable(policy, actsAsOwner));
+        const isDelegable = grant?.policies!.every((policy) => isTransferable(policy));
 
         if (grant && isDelegable) {
             output.push(grant);

@@ -58,6 +58,14 @@ function assertNoHash(query: IQuery) : void {
     }
 }
 
+/** A record as it is answered: without the hash, without nulls and without an owner who has none but those. */
+function toToken(record: ApiToken) : ApiToken {
+    const { owner: ownerInput, ...rest } = omitRecord(record, ['hash']);
+    const owner = compact(ownerInput ?? {});
+
+    return compact({ ...rest, owner: Object.keys(owner).length > 0 ? owner as ActorIdentity : undefined });
+}
+
 /** Each grant covered by one of `held`, all normalized. */
 function pickCovered(grants: Grant[], held: Grant[]) : Grant[] {
     return grants.filter((grant) => held.some((parent) => isGrantCovered(parent, grant)));
@@ -104,19 +112,16 @@ export class ApiTokenService implements IApiTokenService {
      * The widest grants the owner may pass on. Each, given to `create`
      * unchanged, with a narrower reach or with more policies, is accepted.
      */
-    async getDelegableGrants(
-        owner: ApiTokenOwner & { grants: Grant[] },
-        { actsAsOwner = false }: Pick<ApiTokenCreateInput, 'actsAsOwner'> = {},
-    ) : Promise<Grant[]> {
+    async getDelegableGrants(owner: ApiTokenOwner & { grants: Grant[] }) : Promise<Grant[]> {
         const { grants, ...input } = owner;
 
         if (!Array.isArray(grants)) {
             throw new ValidationError('What an owner may pass on needs the grants of the owner.');
         }
 
-        await this.resolveOwner(input, actsAsOwner);
+        await this.resolveOwner(input);
 
-        return this.resolveHeld(grants, actsAsOwner);
+        return this.resolveHeld(grants);
     }
 
     /**
@@ -131,7 +136,6 @@ export class ApiTokenService implements IApiTokenService {
             grants: asked,
             expiresAt,
             owner: ownerInput,
-            actsAsOwner = false,
         } = input;
 
         const name = typeof nameInput === 'string' ? nameInput.trim() : '';
@@ -145,10 +149,6 @@ export class ApiTokenService implements IApiTokenService {
             throw new ValidationError('The expiry of an API token must be a time in the future, in epoch milliseconds.');
         }
 
-        if (actsAsOwner && this.resolveOwnerGrants !== 'unchecked' && typeof this.resolveOwnerGrants !== 'function') {
-            throw new ValidationError('An API token acting as its owner needs resolveOwnerGrants: a function, or \'unchecked\' to go without.');
-        }
-
         if (!Array.isArray(asked) || asked.length === 0) {
             throw new ValidationError('An API token needs at least one grant.');
         }
@@ -159,9 +159,12 @@ export class ApiTokenService implements IApiTokenService {
             throw new ValidationError('An API token needs an owner, or null for a token of nobody.');
         }
 
+        if (ownerInput && this.resolveOwnerGrants !== 'unchecked' && typeof this.resolveOwnerGrants !== 'function') {
+            throw new ValidationError('An API token with an owner needs resolveOwnerGrants: a function, or \'unchecked\' to go without.');
+        }
+
         const {
             grants: limit,
-            name: ownerName,
             ...identity
         } = ownerInput ?? { grants: null };
 
@@ -169,9 +172,9 @@ export class ApiTokenService implements IApiTokenService {
             throw new ValidationError('The owner of an API token needs the grants they hold, or null to take those of the token as given.');
         }
 
-        const owner = await this.resolveOwner(ownerInput && identity as ActorIdentity, actsAsOwner);
+        const owner = ownerInput ? await this.resolveOwner(identity as ActorIdentity) : undefined;
         const grants = limit ?
-            await this.delegate(asked, await this.resolveHeld(limit, actsAsOwner)) :
+            await this.delegate(asked, await this.resolveHeld(limit)) :
             await Promise.all(asked.map((grant) => normalizeGrant(grant)));
         const value = `${this.prefix}${randomBytes(32).toBase64({ alphabet: 'base64url', omitPadding: true })}`;
 
@@ -179,15 +182,9 @@ export class ApiTokenService implements IApiTokenService {
             id: createUUIDv7(),
             name,
             grants,
-            actsAsOwner: !!actsAsOwner,
             expiresAt,
             createdAt,
-            ownerType: owner?.type,
-            ownerId: owner?.id,
-            ownerRealmId: owner?.realmId,
-            ownerRealmName: owner?.realmName,
-            ownerClientId: owner?.clientId,
-            ownerName,
+            owner,
             hash: hashValue(value),
         });
 
@@ -200,8 +197,8 @@ export class ApiTokenService implements IApiTokenService {
     }
 
     /**
-     * The token of a value, one acting as its owner with only those of its grants
-     * the owner holds now; undefined, without a read, for a value without the
+     * The token of a value, one with an owner with only those of its grants the
+     * owner could still pass on; undefined, without a read, for a value without the
      * app's prefix, which is another authenticator's. Rejects with an
      * `ApiTokenError` for one that is unknown, expired, damaged or of an owner
      * who is not active, with an `UpstreamError` when the owner could not be
@@ -223,7 +220,7 @@ export class ApiTokenService implements IApiTokenService {
             throw ApiTokenError.invalid();
         }
 
-        const token = compact(omitRecord(record, ['hash']));
+        const token = toToken(record);
 
         // written so that an unreadable expiry refuses
         if (token.expiresAt !== undefined && !(this.clock.now() < token.expiresAt)) {
@@ -231,7 +228,7 @@ export class ApiTokenService implements IApiTokenService {
         }
 
         const owner = await readOwner(token);
-        const grants = owner && token.actsAsOwner ?
+        const grants = owner ?
             await this.narrowToOwner(token.grants, owner, signal) :
             token.grants;
 
@@ -275,13 +272,13 @@ export class ApiTokenService implements IApiTokenService {
             defineQuery<ApiToken>({ sorts: 'createdAt' }),
         ));
 
-        return { data: data.map((record) => compact(omitRecord(record, ['hash']))), meta };
+        return { data: data.map((record) => toToken(record)), meta };
     }
 
     async getOne(id: string) : Promise<ApiToken | undefined> {
         const record = await this.repository.findOneById(id);
 
-        return record ? compact(omitRecord(record, ['hash'])) : undefined;
+        return record ? toToken(record) : undefined;
     }
 
     /** Whether the token was there. */
@@ -289,19 +286,18 @@ export class ApiTokenService implements IApiTokenService {
         return this.repository.removeById(id);
     }
 
-    /** The identity of the owner, undefined for a token of nobody. */
-    protected async resolveOwner(input: ActorIdentity | null, actsAsOwner: boolean) : Promise<ActorIdentity | undefined> {
-        const owner = input ? await parseIdentity(input) : undefined;
+    protected async resolveOwner(input: ActorIdentity) : Promise<ActorIdentity> {
+        const owner = await parseIdentity(input);
 
-        if (actsAsOwner && !(owner && isLogin(owner))) {
-            throw new ValidationError('An API token can only act as a user or client.');
+        if (!isLogin(owner)) {
+            throw new ValidationError('The owner of an API token must be a user or client.');
         }
 
         return owner;
     }
 
     /** What an owner holding the grants may pass on to a token. */
-    protected async resolveHeld(grants: Grant[], actsAsOwner: boolean, signal?: AbortSignal) : Promise<Grant[]> {
+    protected async resolveHeld(grants: Grant[], signal?: AbortSignal) : Promise<Grant[]> {
         const { definitions: source } = this;
 
         if (!source) {
@@ -324,7 +320,7 @@ export class ApiTokenService implements IApiTokenService {
             throw new UpstreamError({ message: 'The definitions of the permissions could not be loaded.', cause });
         }
 
-        return resolveDelegableGrants({ definitions, grants }, actsAsOwner);
+        return resolveDelegableGrants({ definitions, grants });
     }
 
     /** Those of the grants the owner could still pass on. */
@@ -357,7 +353,7 @@ export class ApiTokenService implements IApiTokenService {
             throw ApiTokenError.ownerInactive();
         }
 
-        const held = await this.resolveHeld(current, true, signal);
+        const held = await this.resolveHeld(current, signal);
 
         return pickCovered(await Promise.all(grants.map((grant) => normalizeGrant(grant))), held);
     }

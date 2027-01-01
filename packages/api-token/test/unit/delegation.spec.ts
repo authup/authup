@@ -304,31 +304,6 @@ describe('the definition of a permission', () => {
     });
 });
 
-describe('a restriction that reads who asks', () => {
-    it.each([
-        ['users only', { type: 'identity', types: ['user'] }],
-        ['no clients', {
-            type: 'identity',
-            types: ['client'],
-            invert: true,
-        }],
-        ['nested', {
-            type: 'composite',
-            decisionStrategy: 'affirmative',
-            children: [TEAM_A, { type: 'identity', types: ['user'] }],
-        }],
-        ['the client', { type: 'clientMatch', invert: true }],
-    ])('is not passed on: %s', async (_name, policy) => {
-        const onGrant = await createLogin({ policies: { x: policy }, grants: [{ name: 'post_update', policies: ['x'] }] });
-        const onDefinition = await createLogin({ definition: [SYSTEM_DEFAULT, policy], grants: [{ name: 'post_update' }] });
-
-        for (const creator of [onGrant, onDefinition]) {
-            expect(await accepts(creator, grant({ policies: [policy] }))).toBe(false);
-            expect(await accepts(creator, grant())).toBe(false);
-        }
-    });
-});
-
 describe('realms and clients', () => {
     it('takes the realm of the creator, whatever the input claims', async () => {
         const creator = await createLogin({ grants: [{ name: 'post_update' }] });
@@ -380,18 +355,22 @@ describe('realms and clients', () => {
             repository: createRepository(),
             prefix: 'app',
             definitions: creator.snapshot.definitions,
+            resolveOwnerGrants: 'unchecked',
         });
         const grants = await service.getDelegableGrants(toOwner(creator));
 
-        expect(grants).toEqual([{
-            permission: {
-                name: 'post_update',
-                realmId: null,
-                clientId: null,
+        expect(grants).toMatchObject([
+            {
+                permission: { name: 'post_update' },
+                realmScope: 'own',
+                policies: [UNTIL, TEAM_A],
             },
-            realmScope: 'own',
-            policies: [expect.objectContaining(UNTIL), expect.objectContaining(TEAM_A)],
-        }]);
+            {
+                permission: { name: 'post_delete' },
+                realmScope: 'own',
+                policies: [UNTIL, { type: 'identity', types: ['user'] }],
+            },
+        ]);
         await expect(service.create({
             name: 'ci',
             grants,
@@ -400,26 +379,20 @@ describe('realms and clients', () => {
     });
 });
 
-describe('a token acting as its owner', () => {
+describe('a token with an owner', () => {
     const CLIENT : ActorIdentity = {
         ...USER,
         type: 'client',
         clientId: SUBJECT_ID,
     };
 
-    it('is the creator, whatever owner the input claims', async () => {
+    it('acts as the owner, whatever else the input claims', async () => {
         const creator = await createLogin({ grants: [{ name: 'post_update' }] });
-        const claim : Record<string, any> = { ownerId: REALM_ID, creator: { type: 'user', id: REALM_ID } };
-        const owned = await create(creator, { actsAsOwner: true, ...claim });
-        const other = await create(creator, claim);
+        const claim : Record<string, any> = { ownerId: REALM_ID, identity: { type: 'user', id: REALM_ID } };
+        const { identity, token } = await create(creator, claim);
 
-        expect(owned.identity).toEqual(USER);
-        expect(owned.token).toMatchObject({
-            name: 'ci',
-            actsAsOwner: true,
-            ownerId: USER.id,
-        });
-        expect(other.identity).toMatchObject({ type: 'apiToken', id: other.token.id });
+        expect(identity).toEqual(USER);
+        expect(token).toMatchObject({ name: 'ci', owner: USER });
     });
 
     it.each([
@@ -448,7 +421,7 @@ describe('a token acting as its owner', () => {
             ]) {
                 const creator = await createLogin({ ...options, identity });
                 const login = await createAuthorizationSnapshotEvaluator(creator);
-                const token = await create(creator, { actsAsOwner: true, grants: [grant({ policies: [policy] })] });
+                const token = await create(creator, { grants: [grant({ policies: [policy] })] });
 
                 for (const realm of [REALM_ID, 'one', REALM_ID_OTHER, null, false] as const) {
                     for (const attributes of [
@@ -474,7 +447,7 @@ describe('a token acting as its owner', () => {
 });
 
 describe('the owner', () => {
-    it('is one the evaluator reads, and a user or client to act as', async () => {
+    it('is a user or client the evaluator reads', async () => {
         const creator = await createLogin({ grants: [{ name: 'post_update' }] });
         const service = new ApiTokenService({
             repository: createRepository(),
@@ -483,13 +456,9 @@ describe('the owner', () => {
         });
         const robot = { ...creator, identity: { ...USER, type: 'robot' } };
 
-        await expect(create(robot, {})).resolves.toMatchObject({ identity: { type: 'apiToken' } });
-
-        for (const owner of [toOwner(robot), null]) {
-            await expect(create(robot, { owner, actsAsOwner: true })).rejects.toMatchObject({ code: 'bad_request' });
-        }
-
-        await expect(service.getDelegableGrants(toOwner(robot), { actsAsOwner: true })).rejects.toMatchObject({ code: 'bad_request' });
+        await expect(create(robot, {})).rejects.toMatchObject({ code: 'bad_request' });
+        await expect(create(robot, { owner: { ...robot.identity, grants: null } })).rejects.toMatchObject({ code: 'bad_request' });
+        await expect(service.getDelegableGrants(toOwner(robot))).rejects.toMatchObject({ code: 'bad_request' });
 
         // the evaluator denies these everything
         for (const change of [{ id: 'anna' }, { clientId: 'web' }]) {
@@ -529,15 +498,17 @@ describe('a token nobody limits', () => {
         expect(await reaches('post_read')).toBe(false);
     });
 
-    it('may belong to somebody, and act as them', async () => {
+    it('may belong to somebody, whose grants are not asked for', async () => {
         const owner = {
             ...USER,
             name: 'Anna',
             grants: null,
         };
 
-        expect((await setup()({ owner })).token).toMatchObject({ ownerId: USER.id, ownerName: 'Anna' });
-        expect((await setup()({ owner, actsAsOwner: true })).actor.identity).toEqual(USER);
+        const { token, actor } = await setup()({ owner });
+
+        expect(token).toMatchObject({ owner: { ...USER, name: 'Anna' } });
+        expect(actor.identity).toEqual({ ...USER, name: 'Anna' });
     });
 
     it('is created only when told so', async () => {

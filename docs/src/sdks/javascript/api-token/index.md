@@ -44,12 +44,12 @@ export async function run() {
 }
 ```
 
-The [README of the package](https://github.com/authup/authup/tree/master/packages/api-token) covers tokens created by a user for themselves or for somebody else, tokens acting as their owner, and storages.
+The [README of the package](https://github.com/authup/authup/tree/master/packages/api-token) covers tokens created by a user for themselves or for somebody else, and storages.
 
 ## What a token may do
 
-A token created for a user names its `owner` with the grants that owner holds. It gets a grant only where one of those covers it: the same permission, no further reach, and every restriction of that grant and of the permission's definition, which the service takes as `definitions`. It may add more. A policy that reads who asks is passed on only to a token acting as its owner. `owner: null` is for a token your app creates itself, whose grants are taken as given.
+A token created for a user names its `owner`, whom it acts as, with the grants that owner holds. It gets a grant only where one of those covers it: the same permission, no further reach, and every restriction of that grant and of the permission's definition, which the service takes as `definitions`. It may add more. `owner: null` is for a token your app creates itself, whose grants are taken as given.
 
 `create` does not know who calls. Before the call, your app refuses a caller signed in by an API token and decides who may create a token for somebody else. Never pass the body of a request to it as it is.
 
-A token keeps its grants until it expires or is revoked, unless it acts as its owner. For such a token your app passes `resolveOwnerGrants` to say what that user holds now, so the token loses what its owner loses, or `'unchecked'` to go without. Listing and revoking take no caller: your app decides who may.
+A token without an owner keeps its grants until it expires or is revoked. For one with an owner your app passes `resolveOwnerGrants` to say what that user holds now, so the token loses what its owner loses, or `'unchecked'` to go without. Listing and revoking take no caller: your app decides who may.

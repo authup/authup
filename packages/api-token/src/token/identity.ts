@@ -11,9 +11,16 @@ import { compact } from '../utils/index.ts';
 import { ApiTokenError } from './error.ts';
 import type { ApiToken } from './types.ts';
 
-/** By the rules of the evaluator, which denies everything to an identity they refuse. */
+/** By the rules of the evaluator, which denies everything to an identity they refuse. It reads no names. */
 export async function parseIdentity(identity: ActorIdentity) : Promise<ActorIdentity> {
-    return await new PolicyIdentityDataValidator().run({ ...identity, grants: undefined }) as ActorIdentity;
+    const { name, clientName } = identity;
+    const parsed = await new PolicyIdentityDataValidator().run({ ...identity, grants: undefined });
+
+    return compact({
+        ...parsed,
+        name,
+        clientName,
+    }) as ActorIdentity;
 }
 
 export function isLogin(identity: ActorIdentity) : boolean {
@@ -22,36 +29,18 @@ export function isLogin(identity: ActorIdentity) : boolean {
 
 /**
  * The identity of the owner, undefined for a token of nobody. Never a guess: an
- * owner lost in part or a lost mark refuses the token.
+ * owner lost in part refuses the token.
  */
 export async function readOwner(token: ApiToken) : Promise<ActorIdentity | undefined> {
-    const {
-        actsAsOwner,
-        ownerType: type,
-        ownerId: id,
-        ownerRealmId: realmId,
-        ownerRealmName: realmName,
-        ownerClientId: clientId,
-        ownerName,
-    } = token;
-
-    const isOwned = [type, id, realmId, realmName, clientId, ownerName].some((value) => value !== undefined);
-
-    if (actsAsOwner === false && !isOwned) {
+    if (!token.owner) {
         return undefined;
     }
 
-    const owner = await parseIdentity({
-        type,
-        id,
-        realmId,
-        realmName,
-        clientId,
-    } as ActorIdentity).catch(() => undefined);
+    const owner = await parseIdentity(token.owner).catch(() => undefined);
 
-    if (!owner || typeof actsAsOwner !== 'boolean' || (actsAsOwner && !isLogin(owner))) {
+    if (!owner || !isLogin(owner)) {
         throw ApiTokenError.damaged();
     }
 
-    return compact(owner);
+    return owner;
 }

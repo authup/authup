@@ -18,12 +18,7 @@ import type { ApiTokenActor } from './types.ts';
  */
 export async function createApiTokenActor(token: ApiToken) : Promise<ApiTokenActor> {
     const owner = await readOwner(token);
-    const identity = owner && token.actsAsOwner ? owner : {
-        type: API_TOKEN_IDENTITY_TYPE,
-        id: token.id,
-        realmId: owner?.realmId,
-        realmName: owner?.realmName,
-    };
+    const identity = owner ?? { type: API_TOKEN_IDENTITY_TYPE, id: token.id };
     const grants = await Promise.all(token.grants.map((grant) => normalizeGrant(grant)));
     const snapshot = buildTokenSnapshot(grants);
 

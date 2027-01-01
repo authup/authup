@@ -18,18 +18,11 @@ export type ApiToken = {
     name: string,
     grants: Grant[],
     /**
-     * Whether the token acts as its owner, an authup user or client. If not,
-     * it is an identity of its own, in the owner's realm.
+     * The user or client the token acts as, which never changes. Absent for a
+     * token of nobody, which is an identity of its own. A storage may answer that
+     * as an owner whose members are all null.
      */
-    actsAsOwner: boolean,
-    /** The identity the token belongs to, which never changes. All absent for a token of nobody. */
-    ownerType?: string,
-    ownerId?: string,
-    ownerRealmId?: string,
-    ownerRealmName?: string,
-    ownerClientId?: string,
-    /** What the owner was called, for people. */
-    ownerName?: string,
+    owner?: ActorIdentity,
     /** The first instant the token is refused at. Absent, it never expires. */
     expiresAt?: number,
     /** When it was last used, about a minute behind at most. */
@@ -41,11 +34,10 @@ export type ApiToken = {
 };
 
 export type ApiTokenOwner = ActorIdentity & {
-    /** What the owner is called, for `ownerName`. */
-    name?: string,
     /**
-     * What the owner holds, which limits the token. Null says on purpose that
-     * nothing does: the app vouches for the grants of the token.
+     * What the owner holds, which limits the token. Null takes the grants of the
+     * token as given: the app vouches for them. On every use, a
+     * `resolveOwnerGrants` function limits them all the same.
      */
     grants: Grant[] | null,
 };
@@ -59,15 +51,11 @@ export type ApiTokenCreateInput = {
      */
     grants: Grant[],
     /**
-     * Whom the token belongs to. Null for a token of nobody, which the app
-     * itself creates: it has no realm, and its grants are taken as given.
+     * The user or client the token acts as. Needs the service's
+     * `resolveOwnerGrants`. Null for a token of nobody, which the app itself
+     * creates: it has no realm, and its grants are taken as given.
      */
     owner: ApiTokenOwner | null,
-    /**
-     * Whether the token acts as its owner, who must be an authup user or
-     * client. Needs the service's `resolveOwnerGrants`.
-     */
-    actsAsOwner?: boolean,
     expiresAt?: number,
 };
 
@@ -96,8 +84,8 @@ export type ApiTokenServiceOptions = {
      */
     definitions?: Grant[] | ((signal?: AbortSignal) => Promise<Grant[]> | Grant[]),
     /**
-     * Asked on every verification of a token acting as its owner, which then
-     * has only those of its grants the owner could still pass on. Nothing is
+     * Asked on every verification of a token with an owner, which then has
+     * only those of its grants the owner could still pass on. Nothing is
      * cached here. `'unchecked'` says on purpose that nobody is asked: such a
      * token keeps its grants until it expires or is revoked, whatever happens
      * to its owner. Without either, no such token is created or accepted.
@@ -108,10 +96,7 @@ export type ApiTokenServiceOptions = {
 };
 
 export interface IApiTokenService {
-    getDelegableGrants(
-        owner: ApiTokenOwner & { grants: Grant[] },
-        options?: Pick<ApiTokenCreateInput, 'actsAsOwner'>
-    ) : Promise<Grant[]>;
+    getDelegableGrants(owner: ApiTokenOwner & { grants: Grant[] }) : Promise<Grant[]>;
 
     /**
      * Who calls is not known here. The app refuses a caller who may not create a

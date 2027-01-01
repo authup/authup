@@ -26,11 +26,11 @@ function build(grants: Grant[], realm: { realmId?: string, realmName?: string } 
         id: SUBJECT_ID,
         name: 'ci',
         grants,
-        actsAsOwner: false,
-        ownerType: 'user',
-        ownerId: SUBJECT_ID,
-        ownerRealmId: realm.realmId,
-        ownerRealmName: realm.realmName,
+        owner: {
+            type: 'user',
+            id: SUBJECT_ID,
+            ...realm,
+        },
         createdAt: 0,
     });
 }
@@ -50,14 +50,14 @@ async function passes(fn: () => Promise<unknown>) : Promise<boolean> {
 describe('createApiTokenActor', () => {
     it.each([
         ['any identity', { type: 'identity' }, true],
-        ['users', { type: 'identity', types: ['user'] }, false],
+        ['users', { type: 'identity', types: ['user'] }, true],
         ['clients', { type: 'identity', types: ['client'] }, false],
-        ['API tokens', { type: 'identity', types: ['apiToken'] }, true],
+        ['API tokens', { type: 'identity', types: ['apiToken'] }, false],
         ['all but users', {
             type: 'identity',
             types: ['user'],
             invert: true,
-        }, true],
+        }, false],
         ['the own realm', { type: 'realmMatch', attributeName: 'realmId' }, true],
         ['the own client', { type: 'clientMatch' }, false],
         ['a matching attribute', TEAM_A, true],
@@ -86,6 +86,24 @@ describe('createApiTokenActor', () => {
         }
 
         expect(actual).toBe(expected);
+    });
+
+    it('is an identity of its own without an owner', async () => {
+        for (const [type, expected] of [['apiToken', true], ['user', false]] as const) {
+            const actor = await createApiTokenActor({
+                id: SUBJECT_ID,
+                name: 'ci',
+                grants: [{
+                    permission: { name: 'post_update' },
+                    realmScope: 'any',
+                    policies: [{ type: 'identity', types: [type] }],
+                }],
+                createdAt: 0,
+            });
+
+            expect(actor.identity).toEqual({ type: 'apiToken', id: SUBJECT_ID });
+            expect(await passes(() => evaluateRecord(actor.permissionEvaluator, { name: 'post_update', realm: null }))).toBe(expected);
+        }
     });
 
     it('narrows to the grants named', async () => {
