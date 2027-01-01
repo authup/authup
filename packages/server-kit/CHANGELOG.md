@@ -1,5 +1,33 @@
 # Change Log
 
+## [1.0.0-beta.84](https://github.com/authup/authup/compare/v1.0.0-beta.83...v1.0.0-beta.84) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **access:** the snapshot API of @authup/access is removed (AuthorizationSnapshot, AuthorizationSnapshotInput, AuthorizationSnapshotEvaluatorInput, buildAuthorizationSnapshot, createAuthorizationSnapshotEvaluator, AuthorizationSnapshotValidator, buildAuthorizationSnapshotGrant, AuthorizationCatalogView). Use buildAuthorizationDefinitions, buildAuthorizationGrants and createAuthorizationEvaluatorFactory. withCatalog hands its callback the catalog and the evaluator options instead of a view.
+
+### Features
+
+* **access:** keep the definitions of an app apart from the grants of an identity ([#4261](https://github.com/authup/authup/issues/4261)) ([6613cd8](https://github.com/authup/authup/commit/6613cd81184a7c41bcaf9bdd9371453c5a60dd86))
+
+
+### Bug Fixes
+
+* ensure consistent version for release ([2a0278e](https://github.com/authup/authup/commit/2a0278ea2c8df5f6055b25fdbb9b426b64115a48))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/access bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/core-kit bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/core-realtime-kit bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/errors bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/kit bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/specs bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+
 ## [1.0.0-beta.83](https://github.com/authup/authup/compare/v1.0.0-beta.82...v1.0.0-beta.83) (2026-12-27)
 
 

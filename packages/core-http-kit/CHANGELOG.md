@@ -1,5 +1,35 @@
 # Change Log
 
+## [1.0.0-beta.84](https://github.com/authup/authup/compare/v1.0.0-beta.83...v1.0.0-beta.84) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **client-web-kit:** deny a permission check whose realm is undefined
+* **server-core:** `usePermissionCheck` denies while a passed `realm` is `undefined`
+
+### Features
+
+* **server-core:** make the time bucket of [@stats](https://github.com/stats) optional ([#4231](https://github.com/authup/authup/issues/4231)) ([6b7ba3d](https://github.com/authup/authup/commit/6b7ba3dd0a1aa9cb9ac07b8cbad3fdbea75554bd))
+
+
+### Bug Fixes
+
+* **client-web-kit:** deny a permission check whose realm is undefined ([6b7ba3d](https://github.com/authup/authup/commit/6b7ba3dd0a1aa9cb9ac07b8cbad3fdbea75554bd))
+* **client-web-kit:** keep useId stable between the server render and the browser ([#4232](https://github.com/authup/authup/issues/4232)) ([6b7ba3d](https://github.com/authup/authup/commit/6b7ba3dd0a1aa9cb9ac07b8cbad3fdbea75554bd))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @authup/access bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/core-kit bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/kit bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+    * @authup/specs bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+  * devDependencies
+    * @authup/errors bumped from ^1.0.0-beta.83 to ^1.0.0-beta.84
+
 ## [1.0.0-beta.83](https://github.com/authup/authup/compare/v1.0.0-beta.82...v1.0.0-beta.83) (2026-12-27)
 
 
