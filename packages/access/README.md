@@ -199,7 +199,7 @@ A grant without a `realmScope` is `own`. An identity without a realm reaches not
 |---|---|---|
 | `ATTRIBUTES` | `attributes` | A MongoDB-style `query` over the `attributes` data |
 | `ATTRIBUTE_NAMES` | `attributeNames` | Which field `names` the data may carry (with `invert`, a denylist) |
-| `IDENTITY` | `identity` | The identity's `types` (`user`, `client`, `apiToken` for a token of [`@authup/api-token`](https://github.com/authup/authup/tree/master/packages/api-token)) |
+| `IDENTITY` | `identity` | The identity's `types` (`user`, `client`, `apiToken` for a token of [`@authup/api-token`](https://github.com/authup/api-token)) |
 | `REALM_MATCH` | `realmMatch` | The record realm against the identity's realm |
 | `DATE` | `date` | A `start` / `end` date window |
 | `TIME` | `time` | A `start` / `end` time of day (`HH:MM`), optionally limited by `interval` with `dayOfWeek`, `dayOfMonth` or `dayOfYear` |
@@ -222,6 +222,7 @@ Every policy accepts `invert`. Policy data is a `PolicyData` bag keyed by the ty
 | `AuthorizationCatalogCache` | class | Reads the catalog once per `maxAge`, builds evaluators over it and offers `withCatalog(use)`, which hands `use` one pinned catalog view (`buildSnapshot`, `createEvaluator`) (`@authup/server-kit` re-exports it) |
 | `isSameGrant` | function | Whether two grants name the same permission, reach and policy |
 | `buildAuthorizationSnapshotGrant` | function | A grant as plain JSON data without what no evaluator reads; throws for one that does not project |
+| `resolveDelegableGrants`, `isGrantCovered`, `normalizeGrant` | functions | Which grants a holder may pass on to a token acting as them |
 | `AuthorizationCatalogStaleError`, `isAuthorizationCatalogStaleError` | class, function | The refetch signal |
 | `projectAuthorizationPolicy`, `AUTHORIZATION_POLICY_WITHHELD_TYPE` | function, const | The wire projection of a policy tree, and the node type the server sends in place of a tree the caller may not read |
 | `AuthorizationCatalog`, `AuthorizationGrant`, `AuthorizationCheckPermissions`, ... | type | Wire types |

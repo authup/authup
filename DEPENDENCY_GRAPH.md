@@ -18,7 +18,6 @@ graph TD
     end
 
     subgraph Layer 2
-        api-token
         core-kit
     end
 
@@ -75,9 +74,6 @@ graph TD
     specs --> kit
 
     %% Layer 2
-    api-token --> access
-    api-token --> errors
-    api-token --> kit
     core-kit --> errors
     core-kit --> kit
     core-kit --> specs

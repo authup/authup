@@ -262,7 +262,6 @@ Optional packages for JavaScript and TypeScript, for when you want typed calls i
 | [`@authup/server-adapter-node`](https://github.com/authup/authup/tree/master/packages/server-adapter-node), [`-socket-io`](https://github.com/authup/authup/tree/master/packages/server-adapter-socket-io), [`-web`](https://github.com/authup/authup/tree/master/packages/server-adapter-web) | Token verification middleware for your APIs |
 | [`@authup/server-adapter-redis`](https://github.com/authup/authup/tree/master/packages/server-adapter-redis) | Redis-backed result cache for the token verifier |
 | [`@authup/access`](https://github.com/authup/authup/tree/master/packages/access) | Permission and policy evaluation in your own service |
-| [`@authup/api-token`](https://github.com/authup/authup/tree/master/packages/api-token) | API tokens your app stores itself, with the same permissions and policies, also without an Authup server |
 | [`@authup/client-web-kit`](https://github.com/authup/authup/tree/master/packages/client-web-kit), [`@authup/client-web-nuxt`](https://github.com/authup/authup/tree/master/packages/client-web-nuxt) | Vue components and a Nuxt module for sign-in and administration |
 
 The other workspaces under [`apps/`](apps) and [`packages/`](packages) make up Authup itself; each has its own README.

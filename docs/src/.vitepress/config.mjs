@@ -575,10 +575,6 @@ export default defineConfig({
                     ],
                 },
                 {
-                    text: 'API-Token',
-                    link: '/sdks/javascript/api-token/',
-                },
-                {
                     text: 'Core-Kit',
                     items: [
                         {

@@ -12,7 +12,6 @@
         "apps/server-core": {"component": "server-core"},
 
         "packages/access": {"component": "access"},
-        "packages/api-token": {"component": "api-token"},
         "packages/client-web-admin": {"component": "client-web-admin"},
         "packages/client-web-components": {"component": "client-web-components"},
         "packages/client-web-components-theme": {"component": "client-web-components-theme"},
@@ -62,7 +61,6 @@
                 "server-core",
 
                 "access",
-                "api-token",
                 "client-web-admin",
                 "client-web-components",
                 "client-web-components-theme",
